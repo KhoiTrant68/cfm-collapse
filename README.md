@@ -1,11 +1,13 @@
 <div align="center">
 
-# Conditional Flows Copy Their Training Set<br>When Do They Stop, and What Stops Them?
+# cfm-collapse: when do image generators copy their training images?
 
-**An exact conditional flow returns its training images almost surely. A real network avoids this only through its errors, and it decides late.**
+**Image generators can return their training images, which matters for private pictures. We study when this happens and what stops it.**
 
-**Khoi Tran** &middot; **Khang Tran** &middot; Research project, 2026
+**Khang Tran** and **Khoi Tran** (joint first authors) &middot; Two papers in preparation, aiming for TMLR and NeurIPS 2027
 
+[![Portfolio](https://img.shields.io/badge/Portfolio-tmkhang1999.github.io-181717.svg)](https://tmkhang1999.github.io)
+[![Research page](https://img.shields.io/badge/Project-Research_page-181717.svg)](https://tmkhang1999.github.io/research.html)
 [![Python](https://img.shields.io/badge/Python-3.10--3.12-3776AB.svg)](https://www.python.org)
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.2+-EE4C2C.svg)](https://pytorch.org)
 [![License](https://img.shields.io/badge/License-Apache_2.0-555555.svg)](LICENSE)
@@ -18,34 +20,34 @@
 
 ## Overview
 
-- **Problem.** Diffusion and flow models can reproduce a training image. This matters for private or protected images.
-- **Goal.** Say where a sampler ends on a finite training set, and what a trained network changes.
-- **Why it is hard.** The exact answer holds only for the optimal field. A small loss does not tell how large the error is along the sampler's path.
-- **Idea.** Paper A applies the usual tricks (label noise, guidance, composition) to the exact field. Paper B swaps the network and the exact field at one noise level, to see when the sampler picks its image and when it reaches it.
-- **Result.** With strictly positive priors on the same finite training set, any fixed affine combination of two exact fields ends on a training image for almost every source. A three-field conjunction can give a blend positive probability. In EDM models on CIFAR-10, the image is chosen early (at least **88%** of samples, by noise level 1) and reached late (the public model lands **4%** of samples from level 1, half from level 0.5).
+An image generator trained on a small set of images can return those images. This matters when the images are private or protected. The generators here are flow and diffusion models. We ask where an ideal sampler ends on a finite training set, and what a trained network changes. Paper A covers the ideal sampler and shows which common tricks keep it on the training set. Paper B covers trained networks. On CIFAR-10, they choose their training image early and reach it late.
+
+- **Why it is hard.** The exact answer holds only for the ideal field, the one that the training loss aims at. A small loss does not tell how large the error is along the sampler's path.
+- **Idea.** Paper A applies the usual tricks (label noise, guidance, composition) to the ideal field. Paper B swaps the network and the ideal field at one noise level, to see when the sampler picks its image and when it reaches it.
+- **Result.** With strictly positive priors on the same finite training set, any fixed affine combination of two ideal fields ends on a training image for almost every starting point. A combination of three fields can give a blend a positive probability. In EDM models on CIFAR-10, the image is chosen early (at least **88%** of samples, by noise level 1) and reached late (the public model lands **4%** of samples from level 1, and half from level 0.5).
 - **Limit.** CIFAR-10 and a few small models. The theory does not predict the network error.
 
 <div align="center">
 <img src="docs/figures/readme-paperA-endpoints.png" width="100%" alt="Where each source ends on a triangle of training points, for label noise, guidance and a conjunction of three conditions, and a CIFAR-10 blend."/>
 </div>
 
-**Figure 2.** Paper A. Each pixel is a starting point, coloured by its endpoint. With one field (a) or two (b), almost every source ends on a training point. With three fields combined (c), 13% end at the centre and 41% at the edge midpoints. Panel (d) shows a blend of two CIFAR-10 images.
+**Figure 2.** Paper A. Each pixel is a starting point, coloured by the training point where it ends. With one field (a) or two (b), almost every source ends on a training point. With three fields combined (c), 13% end at the centre and 41% at the edge midpoints. Panel (d) shows a blend of two CIFAR-10 images.
 
 <div align="center">
 <img src="docs/figures/readme-paperB-choice-landing.png" width="100%" alt="One latent through the public EDM model and a 500-image model, and the share of samples that chose and landed at each swap level."/>
 </div>
 
-**Figure 3.** Paper B. One latent through the public model (top) and a 500-image model (middle). The exact prediction settles on a training image early in both. The public network never reaches it, so its output is new. Bottom: the share of samples that chose their image and the share that land, for each swap level.
+**Figure 3.** Paper B. One latent through the public model (top) and a 500-image model (middle). The ideal prediction settles on a training image early in both. The public network never reaches it, so its output is new. Bottom: the share of samples that chose their image and the share that land, for each swap level.
 
 ## Contributions
 
-1. **Endpoints of exact field combinations** (A). On a common finite support with positive priors, positive field mixtures preserve atomic endpoints almost surely. A signed three-field conjunction can create an attracting midpoint.
+1. **Endpoints of ideal field combinations** (A). On a common finite support with positive priors, positive field mixtures preserve atomic endpoints almost surely. A signed three-field conjunction can create an attracting midpoint.
 2. **A landing condition for learned fields** (B). A trajectory reaches a training image if the network error stays a fixed fraction below the distance to it.
-3. **A swap protocol** (B). It separates choosing (medium noise) from landing (low noise) on real EDM models.
+3. **A swap protocol** (B). It tells choosing an image (medium noise) apart from reaching it (low noise) on real EDM models.
 
 ## Method
 
-The exact field for a hard label identifying one training image is
+The ideal (exact) field for a hard label that names one training image is
 
 ```
 v*(x, t, y^i) = (x^i - x) / (1 - t)          (*)
@@ -53,8 +55,8 @@ v*(x, t, y^i) = (x^i - x) / (1 - t)          (*)
 
 It sends every source to the training image `x^i`.
 
-- **Paper A.** We study mixtures over labels, guidance `(1+w) v_cond - w v_uncond`, schedules and signed sums. In the symmetric two-atom conjunction with confidence `B`, the midpoint attracts positive mass exactly when `w > 1 / sinh^2(B)`.
-- **Paper B.** Let `n` be the distance to the nearest training image and `e` the network error. Landing depends on the ratio `e / n`. A swap at level `s` runs the network above `s` and the exact field below it (net to exact), or the reverse (exact to net). The first shows which image the network chose. The second shows whether it can land.
+- **Paper A.** We study mixtures over labels, guidance `(1+w) v_cond - w v_uncond` (a weight `w` that pushes the sampler towards one condition), schedules and signed sums. In the symmetric two-atom conjunction with confidence `B`, the midpoint attracts positive mass exactly when `w > 1 / sinh^2(B)`.
+- **Paper B.** Let `n` be the distance to the nearest training image and `e` the network error. Landing depends on the ratio `e / n`. A swap at level `s` runs the network above `s` and the ideal field below it (net to exact), or the reverse (exact to net). The first shows which image the network chose. The second shows whether it can reach that image.
 
 ## Results
 
@@ -75,12 +77,12 @@ It sends every source to the training image `x^i`.
 | 500-image model: image chosen | 92.8% | 98.2% | 99.6% | 99.8% | 100% |
 | 500-image model: lands | 100% | 100% | 100% | 100% | 100% |
 
-**Table 2.** Paper B, 500 latents. Sampling runs from large `s` (early) to small `s` (late).
+**Table 2.** Paper B, 500 starting noise samples (latents). Sampling runs from large `s` (early) to small `s` (late).
 
-1. **A blended endpoint.** For exact fields with positive priors on a common finite support, a blend of positive probability needs at least three fields in an affine combination.
+1. **A blended endpoint needs three fields.** For ideal fields with positive priors on a common finite support, a blend of positive probability needs at least three fields in an affine combination.
 2. **Networks choose early.** At `s = 1`, 89.6% of public-model samples already end on the network's image.
-3. **Networks land late.** For the public model `e / n` is 0.93 at noise 0.14 and 0.997 at 0.023: the pull to the image is gone. For copying samples it is about 0.19.
-4. **A small loss is not enough.** On a test problem the error along the path is 127 times the loss error.
+3. **Networks land late.** For the public model `e / n` is 0.93 at noise 0.14 and 0.997 at 0.023, so the pull to the image is gone. For copying samples it is about 0.19.
+4. **A small loss is not enough.** On a test problem, the error along the path is 127 times the loss error.
 
 `scripts/verify_paper_numbers.py` rechecks the printed numbers against `results/`.
 The [Paper A reproduction instructions](paper_theory/README.md#replay-the-cifar-10-midpoint-figure) rebuild the CIFAR-10 panel from archived per-source handoffs on a CPU.
@@ -93,7 +95,7 @@ The [Paper A reproduction instructions](paper_theory/README.md#replay-the-cifar-
 
 ## Limitations
 
-- Paper A is about the exact field. A trained network can differ.
+- Paper A is about the ideal field. A trained network can differ.
 - CIFAR-10 only, with models trained on 500 to 2000 images and the public EDM model.
 - Swaps use 500 latents per model. The 2000-image model has no swap.
 - "Off the training set" means nearer to one image than to the second-nearest by a ratio of 1/3, not an exact match.
@@ -129,23 +131,14 @@ uv run python scripts/analyze_exp1.py --cond "results/exp1/exp1_cond_seed*" \
 - **Animations:** `uv run python -m scripts.make_project_animations --only NAME`.
 - Findings per experiment: `results/RESULTS.md`. Full proofs: `docs/THEORY.md`.
 
-## Papers and submission
+## Papers and status
 
-| Paper | Question | Folder |
-|---|---|---|
-| A | Which tricks keep the exact flow on its training set? | `paper_theory/` (TMLR, then arXiv) |
-| B | How do trained samplers choose and land? | `paper_mechanism/` (NeurIPS 2027) |
+| Paper | Question | Folder | Status |
+|---|---|---|---|
+| A | Which tricks keep the exact flow on its training set? | `paper_theory/` | In preparation, aiming for TMLR, then arXiv |
+| B | How do trained samplers choose and land? | `paper_mechanism/` | In preparation, aiming for NeurIPS 2027 |
 
-`python submit/build.py` builds every package (pass target names to build some):
-
-| Target | What it is | Upload |
-|---|---|---|
-| `A_tmlr` | paper A, anonymous | `submit/pdf/A_tmlr.pdf` |
-| `A_arxiv` | paper A, with authors | `submit/A_arxiv_source.zip` |
-| `B_neurips` | paper B, anonymous (TMLR style for now) | `submit/pdf/B_neurips.pdf` |
-| `supp_A`, `supp_B` | anonymised code and the results it reads | `submit/supp_*.zip` |
-
-Each package has comments stripped, a clean build, and a scan for names, lab paths and `TODO` notes. The scan fails the target on a leak or on a supplement over 95 MB. Open notes are listed in `submit/stripped_notes.txt`: resolve them before submitting. Before a submission, also run `PYTHONPATH=. python scripts/verify_paper_numbers.py` (needs torch). Review notes and the co-author's checklist are in `docs/review/round3_2026-11-23/`.
+Neither paper is submitted yet. `python submit/build.py` builds the submission packages (see `submit/`), and `PYTHONPATH=. python scripts/verify_paper_numbers.py` rechecks the printed numbers (needs torch).
 
 ## Layout
 
@@ -165,13 +158,14 @@ We build on Wan et al. (ICML 2025), Baptista et al. and Azangulov et al. (AISTAT
 
 ## Citation
 
-The papers are in preparation. Please cite the repository:
+The papers are in preparation, so please cite the repository:
 
 ```bibtex
 @misc{tran2026cfmcollapse,
   title  = {Conditional Flows Copy Their Training Set: When Do They Stop, and What Stops Them?},
-  author = {Tran, Khoi and Tran, Khang},
+  author = {Tran, Khang and Tran, Khoi},
   year   = {2026},
+  note   = {Joint first authors. Two papers in preparation},
   howpublished = {\url{https://github.com/KhoiTrant68/cfm-collapse}}
 }
 ```
