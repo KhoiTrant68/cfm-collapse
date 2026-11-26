@@ -1,10 +1,10 @@
 <div align="center">
 
-# cfm-collapse: when do image generators copy their training images?
+# Conditional Flows Copy Their Training Set<br>When Do They Stop, and What Stops Them?
 
 **Image generators can return their training images, which matters for private pictures. We study when this happens and what stops it.**
 
-**Khang Tran** and **Khoi Tran** (joint first authors) &middot; Two papers in preparation, aiming for TMLR and NeurIPS 2027
+**Khoi Tran** &middot; **Khang Tran** (joint first authors) &middot; Two papers in preparation, aiming for TMLR and NeurIPS 2027
 
 [![Portfolio](https://img.shields.io/badge/Portfolio-tmkhang1999.github.io-181717.svg)](https://tmkhang1999.github.io)
 [![Research page](https://img.shields.io/badge/Project-Research_page-181717.svg)](https://tmkhang1999.github.io/research.html)
@@ -163,7 +163,7 @@ The papers are in preparation, so please cite the repository:
 ```bibtex
 @misc{tran2026cfmcollapse,
   title  = {Conditional Flows Copy Their Training Set: When Do They Stop, and What Stops Them?},
-  author = {Tran, Khang and Tran, Khoi},
+  author = {Tran, Khoi and Tran, Khang},
   year   = {2026},
   note   = {Joint first authors. Two papers in preparation},
   howpublished = {\url{https://github.com/KhoiTrant68/cfm-collapse}}
