@@ -24,7 +24,7 @@ An image generator trained on a small set of images can return those images. Thi
 
 - **Why it is hard.** The exact answer holds only for the ideal field, the one that the training loss aims at. A small loss does not tell how large the error is along the sampler's path.
 - **Idea.** Paper A applies the usual tricks (label noise, guidance, composition) to the ideal field. Paper B swaps the network and the ideal field at one noise level, to see when the sampler picks its image and when it reaches it.
-- **Result.** With strictly positive priors on the same finite training set, any fixed affine combination of two ideal fields ends on a training image for almost every starting point. A combination of three fields can give a blend a positive probability. In EDM models on CIFAR-10, the image is chosen early (at least **88%** of samples, by noise level 1) and reached late (the public model lands **4%** of samples from level 1, and half from level 0.5).
+- **Result.** With strictly positive priors on the same finite training set, any fixed affine combination of two ideal fields ends on a training image for almost every starting point. A combination of three fields can give a blend a positive probability. In EDM models on CIFAR-10, the image is chosen early (at least **88%** of samples, by noise level 1). The image is then reached late (the public model lands **4%** of samples from level 1, and half from level 0.5).
 - **Limit.** CIFAR-10 and a few small models. The theory does not predict the network error.
 
 <div align="center">
