@@ -117,8 +117,8 @@ fields can blend them: the conjunction of compositional generation, guidance app
 of two conditional fields, sends positive probability to the midpoint of two examples above an
 explicit threshold, and a spectral test classifies such blends in any dimension. At a tie of two
 examples, a blend requires subtracting a field with intermediate prior log-odds. In low-dimensional
-experiments, standard velocity networks miss these blends, and a network reproduces one only when
-given an input centred at the tie. Whether trained compositional samplers reach such blends is
+experiments, standard velocity networks miss these blends, and a network reproduces one reliably
+only when given an input centred at the tie. Whether trained compositional samplers reach such blends is
 open.
 \end{abstract}
 
@@ -207,7 +207,7 @@ weighted average of their training examples (Section~\ref{sec:posmix}).
 \item \textbf{A sign rule.} At a two-atom tie a blend needs a subtracted field with intermediate
   prior log-odds, which a negative prompt against the other atom lacks (Prop.~\ref{prop:twoatom}).
 \item \textbf{Learned fields.} A network with integrable Lipschitz bounds puts no mass on a blend
-  (Prop.~\ref{prop:regular}); ours reproduce the basin only with an input centred at a known tie
+  (Prop.~\ref{prop:regular}); ours reproduce the basin reliably only with an input centred at a known tie
   (Sec.~\ref{sec:intervention-tests}).
 \end{enumerate}
 
@@ -271,7 +271,7 @@ that all intervention results share and then treats the interventions, from
 positive mixtures to the spectral criterion and the composition of conditions.
 Section~\ref{sec:regular-learned} says what a learned field needs to reach a blend, and
 Section~\ref{sec:intervention-tests} gives the numerical evidence. All proofs are in the
-appendices, except the short argument of Remark~\ref{rem:generic}.
+appendices.
 
 % ==========================================================================
 \section{Related work}
@@ -543,23 +543,27 @@ atoms. Its divergence is $\beta\Theta-d$, where $\beta=t/\eps^2\to\infty$ and $\
 combination of posterior covariance traces. Write $\mathcal A=\{a_1,\dots,a_N\}$.
 
 \begin{framed}
-\noindent\textbf{Template.} Let $f=\bar m-x$ in the time $\tau$, with candidate set $\mathcal C'$
-and combined posterior covariance trace $\Theta$, so that $\operatorname{div}_xf=\beta\Theta-d$.
-\begin{align*}
-&\text{(S1)}\quad \textstyle\int^\infty|\dot x|^2\,d\tau<\infty
-  \;\Longrightarrow\; x(\tau)\to z\in\mathcal C'
-  \tag*{(Lemma~\ref{lem:conv})}\\
-&\text{(S2)}\quad z\notin\mathcal A,\ \liminf\Theta>0
-  \;\Longrightarrow\; \textstyle\int^\infty\operatorname{div}_xf\,d\tau=+\infty
-  \;\Longrightarrow\; \operatorname{Leb}\{x_0:x(\tau)\to z\}=0
-  \tag*{(Lemma~\ref{lem:volume})}\\
-&\text{(S1)}\wedge\text{(S2)}\;\Longrightarrow\;X_1\in\mathcal A\ \text{almost surely under every
-  absolutely continuous source.}
-\end{align*}
+\noindent\textbf{Template.} Let $f=\bar m-x$ in the time $\tau$, with $|\bar m|\le\bar M$, candidate
+set $\mathcal C'$ and combined posterior covariance trace $\Theta$, so that
+$\operatorname{div}_xf=\beta\Theta-d$.
+\begin{itemize}[leftmargin=2.6em,itemsep=2pt,topsep=3pt]
+\item[(S1)] \emph{Convergence} (Lemma~\ref{lem:conv}). If $\bar m$ is measurable in $\tau$ and
+  continuous in $x$, and every limit point of $\bar m(x_n,\tau_n)$ with $x_n\to z$, $\tau_n\to\infty$
+  lies in $\operatorname{aff}\nn(z)$, then
+  \[
+  \textstyle\int^\infty|\dot x|^2\,d\tau<\infty\;\Longrightarrow\;x(\tau)\to z\in\mathcal C' .
+  \]
+\item[(S2)] \emph{Null off-support basins} (Lemma~\ref{lem:volume}). If every trajectory converges
+  and $\int^n\operatorname{div}_xf\,d\tau\to+\infty$ along every trajectory with a limit
+  $z\notin\mathcal A$ (for instance because $\liminf\Theta>0$ there), then the initial points with
+  such a limit form a Lebesgue-null set.
+\item[] If both hold and the flow from time $0$ to $\tau_0$ is a $C^1$ diffeomorphism, then
+  $X_1\in\mathcal A$ almost surely under every absolutely continuous source.
+\end{itemize}
 \end{framed}
-\noindent The lemmas state the exact hypotheses; in (S2), $\liminf\Theta>0$ may hold on average
-over unit intervals of $\tau$. The interventions differ only in how (S1) and (S2) are verified
-(Table~\ref{tab:template}), and composition is where (S2) fails. For a single field the null set
+\noindent In (S2), $\liminf\Theta>0$ may hold only on average over unit intervals of $\tau$. The
+interventions differ only in how (S1) and (S2) are verified (Table~\ref{tab:template}), and
+composition is where (S2) fails. For a single field the null set
 also follows from the known marginals of the flow \citep[cf.][Theorem~5.3]{wan2025elucidating}.
 For mixtures and guided fields the marginals are not known, and the volume argument does not use
 them. Table~\ref{tab:roadmap} in the appendix lists where each step is proved.
@@ -1090,8 +1094,8 @@ star: $w=2w_c$, the row of (a) with probability $0.406$.}
 \label{fig:signed}
 \end{figure}
 
-With positive priors, an exact sampler leaves the training atoms only when it combines
-three or more fields, and at a two-atom tie only when it subtracts an intermediate one.
+With positive priors, an exact sampler leaves the training atoms with positive probability only
+when it combines three or more fields, and at a two-atom tie only when it subtracts an intermediate one.
 
 % ==========================================================================
 \section{What a learned field needs to reach a blend}
@@ -1140,7 +1144,8 @@ width $O(\eps^2)$; the input $\operatorname{asinh}(tx/\eps^2)$ resolves this sca
 \label{sec:experiments}
 
 The exact-field computations agree with every theorem; trained networks follow the label-noise
-reference only on a small problem, and reproduce a blend basin only when told where the tie is.
+reference only on a small problem, and reproduce a blend basin reliably only when told where the
+tie is.
 The exact-field computations are finite-time evaluations, not proofs. The learned runs ask what
 Proposition~\ref{prop:regular} leaves open: whether a network trained by flow matching follows the
 label-noise reference of Theorem~\ref{thm:endpoint}, and whether it reproduces the blend basin of
@@ -1168,13 +1173,16 @@ surely to a training image (Theorem~\ref{thm:endpoint}(c)).
 % Group decision 2026-11-23: the s10 retrain (results/s10_cifar_transfer_20261108) and its
 % numbers belong to this paper; paper B describes it only qualitatively.
 
-\paragraph{Exact fields.} Wherever the theorems exclude a blend, every computed endpoint lies on a
-training atom: in every paired cell of the single-field, guidance, label-average and
-prior-average arms in $d\in\{2,8\}$, no sample exceeds the prespecified distance threshold, and field and prior
-averages are distinct interventions (Table~\ref{tab:stress} in
+\paragraph{Exact fields.} Wherever the theorems exclude a blend, the computed endpoints lie at the
+atoms up to the finite cutoff: in every paired cell of the single-field, guidance, label-average
+and prior-average arms in $d\in\{2,8\}$, no sample at the terminal gap $10^{-6}$ exceeds the
+prespecified $1\%$ of the minimum atom separation, and field and prior averages are distinct
+interventions (Table~\ref{tab:stress} in
 Appendix~\ref{app:intervention-protocol}). Fixed-step RK4 does not detect attracting ties, so
-every reported basin uses a stiff solver with stopping rules taken from the proofs
-(Algorithm~\ref{alg:stiff} in Appendix~\ref{app:intervention-protocol}).
+no reported basin uses it: the basins on the line use stiff Radau integration with stopping rules
+taken from the proofs (Algorithm~\ref{alg:stiff}), the spectral configurations an adaptive
+Runge--Kutta method with the bound $|\xi|<5$ (Algorithm~\ref{alg:classify}), and the learned
+composites the adaptive Rosenbrock method ROS2 (Appendix~\ref{app:intervention-protocol}).
 
 \paragraph{Guided label averaging.} For the configuration of Theorem~\ref{thm:composition} the
 basin of the midpoint is an interval, located by bisection (Algorithm~\ref{alg:stiff}); its probability under $\pi_0$ is zero
@@ -1195,9 +1203,11 @@ unconditional network changes this. The input $\operatorname{asinh}(tx/\eps^2)$,
 known tie, is what matters (centred elsewhere, it leaves the midpoint empty;
 Appendix~\ref{apx:bottleneck-runs}): with it, data predictors follow the exact probabilities in
 every seed at $B\in\{1,2\}$ and on the triangle, and velocity networks in most seeds, whereas a data predictor without it leaves the midpoint empty at
-$w\ge5w_c$, consistent with Proposition~\ref{prop:regular}(b). The networks reproduce a blend only
-at the tie their input is centred on: they leave the edge midpoints of the triangle essentially
-empty, and small held-out loss does not decide the endpoint (Appendix~\ref{app:learned-composition}).
+$w\ge5w_c$, consistent with Proposition~\ref{prop:regular}(b), and reaches it in a single seed at
+$B=1$, $2w_c$ (Table~\ref{tab:learned-composition}). The networks reproduce a blend only
+at the tie their input is centred on: the standard, data-predicting and distillation networks,
+the ones counted, leave the edge midpoints of the triangle essentially empty in any seed and at any
+guidance strength (Table~\ref{tab:learned-main}), and small held-out loss does not decide the endpoint (Appendix~\ref{app:learned-composition}).
 
 \begin{table}[t]
 \centering\small\setlength{\tabcolsep}{4pt}
@@ -1217,7 +1227,8 @@ $\operatorname{asinh}(tx/\eps^2)$ centred at the tie. Fraction of $2048$ shared 
 $0.05$ of the target at $\eps=10^{-5}$, mean $\pm$ population standard deviation over five seeds;
 exact: probability under $\pi_0$ (edge midpoints: fraction of the first $4096$ sources).
 ``Velocity'' is the standard CFM network, ``data'' predicts $X_1$, and ``input'' adds the
-rescaled coordinate; --: not measured. Table~\ref{tab:learned-composition} gives the full grid.}
+rescaled coordinate; --: not measured. The $\le3/2048$ cells hold in any seed and at any guidance
+strength, for the standard, the data-predicting (with input) and the distillation networks. Table~\ref{tab:learned-composition} gives the full grid.}
 \label{tab:learned-main}
 \end{table}
 
@@ -1282,8 +1293,8 @@ profile with $F'<0$ all subtract an inner prior, and every three-prior case has 
 of~(b). Figure~\ref{fig:signed} maps the three-prior family and gives the midpoint probabilities
 of the recipes of Table~\ref{tab:signrule} (Appendix~\ref{app:intervention-protocol}).
 
-Every exact-field computation agrees with the theorems, while trained networks reach
-the blends of Section~\ref{sec:intervention-atomicity} only when the tie is supplied.
+Every exact-field computation agrees with the theorems, while trained networks reach the blends
+of Section~\ref{sec:intervention-atomicity} reliably only when the tie is supplied.
 
 % ==========================================================================
 \section{Limitations}
@@ -1636,22 +1647,22 @@ $\E[\Var(U\mid\mathcal G)]$.
 \placeblock{versionconvention}
 
 \phantomsection\label{apx:pf-collapse}
-\begin{proof}[Proof of Fact~\ref{fact:exact}(b); here (a)--(d) are its items (i)--(iv)]
+\begin{proof}[Proof of Fact~\ref{fact:exact}(b)]
 By Assumption~\ref{as:standing}(iii) the event $\{Y=y^i\}$ equals $\{I=i\}$, and given $X_t=x$ on
 this event, Lemma~\ref{lem:cov} gives $X_0=(x-ta_i)/\eps$. Hence
 \[
 U=a_i-X_0=a_i-\frac{x-ta_i}{\eps}=\frac{a_i-x}{\eps}
 \]
 is a function of the conditioning variables $(X_t,t,Y)$, so
-$v_0^\star(x,t,y^i)=\E[U\mid X_t=x,t,Y=y^i]=(a_i-x)/\eps$, which is (a). Then
-$U=v_0^\star(X_t,t,Y)$ almost surely, so $L_0(v_0^\star)=0$; as $L_0\ge0$, this is (b). For (c), the
+$v_0^\star(x,t,y^i)=\E[U\mid X_t=x,t,Y=y^i]=(a_i-x)/\eps$, which is (i). Then
+$U=v_0^\star(X_t,t,Y)$ almost surely, so $L_0(v_0^\star)=0$; as $L_0\ge0$, this is (ii). For (iii), the
 field is Lipschitz in $x$ on $[0,T]$ for each $T<1$, so the solution is unique, and along it
 \[
 \frac{d}{dt}\,\frac{x_t-a_i}{\eps}=\frac{\dot x_t}{\eps}+\frac{x_t-a_i}{\eps^2}
 =\frac{a_i-x_t}{\eps^2}+\frac{x_t-a_i}{\eps^2}=0 .
 \]
 Hence $(x_t-a_i)/\eps=x_0-a_i$, that is $x_t=\eps x_0+ta_i$, and $|x_t-a_i|=\eps|x_0-a_i|\to0$ for
-every $x_0$. For (d), the time-$t$ marginal of the flow from $\pi_0$ is the law of
+every $x_0$. For (iv), the time-$t$ marginal of the flow from $\pi_0$ is the law of
 $\eps X_0+ta_i$, which converges weakly to $\delta_{a_i}$ as $t\uparrow1$; its covariance is
 $0$.
 \end{proof}
@@ -1741,7 +1752,7 @@ The normalising constant $(2\pi h^2)^{-k/2}$ of $K_h$ cancels in the label weigh
 p_i^{(h)}(y)=\frac{\exp\bigl(-|y-y^i|^2/2h^2\bigr)}{\sum_j\exp\bigl(-|y-y^j|^2/2h^2\bigr)} .
 \]
 As $h\to\infty$ every exponential tends to $1$, so $p_i^{(h)}(y)\to1/N$. By
-Theorem~\ref{thm:endpoint}, $p_1^{(h)}(\cdot\mid y)=\sum_ip_i^{(h)}(y)\delta_{a_i}$ has fixed atoms
+Theorem~\ref{thm:endpoint}(a), $p_1^{(h)}(\cdot\mid y)=\sum_ip_i^{(h)}(y)\delta_{a_i}$ has fixed atoms
 and converging weights, so for bounded continuous $\varphi$,
 $\int\varphi\,dp_1^{(h)}(\cdot\mid y)=\sum_ip_i^{(h)}(y)\varphi(a_i)\to N^{-1}\sum_i\varphi(a_i)$,
 that is $p_1^{(h)}(\cdot\mid y)\Rightarrow\rhohat_X=p_1^{\mathrm{unc}}$ by
@@ -1753,12 +1764,12 @@ p_i^{(h)}(y)\le\frac{p_i^{(h)}(y)}{p_{i_\star}^{(h)}(y)}
 =\frac{K_h(y-y^i)}{K_h(y-y^{i_\star})}=\exp\Bigl(-\frac{g_i}{2h^2}\Bigr)\longrightarrow0,
 \]
 and $p_{i_\star}^{(h)}(y)=1-\sum_{i\ne i_\star}p_i^{(h)}(y)\to1$. As before,
-Theorem~\ref{thm:endpoint} gives $p_1^{(h)}(\cdot\mid y)\Rightarrow\delta_{a_{i_\star}}$.
+Theorem~\ref{thm:endpoint}(a) gives $p_1^{(h)}(\cdot\mid y)\Rightarrow\delta_{a_{i_\star}}$.
 \end{proof}
 
 \phantomsection\label{apx:pf-atomicity}
 \begin{proof}[Proof of Theorem~\ref{thm:endpoint}(c)]
-Write $\mathcal X=\{a_1,\dots,a_N\}$. By Theorem~\ref{thm:endpoint} for $h>0$ and
+Write $\mathcal X=\{a_1,\dots,a_N\}$. By Theorem~\ref{thm:endpoint}(a) for $h>0$ and
 Fact~\ref{fact:exact}(b)(iv) at $h=0$, $\supp p_1^{(h)}(\cdot\mid y)\subseteq\mathcal X$. Let
 $(X,X')$ be any coupling of $p_1^{(h)}(\cdot\mid y)$ and $p(\cdot\mid y)$. Since $X\in\mathcal X$
 almost surely, $|X-X'|\ge\dist(X',\mathcal X)$, and therefore, with $+\infty$ allowed,
@@ -2014,7 +2025,6 @@ holds in either time.
 
 All intervention proofs follow the same two steps: finite kinetic energy gives convergence, and
 volume expansion near off-support limits makes their basins null.
-\placeblock{template}
 
 \begin{lemma}[Convergence from finite kinetic energy]
 \label{lem:conv}
@@ -2184,8 +2194,8 @@ Lemma~\ref{lem:volume} gives (b) and (c).
 \end{proof}
 
 \phantomsection\label{apx:pf-filtered}
-\begin{proof}[Proof of Theorem~\ref{thm:posmix}(d); (a) below proves \eqref{eq:label-average}, (b) the rest]
-(a) By Fact~\ref{fact:exact}(c) and Fubini's theorem for the finite sum,
+\begin{proof}[Proof of Theorem~\ref{thm:posmix}(d); (i) below proves \eqref{eq:label-average}, (ii) the rest]
+(i) By Fact~\ref{fact:exact}(c) and Fubini's theorem for the finite sum,
 \[
 \iclrstart v_\varphi(x,t,y)=\int\sum_iq^{(h)}_i(x,t,y-u)\,\frac{a_i-x}{\eps}\,\varphi(du)
 \iclrbrq=\sum_iq^\varphi_i(x,t,y)\,\frac{a_i-x}{\eps},\iclrqbr
@@ -2195,14 +2205,14 @@ and $q^\varphi_i\ge0$, $\sum_iq^\varphi_i=1$, because the same holds for $q^{(h)
 spatial factor equals $\pi_0(x)$ and cancels, so $q^{(h)}_i(x,0,y')=p_i^{(h)}(y')$ and
 $q^\varphi_i(x,0,y)=\int p_i^{(h)}(y-u)\,\varphi(du)=q_i(y)$.
 
-(b) Merge atoms at a common location by adding their weights; this changes neither the field nor
+(ii) Merge atoms at a common location by adding their weights; this changes neither the field nor
 the positivity of the priors. By Lemma~\ref{lem:mixture-coupling},
 $\vstar(\cdot,\cdot,y')=v_{p^{(h)}(y')}$, and $u\mapsto p^{(h)}(y-u)$ is continuous with values in
 $\Ppos$ because $K_h>0$. With $\Pi$ the image of $\varphi$ under this map,
 \[
 v_\varphi(\cdot,\cdot,y)=\int v_{p^{(h)}(y-u)}\,\varphi(du)=\int v_p\,\Pi(dp)=v_\Pi ,
 \]
-and Theorem~\ref{thm:posmix} gives the convergence to a point $z\in\operatorname{conv}\nn(z)$, the
+and Theorem~\ref{thm:posmix}(a)--(c) gives the convergence to a point $z\in\operatorname{conv}\nn(z)$, the
 almost sure atomicity under absolutely continuous sources, and the form of the endpoint law.
 \end{proof}
 
@@ -2707,9 +2717,7 @@ over all such $\vartheta_0$ is the required open set.
 \subsection{Spectral classification}
 \label{apx:pf-spectral}
 
-\ificlr\placeblock{spectraldefs}
-
-Throughout, $z$, $S$ and $L$ are as above\else Throughout, $z$, $S$ and $L$ are as in Section~\ref{sec:spectral}\fi; $P_L,P_{L^\perp}$ are the
+Throughout, $z$, $S$ and $L$ are as in Section~\ref{sec:spectral}; $P_L,P_{L^\perp}$ are the
 orthogonal projections, $m=\dim L\ge1$, $n=d-m$, and the field is
 $\sum_kc_kv_{p_k}$ with finitely many $p_k\in\Ppos$ and constants $\sum_kc_k=1$. By
 Lemma~\ref{lem:signedconv} its trajectories exist, are unique and converge, and the flow maps
@@ -2988,7 +2996,7 @@ sink and contains an open set otherwise.
 
 \begin{proof}[Proof of Theorem~\ref{thm:spectral}(d)]
 The guided label average is $\sum_kc_kv_{p_k}$ with coefficients $(1+w)\lambda_k$ on the
-conditional priors and $-w$ on the uniform one, which sum to one, so Theorem~\ref{thm:spectral}
+conditional priors and $-w$ on the uniform one, which sum to one, so Theorem~\ref{thm:spectral}(a)
 applies with $M_w=(1+w)M_{\mathrm{av}}-wM_{\mathrm u}$. Then $M_w(\xi_\star)=(1+w)z-wz=z$, so
 $\xi_\star$ is a profile, and
 \[
@@ -3454,8 +3462,9 @@ largest cellwise 95th percentile of the nearest-atom distance & $6.11937\times10
 samples beyond the prespecified threshold of $1\%$ of the minimum atom separation & none\\
 \bottomrule
 \end{tabular}
-\caption{Exact-field stress test: wherever the theorems exclude a blend, every endpoint lies on a
-training atom, and field and prior averages are distinct interventions.
+\caption{Exact-field stress test: wherever the theorems exclude a blend, no sample at the
+terminal gap $10^{-6}$ exceeds the prespecified $1\%$ of the minimum atom separation, and field and
+prior averages are distinct interventions.
 Figure~\ref{fig:intervention-validation}(a) shows the finite-cutoff distances. These are
 finite-time consistency checks, not a numerical proof.}
 \label{tab:stress}
@@ -3505,11 +3514,8 @@ $-x/\eps$ and whose endpoint is $0$. A follow-up to gap $10^{-18}$ shows departu
 atoms for positive offsets under fixed-step refinement, but DOP853 (relative tolerance $10^{-11}$,
 absolute $10^{-30}$) fails in four of six selected cases at $h=0.05,0.2$ because the required
 step falls below floating-point spacing; we retain these failures.
-Near the symmetric tie of two atoms,
-sources at small offsets stay close to the midpoint until very small gaps
-(Figure~\ref{fig:intervention-validation}(b)), and four of six
-adaptive near-tie integrations fail at small bandwidths; we report these failures
-(Appendix~\ref{app:intervention-protocol}).
+Near the symmetric tie, sources at small offsets stay close to the midpoint until very small gaps
+(Figure~\ref{fig:intervention-validation}(b)).
 
 \paragraph{Guided label averaging.} \texttt{composition\_counterexample.py} integrates $x$ with
 Radau (relative tolerance $10^{-11}$, absolute $10^{-13}$) up to $\tau=0.5$ and then
@@ -3955,8 +3961,7 @@ two training and two fresh queries per seed with 128 paired sources. Against the
 the same three fields at $T=0.999$ (Table~\ref{tab:learned-averages}), wider averaging increases
 the mean discrepancy, although not on every seed: exact atomicity does not transfer automatically
 to a network. The biased energy statistic has no null subtraction or equivalence threshold.
-
-\paragraph{Learned label averages.} The five networks have problem seeds 1001--1005, $h=0.1$ and
+ The five networks have problem seeds 1001--1005, $h=0.1$ and
 $2\times10^5$ training steps. For each, the first and last training labels and two fresh queries
 are evaluated at three radii $r/\operatorname{sd}(y)\in\{0,0.5,1.5\}$, giving 60 model--query cells.
 The network keeps its float32 time embedding and uses original-time RK4 with 400/800 steps to
