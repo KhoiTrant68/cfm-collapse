@@ -107,8 +107,10 @@ Gate R8 trên branch này:
   bỏ. B giờ ghi giống A ("All theorems and proofs are the authors' own and were verified by the authors"). Mục
   LLM trong checklist NeurIPS chuyển thành NA, vì LLM không phải thành phần của phương pháp. Các file trong
   `docs/review/disclosure_2026-12-01/` mô tả đoạn khai báo cũ; đó là biên bản lịch sử, nên giữ nguyên.
-- **P1. Abstract.** R2.5 đặt mục tiêu khoảng 150 từ; ICML gợi ý 4–6 câu. B ở bản TMLR dài 276 từ. Rút gọn sẽ
-  đổi cách phát biểu claim, nên chưa sửa.
+- **P1 (đã xong 2026-12-02).** Abstract rút còn khoảng 150 từ (R2.5): A khoảng 160 từ (TMLR) và 142 từ (ICLR); B
+  khoảng 156 từ (TMLR) và 166 từ (NeurIPS/ICLR). Mọi claim và mọi qualifier giới hạn claim vẫn giữ. Các chi tiết bị
+  cắt vẫn có trong thân bài: khoảng tin cậy $[0.804,0.855]$, $88\%$ ở mức nominal, $97\%$ khi không gần tie,
+  khoảng $s$, và việc điều kiện landing không phát hiện copy tốt hơn khoảng cách tới ảnh train gần nhất.
 - **P2. Caption còn mở đầu bằng nhãn (9/22).**
   - A: fig:intervention-validation ("Intervention diagnostics.").
   - B: fig:overview ("Overview of the paper."), fig:intuition, fig:landing-geometry, fig:mechanism, fig:heun.
