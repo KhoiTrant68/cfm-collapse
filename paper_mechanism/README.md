@@ -1,7 +1,7 @@
 # Paper B: mechanism (target NeurIPS 2027, main track, "General")
 
 `main.tex` is the mechanism half of the split described in
-`docs/plan/paper_split_plan_2026-11-21.md`, assembled on 2026-11-21 from
+`paper_split_plan_2026-11-21.md` (removed, in git history), assembled on 2026-11-21 from
 the pre-split `paper/main.tex` (removed on 2026-11-23; it is in the git history). This file is edited on its own.
 
 Draft title: *Trained Samplers Choose Early and Land Late*.
@@ -19,7 +19,7 @@ pdflatex main && bibtex main && pdflatex main && pdflatex main
 ```
 
 On lab09 (no LaTeX on the Windows machine): `ssh lab09 'cd /mnt/data/khoitm8/cfm-collapse && bash
-scripts/build_papers.sh paper_mechanism'`.
+scripts/infra/build_papers.sh paper_mechanism'`.
 
 ## Story
 
@@ -69,7 +69,7 @@ every exact-field result; nothing from it is re-proved here.
     radial identity check, the detector comparison (baseline at sigma = 0.585, not at 0.002, which
     is bookkeeping) and the Heun certificate (`fig_landing.pdf`; `fig_heun.pdf` is in the
     appendix). The main-text figures other than `fig_swap.pdf` are drawn by
-    `scripts/make_paperB_figures_v2.py`.
+    `scripts/figures/make_paperB_figures_v2.py`.
 - Sec. 6 Limitations and planned experiments: the round-2 GPU experiments (sigma-window
   intervention predicting memorisation, N grid x seeds with augmentation, guidance on real
   models, nearest-neighbour baselines, scale-up) are listed as in progress.
@@ -80,7 +80,7 @@ every exact-field result; nothing from it is re-proved here.
   and why net-to-exact always lands, the exact posterior against the choice (E7,
   `figures/fig_posterior_choice.pdf`, a copy of
   `results/paperB_20261121/collapse_sigma/fig_collapse_vs_choice.pdf` drawn by
-  `scripts/make_collapse_choice_figure.py`), the window swaps (`tab:window`), Heun bound, predictive
+  `scripts/figures/make_collapse_choice_figure.py`), the window swaps (`tab:window`), Heun bound, predictive
   anchor, the three trained models); E experimental details (synthetic problems with t-intervals,
   CIFAR-10 with the retrained slopes).
 
@@ -103,7 +103,7 @@ sigma = 5" is =L 0.928 of the 500-image model; "at least 88%" is the smallest =L
 (1000-image model, 0.880); "about 96%" of samples memorised by the 500-image model is 1 - 0.041.
 
 Added on 2026-11-21 (third pass), each checked against the file named, and recomputed from the
-per-sample files where possible (see `docs/review/changes_paperB_2026-11-21.md`):
+per-sample files where possible (see `changes_paperB_2026-11-21.md` (removed, in git history)):
 - Swap clocks (public: =L 50% at s = 2.48 [2.13, 2.87], 90% at 0.95 [0.74, 1.05]; landing 50% at
   0.51 [0.47, 0.54], 90% at 0.21; 1000-image: 4.74, 0.82 [0.65, 1.02], 1.33 [1.29, 1.37], 0.56;
   effective levels 2.82 and 0.76): `results/paperB_20261121/swap/swap_clocks.json`,
@@ -115,9 +115,9 @@ per-sample files where possible (see `docs/review/changes_paperB_2026-11-21.md`)
 - E7 posterior crossings (3.82 / 1.99 / 0.78; 6.39 / 3.30 / 1.22; 7.52 / 3.82 / 1.44; at sigma = 5:
   0.789 and 0.936): `results/paperB_20261121/collapse_sigma/summary.json`.
 - EXP-1 t-intervals and EDM AUC intervals: `results/paperB_20261121/uncertainty/` (`stdout.txt`,
-  `tables.tex`, `edm_auc.json`; `scripts/paperB_uncertainty.py`). The CIFAR slopes and the
+  `tables.tex`, `edm_auc.json`; `scripts/mechanism/paperB_uncertainty.py`). The CIFAR slopes and the
   tab:p7kernel intervals moved to paper A: `results/kernel_tracking_20261121/uncertainty/`
-  (`scripts/kernel_tracking_uncertainty.py`). Transfer AUCs: `transfer/TRANSFER_SUMMARY.md`,
+  (`scripts/theory/kernel_tracking_uncertainty.py`). Transfer AUCs: `transfer/TRANSFER_SUMMARY.md`,
   `auc_vs_t.csv`. Radial identity (correlation >= 0.993) and 34/41, 195/200: `radial/`. Baseline at
   sigma = 0.585 (0.990 [0.986, 0.994], paired difference [0.004, 0.010], R^2 0.991 / 0.976 /
   0.965 / 0.883): `certificate/CERTIFICATE_TABLES.md`. Incremental logistic regression (<= 0.002):
@@ -126,7 +126,7 @@ per-sample files where possible (see `docs/review/changes_paperB_2026-11-21.md`)
 ## Done on 2026-11-21 (second pass)
 
 - Compiles with tectonic on lab09 (29 pages, no undefined references or citations).
-- `figures/fig_swap.pdf` by `scripts/make_swap_figure.py`: (a) the training images reached by
+- `figures/fig_swap.pdf` by `scripts/figures/make_swap_figure.py`: (a) the training images reached by
   net-to-exact at each switch level for three latents of the public model (CIFAR-10 images read
   from the python batches; the stored indices are within-class indices in torchvision order),
   (b) choice and landing curves for the public and 1000-image models.
@@ -144,8 +144,8 @@ per-sample files where possible (see `docs/review/changes_paperB_2026-11-21.md`)
 
 ## Done on 2026-11-21 (third pass: corrections after the memo verification)
 
-Source: `docs/review/memo_verification_2026-11-21.json` and Section 5 of
-`docs/plan/paperB_findings_2026-11-21.md`; full list in `docs/review/changes_paperB_2026-11-21.md`.
+Source: `memo_verification_2026-11-21.json` (removed, in git history) and Section 5 of
+`paperB_findings_2026-11-21.md` (removed, in git history); full list in `changes_paperB_2026-11-21.md` (removed, in git history).
 - Net-to-exact landing is no longer presented as evidence anywhere (abstract, contributions,
   related work, captions, Sec. 5.3, conclusion, broader impact, appendix); the Reading paragraph no
   longer says that the 1000-image model's late field does not land exact states.
@@ -185,7 +185,7 @@ Source: `docs/review/memo_verification_2026-11-21.json` and Section 5 of
 ## Not yet done
 
 - The co-author checks `thm:relerr`, `prop:trap` and `prop:heun` (the LLM statement says they were
-  verified; note `docs/review/round3_2026-11-23/for_khoi.md`). Open choices: the names `e` and `e_t`
+  verified; note `round3_2026-11-23/for_khoi.md` (removed, in git history)). Open choices: the names `e` and `e_t`
   in `thm:relerr`, and a third citation of paper A (X2).
 - Page count against the 9-page limit once the NeurIPS style exists (the main text, through the
   Conclusion, is about 16 TMLR pages).
@@ -194,7 +194,7 @@ Source: `docs/review/memo_verification_2026-11-21.json` and Section 5 of
   "about 2 to 3, or 1.4 to 2.2" in Sec. 5.3 are estimates that assume it), and the other round-2
   items of Sec. 6.
 - The threshold check (0.2, 0.5) of the balanced-model comparison at sigma = 0.585 is now in
-  `results/threshold_auc_r2_20261121/threshold_auc_r2.json` (`scripts/threshold_auc_r2.py`, the
+  `results/threshold_auc_r2_20261121/threshold_auc_r2.json` (`scripts/mechanism/threshold_auc_r2.py`, the
   verifier's check moved into the repository, with the R^2 by threshold added).
 - Figure `fig_posterior_choice.pdf` is a copy of the other session's figure; if
-  `scripts/make_collapse_choice_figure.py` is rerun, copy it again.
+  `scripts/figures/make_collapse_choice_figure.py` is rerun, copy it again.

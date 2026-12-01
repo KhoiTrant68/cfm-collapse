@@ -37,14 +37,14 @@ GPU 1 is the A30; GPU 0 is not used. Record the environment and code revision wi
 ```bash
 cd /home/jovyan/cfm-research-khoi/cfm-collapse
 export PYTHON=/home/jovyan/miniforge3/envs/lifemate/bin/python
-CUDA_VISIBLE_DEVICES=1 OMP_NUM_THREADS=1 "$PYTHON" -m unittest scripts.test_learned_composition_ablation scripts.test_learned_composition_exact
+CUDA_VISIBLE_DEVICES=1 OMP_NUM_THREADS=1 "$PYTHON" -m unittest scripts.test_learned_composition_ablation scripts.checks.test_learned_composition_exact
 for variant in cfm_v_s cfm_x; do
-  CUDA_VISIBLE_DEVICES=1 OMP_NUM_THREADS=1 "$PYTHON" -u -m scripts.learned_composition \
+  CUDA_VISIBLE_DEVICES=1 OMP_NUM_THREADS=1 "$PYTHON" -u -m scripts.theory.learned_composition \
     --variant "$variant" --seed 0 --steps 300 --smoke --out results/composition_ablation_preflight_20261029
 done
 # Only launch after both smoke runs and the tests pass.
 tmux new-session -d -s cfm-ablation-20261029 \
-  'PYTHON=/home/jovyan/miniforge3/envs/lifemate/bin/python bash scripts/server_composition_ablation.sh 1 results/composition_ablation_20261029'
+  'PYTHON=/home/jovyan/miniforge3/envs/lifemate/bin/python bash scripts/infra/server_composition_ablation.sh 1 results/composition_ablation_20261029'
 ```
 
 The queue runs sequentially and refuses an existing campaign directory. Each run saves a
@@ -74,13 +74,13 @@ No API costs. Loss-weighting controls and 2D ablations are not part of this firs
 
 The 29 October queue never ran: the server holds only the preflight
 (`results/composition_ablation_preflight_20261029`), and the checkout is now
-`/home/jovyan/cfm-research/cfm-collapse` at 341ff48 (the hashes of `scripts/learned_composition.py`
+`/home/jovyan/cfm-research/cfm-collapse` at 341ff48 (the hashes of `scripts/theory/learned_composition.py`
 and `src/models/mlp_velocity.py` match the local copies). GPU indices changed: with
 `CUDA_DEVICE_ORDER=PCI_BUS_ID`, index 2 is the A30 (0 and 1 are L40s). The unit tests passed
 (7 tests) before launch.
 
 The ten runs were launched concurrently, not sequentially, by
-`scripts/server_composition_ablation_parallel.sh 2 results/composition_ablation_20261105` in tmux
+`scripts/infra/server_composition_ablation_parallel.sh 2 results/composition_ablation_20261105` in tmux
 session `cfm-ablation-20261105`, at 2026-11-05 01:27 Asia/Bangkok. Protocol and arguments are
 those above; each run is single-threaded on the CPU and writes its own directory, so concurrency
 does not change results. `STATUS`, `progress.tsv`, `FAILED` (if any) and per-run logs are in the
@@ -95,11 +95,11 @@ empty at w ≥ 5w_c for every B and seed. Summary: `results/composition_ablation
 
 ## Triangle ablation — launch record, 5 November 2026
 
-`scripts/learned_composition_2d.py` gained the variants `cfm_v_s` (velocity, asinh input) and
+`scripts/theory/learned_composition_2d.py` gained the variants `cfm_v_s` (velocity, asinh input) and
 `cfm_x` (data prediction, no extra input); the three existing variants are unchanged. Both new
 variants passed a 50-step smoke run locally. The ten runs (two variants, seeds 0–4, 200k steps,
 batch 2048, lr 3e-3) were launched concurrently by
-`scripts/server_composition_ablation_2d_parallel.sh 2 results/composition_ablation_2d_20261105`
+`scripts/infra/server_composition_ablation_2d_parallel.sh 2 results/composition_ablation_2d_20261105`
 in tmux session `cfm-ablation2d-20261105` on the A30, at 2026-11-05 22:20 Asia/Bangkok. Each run
 trains and evaluates in one process (the 2D script has no separate evaluation step). Earlier 2D
 runs took 1.0–2.2 h each; results are read once `STATUS` reads COMPLETE.

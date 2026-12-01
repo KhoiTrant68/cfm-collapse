@@ -19,7 +19,7 @@ The reference curves below are what a calibrated sampler gets at the same M. A q
 interval of the M draws, by contrast, covers a fresh draw less often than its nominal
 level (about 0.87 for the 5%-95% interval at M = 64), so it has no exact reference.
 
-Numpy only, so it can be tested without torch: scripts/test_calibration.py.
+Numpy only, so it can be tested without torch: scripts/checks/test_calibration.py.
 """
 from __future__ import annotations
 

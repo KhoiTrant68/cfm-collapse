@@ -82,7 +82,7 @@ It sends every source to the training image `x^i`.
 3. **Networks land late.** For the public model `e / n` is 0.93 at noise 0.14 and 0.997 at 0.023: the pull to the image is gone. For copying samples it is about 0.19.
 4. **A small loss is not enough.** On a test problem the error along the path is 127 times the loss error.
 
-`scripts/verify_paper_numbers.py` rechecks the printed numbers against `results/`.
+`scripts/checks/verify_paper_numbers.py` rechecks the printed numbers against `results/`.
 The [Paper A reproduction instructions](paper_theory/README.md#replay-the-cifar-10-midpoint-figure) rebuild the CIFAR-10 panel from archived per-source handoffs on a CPU.
 
 <div align="center">
@@ -119,14 +119,14 @@ On Windows, if `import torch` fails with `c10.dll`, run `uv pip install msvc-run
 ```bash
 uv run python -m src.train --config configs/exp1_linear_gaussian.yaml \
     --set run_name=exp1_cond_seed0 seed=0 model.conditional=true
-uv run python scripts/analyze_exp1.py --cond "results/exp1/exp1_cond_seed*" \
+uv run python scripts/experiments/analyze_exp1.py --cond "results/exp1/exp1_cond_seed*" \
     --uncond "results/exp1/exp1_uncond_seed*" --out results/exp1/_analysis
 ```
 
-- **EXP-1** (linear-Gaussian, CPU): `scripts/run_exp1.sh` runs all seeds. Sweeps: `scripts/run_sweeps.py`.
+- **EXP-1** (linear-Gaussian, CPU): `scripts/infra/run_exp1.sh` runs all seeds. Sweeps: `scripts/experiments/run_sweeps.py`.
 - **EXP-2** (Gaussian mixture) and **EXP-3** (MNIST and CIFAR-10 inpainting): `src/train_exp2.py`, `src/train_exp3.py`, configs in `configs/`.
-- **Long runs:** `--max-hours H` and `--resume CKPT`; see `docs/KAGGLE.md`.
-- **Animations:** `uv run python -m scripts.make_project_animations --only NAME`.
+- **Long runs:** `--max-hours H` and `--resume CKPT` (`scripts/infra/kaggle_run.py` chains sessions).
+- **Animations:** `uv run python -m scripts.figures.make_project_animations --only NAME`.
 - Findings per experiment: `results/RESULTS.md`. Full proofs: `docs/THEORY.md`.
 
 ## Papers and submission
@@ -142,21 +142,22 @@ uv run python scripts/analyze_exp1.py --cond "results/exp1/exp1_cond_seed*" \
 |---|---|---|
 | `A_tmlr` | paper A, anonymous | `submit/pdf/A_tmlr.pdf` |
 | `A_arxiv` | paper A, with authors | `submit/A_arxiv_source.zip` |
-| `B_neurips` | paper B, anonymous (TMLR style for now) | `submit/pdf/B_neurips.pdf` |
+| `B_neurips` | paper B, anonymous, NeurIPS 2026 layout (9-page main text + checklist) | `submit/pdf/B_neurips.pdf` |
+| `B_tmlr` | paper B, anonymous, full-length TMLR layout | `submit/pdf/B_tmlr.pdf` |
 | `supp_A`, `supp_B` | anonymised code and the results it reads | `submit/supp_*.zip` |
 
-Each package has comments stripped, a clean build, and a scan for names, lab paths and `TODO` notes. The scan fails the target on a leak or on a supplement over 95 MB. Open notes are listed in `submit/stripped_notes.txt`: resolve them before submitting. Before a submission, also run `PYTHONPATH=. python scripts/verify_paper_numbers.py` (needs torch). Review notes and the co-author's checklist are in `docs/review/round3_2026-11-23/`.
+Each package has comments stripped, a clean build, and a scan for names, lab paths and `TODO` notes. The scan fails the target on a leak or on a supplement over 95 MB. Open notes are listed in `submit/stripped_notes.txt`: resolve them before submitting. Before a submission, also run `PYTHONPATH=. python scripts/checks/verify_paper_numbers.py` (needs torch). Review notes of the current revision are in `docs/review/paper{A,B}_panel_2026-11-30/`.
 
 ## Layout
 
 ```
 src/            problems, models, flows (interpolant, CFM loss, ODE solver), metrics, train.py
 configs/        YAML configs (override with --set a.b=c)
-scripts/        analysis and orchestration
-results/        figures, CSVs, RESULTS.md
+scripts/        by role: figures/ theory/ mechanism/ experiments/ checks/ infra/ (scripts/README.md)
+results/        saved outputs; INDEX.md maps each folder to its paper and scripts
 paper_theory/   paper A      paper_mechanism/   paper B
 submit/         build.py for the submission packages
-docs/           THEORY.md, KAGGLE*.md, animations, plans and reviews
+docs/           THEORY.md, notation, revision rules, current reviews, README figures
 ```
 
 ## Related work

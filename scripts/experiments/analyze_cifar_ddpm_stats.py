@@ -1,0 +1,210 @@
+"""Inferential statistics for the CIFAR/DDPM run, for the paper.
+
+The aggregate ratio tr Cov / tr Cov_h is a poor summary and the appendix says so:
+at h=6 the kernel reference is nearly constant across conditions (its coefficient
+of variation is small), so a ratio near 1 there certifies almost nothing. The
+quantity with content is whether the model *tracks* the reference as the reference
+moves, which is a slope across conditions, not a level.
+
+This computes, per bandwidth:
+
+    beta, R^2   OLS of log10(tr Cov measured) on log10(tr Cov_h) across the 48
+                evaluation conditions, with the standard error of the slope and
+                the number of decades the predictor spans. beta = 1 is the
+                theory's prediction; beta = 0 would mean the model ignores the
+                reference entirely.
+    CV          coefficient of variation of the reference, which says how much
+                range the regression actually had to work with.
+
+and, pooled over the three h > 0 sweeps, the Spearman correlations of the ratio
+against n_eff and against h -- the check that established n_eff, not h, is what
+governs the discrepancy.
+
+No scipy: the repo does not depend on it, and OLS with a slope standard error and
+a tie-corrected Spearman are a dozen lines of numpy.
+
+Reads:  results/exp3/_cifar_ddpm/reeval.json
+Writes: results/exp3/_cifar_ddpm/stats.json, .../stats_table.tex,
+        figures_out/fig_cifar_ddpm_tracking.png
+
+Usage:
+    uv run python scripts/experiments/analyze_cifar_ddpm_stats.py
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+
+from scripts.figures.figstyle import COLORS, panel_tag, style, use_paper_style
+
+SRC = Path("results/exp3/_cifar_ddpm/reeval.json")
+OUT = SRC.parent
+FIG = Path("figures_out/fig_cifar_ddpm_tracking.png")
+
+# Okabe-Ito, as in scripts/figures/figstyle.py.
+OI = {"black": "#000000", "orange": "#E69F00", "sky": "#56B4E9",
+      "blue": "#0072B2", "vermillion": "#D55E00"}
+
+
+def ols(x: np.ndarray, y: np.ndarray) -> dict[str, float]:
+    """Slope, intercept, R^2 and the slope's standard error."""
+    n = x.size
+    xc, yc = x - x.mean(), y - y.mean()
+    sxx = float((xc ** 2).sum())
+    slope = float((xc * yc).sum() / sxx)
+    intercept = float(y.mean() - slope * x.mean())
+    resid = y - (intercept + slope * x)
+    ss_res, ss_tot = float((resid ** 2).sum()), float((yc ** 2).sum())
+    r2 = 1.0 - ss_res / ss_tot if ss_tot > 0 else float("nan")
+    se = float(np.sqrt(ss_res / (n - 2) / sxx)) if n > 2 else float("nan")
+    return {"slope": slope, "intercept": intercept, "r2": r2, "se": se, "n": int(n)}
+
+
+def rankdata(a: np.ndarray) -> np.ndarray:
+    """Ranks with ties averaged, as Spearman requires."""
+    order = np.argsort(a, kind="mergesort")
+    ranks = np.empty(a.size, float)
+    ranks[order] = np.arange(1, a.size + 1, dtype=float)
+    s = a[order]
+    i = 0
+    while i < s.size:
+        j = i
+        while j + 1 < s.size and s[j + 1] == s[i]:
+            j += 1
+        if j > i:
+            ranks[order[i:j + 1]] = ranks[order[i:j + 1]].mean()
+        i = j + 1
+    return ranks
+
+
+def spearman(a: np.ndarray, b: np.ndarray) -> float:
+    ra, rb = rankdata(a), rankdata(b)
+    ra, rb = ra - ra.mean(), rb - rb.mean()
+    return float((ra * rb).sum() / np.sqrt((ra ** 2).sum() * (rb ** 2).sum()))
+
+
+def main() -> None:
+    rows = json.loads(SRC.read_text(encoding="utf-8"))
+    per_h, pooled_ratio, pooled_neff, pooled_h = {}, [], [], []
+
+    for r in rows:
+        h = float(r["h"])
+        if h == 0 or "ratio_per_condition" not in r:
+            continue
+        ref = np.asarray(r["trace_kernel_per_condition"], float)
+        ratio = np.asarray(r["ratio_per_condition"], float)
+        neff = np.asarray(r["n_eff_per_condition"], float)
+        meas = ratio * ref
+
+        ok = (ref > 0) & (meas > 0)
+        fit = ols(np.log10(ref[ok]), np.log10(meas[ok]))
+        fit["decades"] = float(np.ptp(np.log10(ref[ok])))
+        fit["ref_cv"] = float(ref.std(ddof=1) / ref.mean())
+        fit["ratio_median"] = float(r["ratio_median"])
+        fit["ratio_ci"] = [float(r["ratio_ci_lo"]), float(r["ratio_ci_hi"])]
+        fit["memorization_ratio"] = float(r["memorization_ratio"])
+        fit["nn_correct_rate"] = float(r["nn_correct_rate"])
+        fit["n_eff"] = float(r["n_eff"])
+        per_h[f"{h:.0f}"] = fit
+
+        pooled_ratio += list(ratio)
+        pooled_neff += list(neff)
+        pooled_h += [h] * ratio.size
+
+    pooled = {
+        "spearman_neff_ratio": spearman(np.array(pooled_neff), np.array(pooled_ratio)),
+        "spearman_h_ratio": spearman(np.array(pooled_h), np.array(pooled_ratio)),
+        "n": len(pooled_ratio),
+    }
+
+    out = {"per_h": per_h, "pooled": pooled}
+    (OUT / "stats.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
+
+    lines = [r"% generated by scripts/experiments/analyze_cifar_ddpm_stats.py -- do not edit",
+             r"\begin{tabular}{cccccc}", r"\toprule",
+             r"$h$ & median ratio (95\% CI) & $\beta$ & $R^2$ & decades in "
+             r"$\tr\Covh$ & CV of $\tr\Covh$\\", r"\midrule"]
+    for h, f in sorted(per_h.items(), key=lambda kv: float(kv[0])):
+        lines.append(
+            f"{h} & {f['ratio_median']:.2f} "
+            f"[{f['ratio_ci'][0]:.2f}, {f['ratio_ci'][1]:.2f}] & "
+            f"{f['slope']:.3f} ({f['se']:.3f}) & {f['r2']:.3f} & "
+            f"{f['decades']:.1f} & {f['ref_cv']:.3f}\\\\")
+    lines += [r"\bottomrule", r"\end{tabular}"]
+    (OUT / "stats_table.tex").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    print(f"{'h':>3} {'beta':>16} {'R2':>7} {'decades':>8} {'ref CV':>7} "
+          f"{'median ratio':>22} {'memratio':>9}")
+    for h, f in sorted(per_h.items(), key=lambda kv: float(kv[0])):
+        print(f"{h:>3} {f['slope']:>9.3f} ({f['se']:.3f}) {f['r2']:>7.3f} "
+              f"{f['decades']:>8.2f} {f['ref_cv']:>7.3f} "
+              f"{f['ratio_median']:>8.2f} [{f['ratio_ci'][0]:.2f}, "
+              f"{f['ratio_ci'][1]:.2f}] {f['memorization_ratio']:>9.3f}")
+    print(f"\npooled over {pooled['n']} (condition, h) pairs with h > 0:")
+    print(f"  Spearman(n_eff, ratio) = {pooled['spearman_neff_ratio']:+.3f}")
+    print(f"  Spearman(h,     ratio) = {pooled['spearman_h_ratio']:+.3f}")
+    make_figure(rows, per_h)
+    print(f"\nSaved: {OUT}/stats.json, {OUT}/stats_table.tex, {FIG}")
+
+
+def make_figure(rows, per_h) -> None:
+    hs = sorted(per_h, key=float)
+    by_h = {f"{float(r['h']):.0f}": r for r in rows if float(r["h"]) > 0}
+
+    # One common range for every panel, so the panels are comparable and the
+    # collapse of the h=6 cloud to a third of a decade is visible directly.
+    pts = []
+    for h in hs:
+        r = by_h[h]
+        ref = np.asarray(r["trace_kernel_per_condition"], float)
+        meas = np.asarray(r["ratio_per_condition"], float) * ref
+        ok = (ref > 0) & (meas > 0)
+        pts += list(np.log10(ref[ok])) + list(np.log10(meas[ok]))
+    lo, hi = min(pts) - 0.3, max(pts) + 0.3
+
+    # The idiom is the one Preventing Model Collapse (ICLR 2026) uses for a
+    # prediction against a measurement: the theory is a dashed rule, the
+    # measurements are crosses on top of it, the legend is shared below the row,
+    # and each panel states the fitted number rather than carrying its own box.
+    use_paper_style()
+    fig, axes = plt.subplots(1, len(hs), figsize=(3.4 * len(hs), 3.4), sharey=True)
+    for j, (ax, h) in enumerate(zip(np.atleast_1d(axes), hs)):
+        r, f = by_h[h], per_h[h]
+        ref = np.asarray(r["trace_kernel_per_condition"], float)
+        meas = np.asarray(r["ratio_per_condition"], float) * ref
+        ok = (ref > 0) & (meas > 0)
+        x, y = np.log10(ref[ok]), np.log10(meas[ok])
+        ax.plot([lo, hi], [lo, hi], color=COLORS["theory"], ls="--", lw=1.4, zorder=2)
+        xs = np.linspace(x.min(), x.max(), 2)
+        ax.plot(xs, f["intercept"] + f["slope"] * xs, color=COLORS["generated"],
+                lw=1.8, zorder=3)
+        ax.plot(x, y, linestyle="none", marker="x", markersize=7,
+                markeredgewidth=1.5, color=COLORS["reference"], zorder=4)
+        ax.set_xlim(lo, hi); ax.set_ylim(lo, hi)
+        ax.set_aspect("equal", adjustable="box")
+        ax.set_title(rf"$h={h}$", fontsize=11)
+        ax.text(0.96, 0.04,
+                rf"$\beta={f['slope']:.2f}\pm{f['se']:.2f}$" "\n"
+                rf"$R^2={f['r2']:.2f}$, {f['decades']:.1f} decades",
+                transform=ax.transAxes, va="bottom", ha="right", fontsize=9)
+        ax.set_xlabel(r"$\log_{10}\,\mathrm{tr}\,\mathrm{Cov}_h$  (kernel theory)")
+        ax.grid(alpha=0.3)
+        style(ax)
+        panel_tag(ax, "abc"[j])
+    np.atleast_1d(axes)[0].set_ylabel(r"$\log_{10}\,\mathrm{tr}\,\mathrm{Cov}$  (measured)")
+    # No legend strip: the three encodings are named in the caption instead. This
+    # figure sits in a body under a 9-page limit, where the strip costs a
+    # paragraph of text.
+    fig.tight_layout()
+    FIG.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(FIG, dpi=200, bbox_inches="tight")
+    plt.close(fig)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,1300 @@
+# -*- coding: utf-8 -*-
+"""Check the numbers in the paper against the result files they came from.
+
+The numbers of papers A and B (paper_theory/main.tex, paper_mechanism/main.tex) are meant
+to be reproducible from the repo. This enforces it for the realistic-capacity section and the two EXP-1 controls, which between them
+are the parts written directly from JSON summaries rather than from a table the
+analysis scripts emit. Each assertion names the file and field it reads, so a stale
+number fails loudly instead of surviving a rewrite of the surrounding prose.
+
+Exits non-zero if any check fails, so it can be run before a submission build.
+
+    uv run python scripts/checks/verify_paper_numbers.py
+"""
+import csv
+import glob
+import gzip
+import json
+import pathlib
+
+import numpy as np
+import pandas as pd
+
+# The pre-split paper/main.tex is gone; its numbers now live in paper A or paper B, so the
+# text checks run against both sources joined.
+tex = "\n".join(pathlib.Path(p).read_text(encoding="utf-8")
+                for p in ("paper_theory/main.tex", "paper_mechanism/main.tex"))
+reev = {f"{float(r['h']):.0f}": r
+        for r in json.loads(pathlib.Path("results/exp3/_cifar_ddpm/reeval.json")
+                            .read_text(encoding="utf-8"))}
+stats = json.loads(pathlib.Path("results/exp3/_cifar_ddpm/stats.json")
+                   .read_text(encoding="utf-8"))
+
+ok = fail = 0
+
+
+def check(label, claimed, actual, tol=5e-3):
+    global ok, fail
+    good = abs(claimed - actual) <= tol * max(1.0, abs(actual))
+    print(f"  {'OK ' if good else 'BAD'} {label:44s} paper={claimed:<12g} file={actual:<12g}")
+    ok, fail = ok + good, fail + (not good)
+
+
+def in_tex(s):
+    global ok, fail
+    good = s in tex
+    print(f"  {'OK ' if good else 'BAD'} present in main.tex: {s[:60]!r}")
+    ok, fail = ok + good, fail + (not good)
+
+
+print("CIFAR/DDPM, per bandwidth")
+for h in ("4", "5", "6"):
+    f = stats["per_h"][h]
+    check(f"h={h} beta", {"4": 0.481, "5": 0.349, "6": -0.156}[h], f["slope"], 1e-3)
+    check(f"h={h} R^2", {"4": 0.785, "5": 0.522, "6": 0.135}[h], f["r2"], 1e-3)
+    check(f"h={h} decades", {"4": 4.57, "5": 2.16, "6": 0.74}[h], f["decades"], 5e-3)
+    check(f"h={h} CV of reference", {"4": 1.102, "5": 0.537, "6": 0.208}[h],
+          f["ref_cv"], 5e-3)
+    check(f"h={h} median ratio", {"4": 5.30, "5": 1.38, "6": 1.15}[h],
+          f["ratio_median"], 5e-3)
+
+print("\nCIFAR/DDPM, other claims")
+check("h=0 trace_cov at M=256", 0.458, reev["0"]["trace_cov"], 5e-3)
+check("h=0 nn_correct_rate", 1.0, reev["0"]["nn_correct_rate"])
+check("h=0 memorization_ratio", 1.0, reev["0"]["memorization_ratio"])
+for h, v in (("0", 1.000), ("4", 0.829), ("5", 0.717), ("6", 0.620)):
+    check(f"h={h} memorization_ratio", v, reev[h]["memorization_ratio"], 1e-3)
+check("Spearman(n_eff, ratio)", -0.858, stats["pooled"]["spearman_neff_ratio"], 1e-3)
+check("Spearman(h, ratio)", -0.554, stats["pooled"]["spearman_h_ratio"], 1e-3)
+check("pooled n", 144, stats["pooled"]["n"])
+check("n_eff h=4", 2.6, reev["4"]["n_eff"], 2e-2)
+check("n_eff h=5", 16.4, reev["5"]["n_eff"], 2e-2)
+check("n_eff h=6", 74.9, reev["6"]["n_eff"], 2e-2)
+
+print("\nCIFAR/DDPM, training-time trajectory of the displayed instance")
+for name, it, col, want in (
+        ("h0 iter500 trace_cov", 500, "trace_cov_mean", 179.1),
+        ("h0 iter60000 trace_cov", 60000, "trace_cov_mean", 0.431)):
+    run = name.split()[0]
+    df = pd.read_csv(f"results/exp3/exp3_cifar_ddpm_{run}/raw/metrics.csv")
+    row = df[df["iter"] == it].iloc[0]
+    check(name, want, float(row[col]), 2e-3)
+
+# Table tab:seed3, rebuilt from the twelve re-trained runs re-measured at 48 conditions
+# and M=256 (scripts/experiments/analyze_cifar_reruns.py -> results/exp3/_rerun/seed_table.json).
+# The direction of the comparison (aggregate ratio against raw trace) is checked as well
+# as the values, because that is the claim the table supports.
+print("\nSeed reproducibility (Table tab:seed3, re-measured at 48 conditions, M=256)")
+_st = json.loads(pathlib.Path("results/exp3/_rerun/seed_table.json").read_text(encoding="utf-8"))
+_tab = {int(h): t for h, t in _st["table"].items()}
+_rows = {h: sorted(t["rows"], key=lambda r: r["seed"]) for h, t in _tab.items()}
+for h, traces, aggs in ((0, (0.411, 0.503, 0.444), None),
+                        (4, (187.2, 207.1, 158.4), (2.261, 2.440, 2.490)),
+                        (5, (297.6, 290.0, 288.1), (1.396, 1.260, 1.494)),
+                        (6, (408.3, 315.9, 383.2), (1.177, 0.904, 1.127))):
+    for s, want in enumerate(traces):
+        check(f"h={h} seed {s} tr Cov", want, _rows[h][s]["trace"], 2e-3)
+    for s, want in enumerate(aggs or ()):
+        check(f"h={h} seed {s} aggregate ratio", want, _rows[h][s]["aggregate"], 1e-3)
+for h, lo, hi in ((4, 1.8, 3.8), (5, 10.7, 24.0), (6, 58, 91)):
+    ne = [r["n_eff"] for r in _rows[h]]
+    check(f"h={h} n_eff min", lo, min(ne), 3e-2)
+    check(f"h={h} n_eff max", hi, max(ne), 3e-2)
+for s, want in enumerate((2.6, 3.8, 1.8)):
+    check(f"h=4 seed {s} n_eff (text)", want, _rows[4][s]["n_eff"], 3e-2)
+check("h=0 3-seed spread, raw (%)", 20.3, _tab[0]["spread_raw_pct"], 3e-3)
+for h, want_raw, want_agg, want_mor in ((4, 26.5, 9.6, 274.0),
+                                        (5, 3.3, 16.9, 48.0),
+                                        (6, 25.0, 25.5, 27.0)):
+    check(f"h={h} 3-seed spread, raw (%)", want_raw, _tab[h]["spread_raw_pct"], 2e-2)
+    check(f"h={h} 3-seed spread, aggregate (%)", want_agg, _tab[h]["spread_aggregate_pct"], 2e-2)
+    check(f"h={h} 3-seed spread, mean-of-ratios (%)", want_mor,
+          _tab[h]["spread_mean_of_ratios_pct"], 2e-2)
+want = {4: True, 5: False, 6: False}
+for h in (4, 5, 6):
+    got = _tab[h]["spread_aggregate_pct"] < _tab[h]["spread_raw_pct"]
+    good = got == want[h]
+    print(f"  {'OK ' if good else 'BAD'} "
+          f"{f'h={h}: aggregate more stable than raw?':44s} "
+          f"paper={str(want[h]):<12} file={str(got):<12}")
+    ok, fail = ok + good, fail + (not good)
+for h, vals in ((4, (40.7, 2364, 142.9)), (5, (2.86, 4.37, 4.78))):
+    for s, want_v in enumerate(vals):
+        check(f"h={h} seed {s} mean-of-ratios", want_v, _rows[h][s]["mean_of_ratios"], 2e-3)
+_ref5 = [r["trace"] / r["aggregate"] for r in _rows[5]]
+check("h=5 reference min (193)", 193, min(_ref5), 3e-3)
+check("h=5 reference max (230)", 230, max(_ref5), 3e-3)
+check("h=5 reference spread (18%)", 18, (max(_ref5) - min(_ref5)) / np.mean(_ref5) * 100, 3e-2)
+check("h=5 raw traces min (288)", 288, min(r["trace"] for r in _rows[5]), 3e-3)
+check("h=5 raw traces max (298)", 298, max(r["trace"] for r in _rows[5]), 3e-3)
+_dev6 = sorted(abs(r["aggregate"] - 1) * 100 for r in _rows[6])
+check("h=6 largest deviation from 1 (18%)", 18, _dev6[-1], 3e-2)
+check("h=6 smallest deviation from 1 (10%)", 10, _dev6[0], 5e-2)
+_gap = [r["log_vs_reeval_pct"] for h in (4, 5, 6) for r in _rows[h]]
+check("training-time vs re-measured, min (%)", -15, min(_gap), 3e-2)
+check("training-time vs re-measured, max (%)", 13, max(_gap), 3e-2)
+check("training-time vs re-measured, median |.| (%)", 9.7, float(np.median(np.abs(_gap))), 1e-2)
+_g0 = [100 * (r["log_trace"] / r["trace"] - 1) for r in _rows[0]]
+check("h=0 training-time vs re-measured, max (%)", -5, max(_g0), 1e-1)
+check("h=0 training-time vs re-measured, min (%)", -10, min(_g0), 3e-2)
+for s in range(3):
+    check(f"h=0 seed {s} correct image at 48/48", 1.0, _rows[0][s]["nn_correct"])
+
+print("\nh_eff at the two ends, h=0 and h=6 (App. app:heffends)")
+_he = {int(h): v for h, v in _st["heff"].items()}
+check("h=0 agreement from 5k", 0, sum(x["agree_from_5k"] for x in _he[0]))
+check("h=0 checkpoints from 5k", 18, sum(x["n_from_5k"] for x in _he[0]))
+check("h=0 runs monotone", 3, sum(x["monotone"] for x in _he[0]))
+check("h=0 final h_eff min", 3.44, min(x["h_eff"][-1] for x in _he[0]), 2e-3)
+check("h=0 final h_eff max", 3.74, max(x["h_eff"][-1] for x in _he[0]), 2e-3)
+check("h=6 agreement from 5k", 8, sum(x["agree_from_5k"] for x in _he[6]))
+check("h=6 checkpoints from 5k", 18, sum(x["n_from_5k"] for x in _he[6]))
+check("h=6 final h_eff/h min", 1.05, min(x["h_eff"][-1] for x in _he[6]) / 6, 5e-3)
+check("h=6 final h_eff/h max", 1.14, max(x["h_eff"][-1] for x in _he[6]) / 6, 5e-3)
+_hm0 = [c["h_means"] for f in sorted(glob.glob("results/exp3/_rerun/heff_exp3_cifar_heff_h0_s*.json"))
+        for c in json.loads(pathlib.Path(f).read_text(encoding="utf-8"))["checkpoints"]
+        if c["iter"] >= 5000]
+check("h=0 h_mean max from 5k (at or below 2.8)", 2.8, max(_hm0), 2e-2)
+# The h_eff prose these values supported was cut from main.tex on 2026-10-20; the values
+# themselves are still checked above against the result files.
+
+print("\nBeta trajectory (optimisation gap, not a fixed exponent)")
+bt = json.loads(pathlib.Path("results/exp3/_cifar_ddpm/beta_trajectory.json")
+                .read_text(encoding="utf-8"))
+for h, it, want in ((4, 500, -0.031), (4, 8000, -0.045), (4, 20000, 0.119),
+                    (4, 60000, 0.390), (5, 60000, 0.223), (6, 60000, -0.202)):
+    row = next(r for r in bt if r["h"] == h and r["iter"] == it)
+    check(f"beta h={h} at iter {it}", want, row["slope"], 5e-3)
+
+collapse = 179.1 / 0.431
+check("h=0 collapse factor 415x", 415, collapse, 3e-3)
+
+print("\nEXP-1 controls (from the analysis summaries)")
+p6 = json.loads(pathlib.Path("results/exp1/_p6_exposure/summary.json")
+                .read_text(encoding="utf-8"))
+check("P6 spread, fixed budget", 20.2, p6["spread_fixed_budget"], 5e-3)
+check("P6 spread, fixed exposure", 2.28, p6["spread_fixed_exposure"], 5e-3)
+for r in p6["rows"]:
+    check(f"P6 N={r['N']} fixed-exposure mean",
+          {50: 0.444, 200: 0.774, 1000: 0.928, 5000: 1.014}[r["N"]],
+          r["ratio_mean"], 2e-3)
+
+ss = json.loads(pathlib.Path("results/exp1/_seed_split/summary.json")
+                .read_text(encoding="utf-8"))
+check("seed split, std run", 0.0675, ss["std_run"], 2e-3)
+check("seed split, std instance", 0.1261, ss["std_instance"], 2e-3)
+check("seed split, quadrature", 0.1431, ss["quadrature"], 2e-3)
+check("seed split, instance share", 0.78, ss["instance_share_of_variance"], 6e-3)
+
+print("\nEntropic OT: the numbers, and whether the estimator can resolve them")
+# Every OT value in the paper was, until this was caught, produced by a Sinkhorn
+# whose log-domain dual mixed two unit conventions. Nothing here checked them,
+# which is why it survived. These checks close that hole: the values, and -- for
+# the differences the text reads -- whether they clear the estimator's own floor.
+res = pd.read_csv("results/exp1/_theory/raw/ot_resolution.csv")
+for d, N, want in ((2, 200, 0.0138), (2, 50, 0.0194), (2, 1000, 0.0198),
+                   (5, 200, 0.6227), (10, 200, 4.2731)):
+    row = res[(res["d"] == d) & (res["N"] == N)].iloc[0]
+    check(f"OT sampling floor d={d} N={N}", want, row["ot_floor"], 2e-2)
+
+pop = pd.read_csv("results/exp1/_theory/raw/target_noise_population.csv")
+
+
+def cell(h, rho, col):
+    r = pop[(pop["h"] == h) & (pop["rho"] == rho)]
+    return float(r[col].iloc[0])
+
+
+check("population best MMD (h=0.5, rho=0)", 0.0089, cell(0.5, 0.0, "mmd"), 2e-2)
+check("smoothing at the best h hurts MMD", 0.0123, cell(0.5, 0.2, "mmd"), 2e-2)
+check("population OT at h=0.5, rho=0", 0.106, cell(0.5, 0.0, "sinkhorn"), 3e-2)
+check("smoothing at the best h hurts OT", 0.131, cell(0.5, 0.2, "sinkhorn"), 3e-2)
+check("population OT at h=0.1, rho=0", 0.168, cell(0.1, 0.0, "sinkhorn"), 3e-2)
+check("population OT at h=0.1, rho=0.1", 0.158, cell(0.1, 0.1, "sinkhorn"), 3e-2)
+# The claim the paper actually makes about that pair: the improvement is smaller
+# than the floor, so it is not a measurement. Checked as an inequality.
+gain = cell(0.1, 0.0, "sinkhorn") - cell(0.1, 0.1, "sinkhorn")
+flr = float(res[(res["d"] == 2) & (res["N"] == 200)]["ot_floor"].iloc[0])
+print(f"  {'OK ' if gain < flr else 'BAD'} "
+      f"{'h=0.1 OT gain is below the estimator floor':44s} "
+      f"gain={gain:<12.4g} floor={flr:<12.4g}")
+ok, fail = ok + (gain < flr), fail + (gain >= flr)
+
+trn = pd.read_csv("results/exp1/_theory/raw/target_noise_trained.csv").set_index("arm")
+b, sm = trn.loc["rho=0.0"], trn.loc["rho=0.3"]
+check("trained-model MMD gain from rho", 1.49, b["mmd"] / sm["mmd"], 1e-2)
+check("trained-model OT gain from rho", 1.29, b["sinkhorn"] / sm["sinkhorn"], 1e-2)
+check("trained-model OT, rho=0", 0.692, b["sinkhorn"], 2e-2)
+check("trained-model OT, rho=0.3", 0.537, sm["sinkhorn"], 2e-2)
+# The ordering is the corrected claim: MMD gains MORE than OT, where the paper
+# previously said the reverse.
+mmd_wins = (b["mmd"] / sm["mmd"]) > (b["sinkhorn"] / sm["sinkhorn"])
+print(f"  {'OK ' if mmd_wins else 'BAD'} "
+      f"{'MMD gain exceeds OT gain (the reversal)':44s} "
+      f"mmd={b['mmd'] / sm['mmd']:<12.3g} ot={b['sinkhorn'] / sm['sinkhorn']:<12.3g}")
+ok, fail = ok + mmd_wins, fail + (not mmd_wins)
+
+print("\nThe loss form against the measured collapse (Corollary cor:lossform)")
+_m = pd.concat([pd.read_csv(f) for f in
+                sorted(glob.glob("results/exp1/exp1_cond_seed[0-9]/raw/metrics.csv"))])
+_m = _m[_m["group"] == "train"]
+_g = _m.groupby("iter")[["train_loss", "trace_cov_mean"]].mean()
+_it = _g.index.values
+_k = _it >= 1000
+_sl = np.polyfit(np.log(_g["train_loss"].values[_k]),
+                 np.log(np.sqrt(_g["trace_cov_mean"].values[_k])), 1)[0]
+_sl2 = np.polyfit(np.log(_g["train_loss"].values[_it >= 30000]),
+                  np.log(np.sqrt(_g["trace_cov_mean"].values[_it >= 30000])), 1)[0]
+check("sqrt-loss pacing, slope from iter 1000", 0.429, _sl, 5e-3)
+check("sqrt-loss pacing, slope over last three", 0.485, _sl2, 5e-3)
+
+print("\nThe atomicity floor over i.i.d. atoms (the paper no longer cites Zador for it)")
+# Zador is about the optimal N-point quantiser; the floor is over the atoms the
+# training set drew. The paper now reports measured exponents for the latter, so
+# they belong here.
+af = pd.read_csv("results/exp1/_theory/raw/atom_floor_scaling.csv")
+for d, want in ((3, -0.612), (5, -0.379), (8, -0.249)):
+    g = af[(af["d"] == d) & (af["N"] >= 200)]
+    sl = np.polyfit(np.log(g["N"]), np.log(g["floor"]), 1)[0]
+    check(f"i.i.d. floor slope, d={d}", want, sl, 5e-3)
+g2 = af[(af["d"] == 2) & (af["N"] >= 200)]
+r_log = (g2["floor"] * g2["N"] / np.log(g2["N"])).values
+r_pow = (g2["floor"] * g2["N"]).values
+check("d=2 log-model drift", 1.05, r_log.max() / r_log.min(), 1e-2)
+check("d=2 power-model drift", 1.52, r_pow.max() / r_pow.min(), 1e-2)
+_logwins = (r_log.max() / r_log.min()) < (r_pow.max() / r_pow.min())
+print(f"  {'OK ' if _logwins else 'BAD'} "
+      f"{'d=2 i.i.d. floor is log(N)/N, not 1/N':44s} "
+      f"log drift={r_log.max() / r_log.min():<12.3g} "
+      f"pow drift={r_pow.max() / r_pow.min():<12.3g}")
+ok, fail = ok + _logwins, fail + (not _logwins)
+
+print("\nProposition prop:survival(c): the bound is attained, so a>1 really diverges")
+# The proposition used to infer divergence from a diverging upper bound. It now
+# exhibits an error attaining the bound; that closed form is what makes the claim
+# a claim, so it is checked here as well as in verify_error_survival.py.
+
+
+def _e_closed(eps, a, c=1.0):
+    if abs(a) < 1e-12:
+        return -c * eps * np.log(eps)
+    return c * (eps ** (1.0 - a) - eps) / a
+
+
+check("a=1 retains exactly c at 1-t=1e-8", 1.0, _e_closed(1e-8, 1.0), 1e-6)
+check("a=0.5 has vanished by 1-t=1e-8", 0.0002, _e_closed(1e-8, 0.5), 1e-3)
+_div = _e_closed(1e-16, 1.3) > 1e4 and _e_closed(1e-8, 1.3) > 1e2
+print(f"  {'OK ' if _div else 'BAD'} "
+      f"{'a=1.3 diverges as the truncation tightens':44s} "
+      f"1e-8={_e_closed(1e-8, 1.3):<12.4g} 1e-16={_e_closed(1e-16, 1.3):<12.4g}")
+ok, fail = ok + _div, fail + (not _div)
+
+print("\nProposition prop:survival(d): the fourth case of the converse is occupied")
+# The converse claims four cases and calls them exhaustive. Exhaustiveness is free
+# (e_t = (1-t)I(t) is an identity), but "bounded at the critical scale, yet with no
+# limit" would be an empty case if nothing realised it. The rotating error
+# Delta(t) = c (1-t)^{-1} exp(i log(1/(1-t))) does: e_t = c e^{i theta}/(1+i) + O(1-t).
+
+
+def _e_rot(eps, c=1.0):
+    th = np.log(1.0 / eps)
+    return c * (np.exp(1j * th) - np.exp(-th)) / (1.0 + 1j)
+
+
+check("rotating error holds |e_t| at c/sqrt2", 0.7071,
+      abs(_e_rot(1e-5)), 1e-3)
+_args = [np.angle(_e_rot(e)) for e in (1e-2, 1e-3, 1e-4, 1e-5)]
+_mags = [abs(_e_rot(e)) for e in (1e-2, 1e-3, 1e-4, 1e-5)]
+# bounded away from 0 and from a single value: magnitude flat, argument not settling
+_nolimit = (max(_mags) - min(_mags) < 2e-3) and (max(_args) - min(_args) > 1.0)
+print(f"  {'OK ' if _nolimit else 'BAD'} "
+      f"{'critical magnitude, no endpoint (case 4)':44s} "
+      f"|e| spread={max(_mags) - min(_mags):<10.3g} "
+      f"arg spread={max(_args) - min(_args):<10.3g}")
+ok, fail = ok + _nolimit, fail + (not _nolimit)
+
+print("\nWhich reference family (Table tab:families, scripts/experiments/heff_family_test.py)")
+# Interval agreement is what the paper used to call an out-of-sample check; it does
+# not separate the families, so the table carries the fit-quality columns as well.
+fam = json.loads(pathlib.Path("results/exp1/_heff/heff_families.json")
+                 .read_text(encoding="utf-8"))
+f48 = fam["summary"]["h<=0.1, iter>=1e4 (the paper's 48)"]
+for f, agree, r2med in (("gauss", 48, 0.86), ("laplace", 45, 0.82), ("cauchy", 43, 0.65),
+                        ("knn", 48, 0.36), ("posterior", 42, -0.12)):
+    check(f"{f}: intervals agree (of 48)", agree, f48[f]["overlap"])
+    check(f"{f}: median log-space R^2", r2med, f48[f]["median_r2_var"], 1e-2)
+for f, best, bestm in (("gauss", 36, 41), ("laplace", 9, 5), ("cauchy", 3, 1),
+                       ("knn", 0, 1)):
+    check(f"{f}: best variance fit (of 48)", best, f48["best_variance_fit_counts"][f])
+    check(f"{f}: best mean prediction (of 48)", bestm, f48["best_cross_prediction_counts"][f])
+check("posterior optimum at grid edge (of 48)", 37, f48["posterior"]["at_edge"])
+_rows = [r for r in fam["rows"] if r["h"] <= 0.1 and r["iter"] >= 10000]
+_d = np.array([r["laplace"]["rmse_log"] - r["gauss"]["rmse_log"] for r in _rows])
+check("gauss beats laplace (checkpoints of 48)", 36, int((_d > 0).sum()))
+check("gauss vs laplace median log-RMSE gap", 0.020, float(np.median(_d)), 5e-2)
+_runs = sorted({r["run"] for r in _rows})
+_rd = [np.mean([r["laplace"]["rmse_log"] - r["gauss"]["rmse_log"]
+                for r in _rows if r["run"] == u]) for u in _runs]
+check("gauss beats laplace (runs of 12)", 9, sum(x > 0 for x in _rd))
+_pl = fam["summary"]["paired_vs_gauss_48"]["laplace"]
+check("gauss vs laplace gap, 95% CI low", 0.011, _pl["median_gap_ci95"][0], 5e-2)
+check("gauss vs laplace gap, 95% CI high", 0.024, _pl["median_gap_ci95"][1], 5e-2)
+for f, n in (("cauchy", 41), ("knn", 48)):
+    check(f"gauss beats {f} (checkpoints of 48)", n,
+          sum(r[f]["rmse_log"] > r["gauss"]["rmse_log"] for r in _rows))
+_pub = {(r["run"], r["iter"]): r["h_eff"] for r in json.loads(
+    pathlib.Path("results/exp1/_heff/heff_synthetic.json").read_text(encoding="utf-8"))}
+check("gauss family reproduces published h_eff (of 120)", 120,
+      sum(abs(np.log(r["gauss"]["s_var"] / _pub[(r["run"], r["iter"])])) < 1e-9
+          for r in fam["rows"]))
+f05 = fam["summary"]["h=0.5, iter>=3000"]
+check("h=0.5: gauss best variance fit (of 15)", 14, f05["best_variance_fit_counts"]["gauss"])
+check("h=0.5: gauss intervals agree (of 15)", 9, f05["gauss"]["overlap"])
+
+print("\nNumbers introduced by the 2026-10-11 corrections (paper_verification_2026-10-10.md (removed, in git history))")
+# (The seed-0 comparison of the training-time estimator with the M=256 re-evaluation that
+# stood here is superseded by the twelve-run comparison in the seed-reproducibility block.)
+check("beta h=6 at 60000, standard error", 0.06,
+      next(r for r in bt if r["h"] == 6 and r["iter"] == 60000)["se"], 0.1)
+
+# EXP-1 ablation, population SD over its two seeds.
+for k, want in (("width32", 0.041), ("width64", 0.041), ("width256", 0.056),
+                ("depth2", 0.110), ("depth6", 0.090), ("sgd", 0.136)):
+    vals = [pd.read_csv(f).query("group == 'train'").set_index("iter").loc[200000, "trace_cov_mean"]
+            for f in sorted(glob.glob(f"results/exp1/ablation_{k}_seed[01]/raw/metrics.csv"))]
+    check(f"ablation {k} population SD", want, float(np.std(vals)), 1.5e-2)
+
+# Table tab:gaph01, the aggregate row, and seed 4's aggregate at 1e6.
+_g = [pd.read_csv(f).query("group == 'train'").set_index("iter")
+      for f in sorted(glob.glob("results/exp1/exp1_ext_sched_h01_seed[0-4]/raw/metrics.csv"))]
+for it, want in ((100, 1.045), (10000, 1.036), (100000, 0.991), (400000, 0.990), (1000000, 0.996)):
+    check(f"h=0.1 aggregate ratio @{it} (median)", want,
+          float(np.median([d.loc[it, "trace_cov_mean"] / d.loc[it, "trace_cov_kernel_mean"] for d in _g])), 1e-3)
+check("h=0.1 seed 4 aggregate ratio @1e6", 0.987,
+      float(_g[4].loc[1000000, "trace_cov_mean"] / _g[4].loc[1000000, "trace_cov_kernel_mean"]), 1e-3)
+check("h=0.1 median tr Sigma_post", 1.015, float(np.median([d["trace_post"].iloc[0] for d in _g])), 1e-3)
+
+# Table tab:p7kernel footnote, per-seed ratio at h=0.01.
+_p7 = pd.read_csv("results/exp1/_theory/raw/p7_kernel.csv")
+_r = _p7[_p7["h"] == 0.01].set_index("seed")["ratio_to_kernel"]
+check("h=0.01 seed 0 ratio", 1.48, float(_r[0]), 5e-3)
+check("h=0.01 seed 4 ratio", 1.96, float(_r[4]), 5e-3)
+check("h=0.01 other seeds, low", 0.92, float(_r[[1, 2, 3]].min()), 5e-3)
+check("h=0.01 other seeds, high", 1.10, float(_r[[1, 2, 3]].max()), 5e-3)
+# Table tab:dagger caption: ||J||^2 across seeds, and seed 0's expansion vs measured.
+_j = _p7[_p7["h"] == 0.5].set_index("seed")
+check("||J||^2 smallest seed", 0.38, float(_j["j_fro_sq"].min()), 1e-2)
+check("||J||^2 largest seed", 4.46, float(_j["j_fro_sq"].max()), 1e-2)
+check("seed 0 expansion at h=0.5", 1.10, float(_j.loc[0, "trace_expansion"]), 1e-2)
+check("seed 0 measured at h=0.5", 1.29, float(_j.loc[0, "trace_meas"]), 1e-2)
+check("5-seed tr Cov_h at h=0.5", 1.28, float(_p7[_p7["h"] == 0.5]["trace_kernel"].mean()), 1e-2)
+# Velocity-field factor, closer to the kernel field than to (star).
+_kv = pd.read_csv("results/exp1/_theory/raw/kernel_verification.csv").groupby("h")
+_fac = (_kv["rel_err_vs_star"].mean() / _kv["rel_err_vs_kernel"].mean())
+check("velocity-field factor, smallest", 1.9, float(_fac.min()), 2e-2)
+check("velocity-field factor, largest", 4.8, float(_fac.max()), 2e-2)
+# Endpoint smoothing: per-arm and per-seed agreement with tr Cov_h + d rho^2.
+_tn = pd.read_csv("results/exp1/_theory/raw/target_noise_trained.csv").set_index("arm")
+check("rho arms, worst mean deviation (%)", 3.1,
+      float((abs(_tn["trace_cov"] / _tn["predicted"] - 1)).max() * 100), 2e-2)
+check("rho arms, worst per-seed deviation (%)", 6.0,
+      max(abs(0.5870 / 0.6236 - 1), abs(0.2176 / 0.2108 - 1)) * 100, 3e-2)
+# P5: between-seed SD of the collapse ratio.
+_p5 = json.loads(pathlib.Path("results/exp1/_sweeps/summary.json").read_text(encoding="utf-8"))["P5"]
+_rsd = [s / t for s, t in zip(_p5["trace_cov_std"], _p5["trace_post"])]
+check("P5 ratio SD, smallest", 0.11, min(_rsd), 2e-2)
+check("P5 ratio SD, largest", 0.15, max(_rsd), 2e-2)
+# Held-out: largest train/held-out factor among seeds 1-4, and the two within 15%.
+_tr = [0.547, 0.450, 0.417, 0.162]; _ho = [0.212, 0.429, 0.364, 0.564]
+_fx = [max(a / b, b / a) for a, b in zip(_tr, _ho)]
+check("held-out factor, largest (seeds 1-4)", 3.5, max(_fx), 1e-2)
+check("held-out seeds within 15%", 2, sum(f <= 1.15 for f in _fx))
+# Small corrections.
+_a = json.loads(pathlib.Path("results/exp1/_heff/audit_v2_analysis.json").read_text(encoding="utf-8"))
+check("Spearman of iteration with coverage", -0.41, _a["pooled"]["iter"]["test_coverage_90"], 1e-2)
+check("EXP-2 final MMD", 0.24, json.loads(pathlib.Path("results/exp2/_analysis/summary.json")
+      .read_text(encoding="utf-8"))["final_mmd"]["mean"], 3e-2)
+_t3 = json.loads(pathlib.Path("results/theory/t3_coverage.json").read_text(encoding="utf-8"))
+good = (max(r["mean_err"] for r in _t3["t3a"]) <= 0.018
+        and max(r["cov_rel_err"] for r in _t3["t3a"]) <= 0.0075
+        and abs(_t3["t3c"]["Var_mean_over_S"] - _t3["t3c"]["pred_Var_mean_over_S"]) <= 2e-3
+        and abs(_t3["t3c"]["E_cov_over_S"] - _t3["t3c"]["pred_E_cov_over_S"]) <= 2e-3)
+print(f"  {'OK ' if good else 'BAD'} {'T3 thresholds (0.018, 0.75%, 2e-3)':44s}")
+ok, fail = ok + good, fail + (not good)
+_t2f = json.loads(pathlib.Path("results/theory/t2_filtered.json").read_text(encoding="utf-8"))
+check("filtered flow: worst endpoint distance to an atom", 0.0032,
+      max(r["max_endpoint_dist_to_atom"] for r in _t2f["flow"]), 2e-2)
+_ref = pd.read_csv("results/exp1/_theory/raw/posterior_reference_scales.csv").set_index("h")
+check("atomic prediction over sampling floor, W2", 4.4,
+      float(np.sqrt(_ref.loc[0.5, "sinkhorn_atomic"] / _ref.loc[0.5, "sinkhorn_floor"])), 1e-2)
+
+print("\nNumbers introduced by the round-6 revision (simulated_review_round6_2026-10-11.md (removed, in git history))")
+# The endpoint-smoothed family and the split by h (Table tab:families, bottom).
+_er = f48["gauss_rho"]
+check("endpoint-smoothed: 0 in rho interval (of 48)", 41, _er["rho_ci_includes_zero"])
+check("endpoint-smoothed: max d rho^2 / trace", 0.08, _er["max_share_of_trace"], 5e-2)
+check("endpoint-smoothed: held-out lower (of 48)", 10, _er["loo_better_than_gauss"])
+check("endpoint-smoothed: held-out equal (of 48)", 21, _er["loo_equal_to_gauss"])
+for hv, gb, lb, r2g, r2l, ci0, mx, lo, eq in (
+        ("0", 7, 3, 0.82, 0.75, 9, 0.06, 6, 4), ("0.01", 8, 3, 0.82, 0.81, 10, 0.08, 1, 5),
+        ("0.05", 11, 1, 0.94, 0.91, 12, 0.03, 1, 6), ("0.1", 10, 2, 0.95, 0.95, 10, 0.07, 2, 6)):
+    s_ = fam["summary"][f"h={hv}, iter>=1e4 (of the 48)"]
+    check(f"h={hv}: gauss / laplace best (of 12)", gb * 100 + lb,
+          s_["best_variance_fit_counts"]["gauss"] * 100 + s_["best_variance_fit_counts"]["laplace"])
+    check(f"h={hv}: median R^2 gauss", r2g, s_["gauss"]["median_r2_var"], 1e-2)
+    check(f"h={hv}: median R^2 laplace", r2l, s_["laplace"]["median_r2_var"], 1e-2)
+    check(f"h={hv}: 0 in rho interval (of 12)", ci0, s_["gauss_rho"]["rho_ci_includes_zero"])
+    check(f"h={hv}: max d rho^2 / trace", mx, s_["gauss_rho"]["max_share_of_trace"], 0.1)
+    check(f"h={hv}: held-out lower / equal", lo * 100 + eq,
+          s_["gauss_rho"]["loo_better_than_gauss"] * 100 + s_["gauss_rho"]["loo_equal_to_gauss"])
+check("h=0: median held-out gain", 0.0007,
+      fam["summary"]["h=0, iter>=1e4 (of the 48)"]["gauss_rho"]["median_loo_gain"], 0.1)
+# Run-level uncertainty of the coverage prediction.
+_u = json.loads(pathlib.Path("results/theory/t3_coverage_uncertainty.json").read_text(encoding="utf-8"))
+check("coverage R^2, run-resampled CI low", 0.85, _u["local_90"]["r2_ci95"][0], 1e-2)
+check("coverage R^2, run-resampled CI high", 0.93, _u["local_90"]["r2_ci95"][1], 1e-2)
+check("coverage R^2, binomial noise ceiling", 0.97, _u["noise_ceiling_r2_90"], 1e-2)
+check("reference-law R^2, CI low", 0.89, _u["ref_90"]["r2_ci95"][0], 1e-2)
+check("reference-law R^2, CI high", 0.96, _u["ref_90"]["r2_ci95"][1], 1e-2)
+# Image-scale held-out calibration (second training of the six h_eff runs).
+_ci = json.loads(pathlib.Path("results/exp3/_rerun/calib_image_summary.json").read_text(encoding="utf-8"))
+_sp, _pa = _ci["spearman"], _ci["partial_given_log_iter"]
+check("image: checkpoints", 42, _ci["n"])
+check("image: Spearman h_eff with coverage", 0.63, _sp["coverage_90"]["h_eff"], 1e-2)
+check("image: Spearman h_eff/h with coverage", 0.36, _sp["coverage_90"]["h_eff_over_h"], 2e-2)
+check("image: Spearman pixel sd with coverage", 0.98, _sp["coverage_90"]["pixel_sd"], 1e-2)
+check("image: partial h_eff | iteration", 0.59, _pa["coverage_90"]["h_eff"], 1e-2)
+check("image: partial pixel sd | iteration", 0.97, _pa["coverage_90"]["pixel_sd"], 1e-2)
+check("image: Spearman iteration with extraction", 0.98, _sp["extraction"]["log_iter"], 1e-2)
+_by = {}
+for r in _ci["rows"]:
+    _by.setdefault(r["iter"], []).append(r)
+for it, key, lo, hi in ((2000, "coverage_90", 0.91, 0.95), (20000, "coverage_90", 0.67, 0.78),
+                        (60000, "coverage_90", 0.72, 0.81), (60000, "extraction", 0.67, 0.76)):
+    v = [r[key] for r in _by[it]]
+    check(f"image: {key} at {it // 1000}k, low", lo, min(v), 1e-2)
+    check(f"image: {key} at {it // 1000}k, high", hi, max(v), 1e-2)
+# A calibrated sampler's coverage by the 5-95% quantile interval of M=64 draws.
+_g = np.random.default_rng(0).random((200000, 65))
+_lo, _hi = np.quantile(_g[:, :64], 0.05, axis=1), np.quantile(_g[:, :64], 0.95, axis=1)
+check("M=64 quantile interval, calibrated coverage", 0.873,
+      float(((_g[:, 64] >= _lo) & (_g[:, 64] <= _hi)).mean()), 5e-3)
+# The second rerun reproduces h_eff (the six runs at h in {4, 5}; h=0 and h=6 are
+# checked separately above).
+_he = {}
+for f in sorted(glob.glob("results/exp3/_rerun/heff_exp3_cifar_heff_h[45]_s*.json")):
+    d = json.loads(pathlib.Path(f).read_text(encoding="utf-8"))
+    _he[(d["h"], d["seed"])] = d
+check("rerun h_eff at 60k, h=4 seed 0", 4.93,
+      [c["h_eff"] for c in _he[(4.0, 0)]["checkpoints"] if c["iter"] == 60000][0], 5e-3)
+check("rerun h_eff at 60k, h=5 seed 0", 5.65,
+      [c["h_eff"] for c in _he[(5.0, 0)]["checkpoints"] if c["iter"] == 60000][0], 5e-3)
+_ag = [not (c["h_eff_ci"][1] < c["h_means_ci"][0] or c["h_means_ci"][1] < c["h_eff_ci"][0])
+       for d in _he.values() for c in d["checkpoints"] if c["iter"] >= 5000]
+check("rerun: h_eff and h_mean agree from 5k (of 36)", 31, sum(_ag))
+_end = [c["h_eff"] / d["h"] for d in _he.values() for c in d["checkpoints"] if c["iter"] == 60000]
+check("rerun: h_eff/h at 60k, low", 1.13, min(_end), 1e-2)
+check("rerun: h_eff/h at 60k, high", 1.34, max(_end), 1e-2)
+# Prop heffid: the bound against the bootstrap half-widths.
+_t1 = json.loads(pathlib.Path("results/theory/t1_check.json").read_text(encoding="utf-8"))["width_vs_kappa"]
+check("heffid bound holds (of 75)", 75, round(_t1["bound_holds_fraction"] * _t1["n"]))
+check("heffid bound ranks widths, Spearman", 0.91, _t1["spearman_pred_vs_meas"], 1e-2)
+# Audit box: trace error at M=128.
+check("relative trace error at M=128 (%)", 12.5, 100 * np.sqrt(2 / 127), 5e-3)
+
+print("\nImage-scale calibration at several levels (scripts/experiments/summarize_calib_levels.py)")
+_cl = json.loads(pathlib.Path("results/exp3/_rerun/calib_levels_summary.json").read_text(encoding="utf-8"))
+check("calib levels: checkpoints", 84, _cl["n"])
+check("calib levels: runs", 12, _cl["runs"])
+check("calib levels: 90% reference", 0.908, _cl["rows"][0]["ref90_central"], 2e-3)
+_a = _cl["at_60k"]
+_hp = [k for k in _a if float(k) > 0]
+_marg = [x for k in _hp for st in ("pixel", "pc8", "pc32") for x in _a[k][st]["cov90"]]
+check("60k marginal 90% coverage, h>0, min", 0.77, min(_marg), 1e-2)
+check("60k marginal 90% coverage, h>0, max", 0.87, max(_marg), 1e-2)
+_m0 = [x for st in ("pixel", "pc8", "pc32") for x in _a["0.0"][st]["cov90"]]
+check("60k marginal 90% coverage, h=0, min", 0.06, min(_m0), 1e-1)
+check("60k marginal 90% coverage, h=0, max", 0.08, max(_m0), 1e-1)
+for st, lo, hi in (("joint8", 0.59, 0.78), ("joint32", 0.47, 0.77)):
+    j = [x for k in _hp for x in _a[k][st]["cov90"]]
+    check(f"60k {st} 90% coverage, h>0, min", lo, min(j), 1e-2)
+    check(f"60k {st} 90% coverage, h>0, max", hi, max(j), 1e-2)
+    check(f"60k {st} 90% coverage, h=0", 0.0, max(_a["0.0"][st]["cov90"]), 1e-9)
+    check(f"{st} gap larger than per-pixel (of 84)", 84, _cl[f"{st}_worse_than_pixel"])
+_sp = _cl["spearman_h_pos"]
+_sd = [abs(_sp[st]["pixel_sd"]["spearman"]) for st in _sp]
+_sdp = [abs(_sp[st]["pixel_sd"]["partial_given_log_iter"]) for st in _sp]
+_he = [abs(_sp[st]["h_eff"]["spearman"]) for st in _sp]
+check("spread |rho| min", 0.85, min(_sd), 1e-2)
+check("spread |rho| max", 0.93, max(_sd), 1e-2)
+check("spread partial |rho| min", 0.83, min(_sdp), 1e-2)
+check("spread partial |rho| max", 0.92, max(_sdp), 1e-2)
+check("h_eff |rho| min", 0.49, min(_he), 1e-2)
+check("h_eff |rho| max", 0.65, max(_he), 1e-2)
+check("spread has the smaller gap (negative rho), all", 5,
+      sum(_sp[st]["pixel_sd"]["spearman"] < 0 for st in _sp))
+
+print("\nIncremental value of h_eff over the free quantities (scripts/mechanism/audit_incremental_r2.py)")
+_ir = json.loads(pathlib.Path("results/exp1/_heff/audit_incremental_r2.json").read_text(encoding="utf-8"))["targets"]
+_c = _ir["test_coverage_90"]
+check("coverage: baseline CV R^2", 0.88, _c["r2_baseline"], 5e-3)
+check("coverage: baseline + h_eff CV R^2", 0.92, _c["r2_baseline_plus_heff"], 5e-3)
+check("coverage: delta R^2", 0.04, _c["delta_r2"], 5e-3)
+check("coverage: delta R^2 CI low", -0.04, _c["delta_r2_ci95"][0], 5e-3)
+check("coverage: delta R^2 CI high", 0.22, _c["delta_r2_ci95"][1], 5e-3)
+check("PIT error: delta R^2", -0.13, _ir["test_pit_error"]["delta_r2"], 5e-3)
+check("W2: delta R^2", -0.06, _ir["test_w2_median"]["delta_r2"], 5e-3)
+
+print("\nTheorem thm:labelmix on the linear-Gaussian problem (scripts/theory/theory_b_check.py)")
+_tb = json.loads(pathlib.Path("results/theory/theorem_b_check.json").read_text(encoding="utf-8"))
+check("Theorem B: violations (of 750)", 0, sum(v["violations"] for v in _tb["summary"].values()))
+check("Theorem B: cases", 750, sum(v["cases"] for v in _tb["summary"].values()))
+for n, mb, hb, he, eb in (("200", 2.34, 0.40, 0.225, 0.007), ("2000", 1.07, 0.17, 0.0949, 0.002),
+                          ("10000", 0.62, 0.095, 0.0533, 0.004)):
+    sm = _tb["summary"][n]
+    check(f"N={n}: minimum bound", mb, sm["min_bound"], 5e-3)
+    check(f"N={n}: minimiser of the bound", hb, sm["h_min_bound"], 1e-2)
+    check(f"N={n}: best measured |C-0.9|", eb, sm["min_err90"], 1e-3)
+    check(f"N={n}: minimiser ratio (1.8)", 1.8, sm["h_min_bound"] / sm["h_min_err90"], 2e-2)
+    check(f"N={n}: bound / 2E[D] (about 5.6)", 5.6, sm["ratio_bound_to_2ED_median"], 3e-2)
+_h3 = [r["err_0.9"] for r in _tb["rows"] if abs(r["h"] - 3.0) < 1e-9]
+check("measured |C-0.9| at h=3 (0.03)", 0.03, float(np.mean(_h3)), 5e-3)
+
+print("\nThree tests of the mechanism (App. app:specbias)")
+_e3 = json.loads(pathlib.Path("results/theory/e3_ntk_label.json").read_text(encoding="utf-8"))
+_last = lambda r: r["fits"][max(r["fits"], key=int)]
+_dk = lambda r: r["change_from_first"][max(r["change_from_first"], key=int)]
+_lo = [r for r in _e3["rows"] if r["h"] <= 0.1]
+check("E3 kernel change h<=0.1, min", 0.68, min(_dk(r) for r in _lo), 1e-2)
+check("E3 kernel change h<=0.1, max", 1.23, max(_dk(r) for r in _lo), 1e-2)
+_hi = [r for r in _e3["rows"] if r["h"] == 0.5]
+check("E3 kernel change h=0.5, min", 0.09, min(_dk(r) for r in _hi), 5e-2)
+check("E3 kernel change h=0.5, max", 0.38, max(_dk(r) for r in _hi), 1e-2)
+_z = [_last(r)["zeta_hat"] for r in _e3["rows"] if r["h"] <= 0.01]
+check("E3 power-law exponent h<=0.01, min", 1.10, min(_z), 1e-2)
+check("E3 power-law exponent h<=0.01, max", 1.29, max(_z), 1e-2)
+check("E3 Laplace reference exponent", 2.09, _e3["reference"]["exponential_zeta2"]["zeta_hat"], 1e-2)
+_e2 = json.loads(pathlib.Path("results/exp1/_heff/e2_floor_compare.json").read_text(encoding="utf-8"))
+_arms = [k for k in _e2 if not k.startswith("base") and not k.startswith("lr0.003")]
+_rat = [float(np.exp(_e2[k]["dlog_heff_vs_base"])) for k in _arms]
+check("E2 h_eff / baseline, min", 0.86, min(_rat), 1e-2)
+check("E2 h_eff / baseline, max", 1.22, max(_rat), 1e-2)
+_r05 = [_e2[k]["h_eff_gm"] / 0.05 for k in _e2 if k.endswith("_h0.05") and not k.startswith("lr0.003")]
+check("E2 h_eff/h at h=0.05, min", 1.01, min(_r05), 1e-2)
+check("E2 h_eff/h at h=0.05, max", 1.18, max(_r05), 1e-2)
+check("E2 lr 3e-3 diverged (of 6)", 4, _e2["lr0.003_h0"]["diverged"] + _e2["lr0.003_h0.05"]["diverged"])
+_e1 = json.loads(pathlib.Path("results/exp1/_heff/heff_local_density.json").read_text(encoding="utf-8"))
+_s0 = _e1["summary"]["h=0/h_mean"]
+check("E1 pooled slope at h=0", -0.35, _s0["slope"], 1e-2)
+check("E1 pooled CI low", -0.52, _s0["ci95"][0], 1e-2)
+check("E1 pooled CI high", -0.16, _s0["ci95"][1], 1e-2)
+_late = [r for r in _e1["rows"] if r["h"] == 0 and r["iter"] >= 100000]
+check("E1 late checkpoints", 6, len(_late))
+check("E1 per-run CI contains 0", 5, sum(r["h_mean"]["ci95"][0] <= 0 <= r["h_mean"]["ci95"][1] for r in _late))
+
+print("\nJoint coverage from marginal under-dispersion (scripts/theory/joint_from_marginal.py)")
+_jm = json.loads(pathlib.Path("results/exp3/_rerun/joint_from_marginal.json").read_text(encoding="utf-8"))
+_k8, _k32 = _jm["by_k"]["8"], _jm["by_k"]["32"]
+check("joint model: checkpoints", 63, _jm["n"])
+check("k=8: R^2 at 90%", 0.81, _k8["r2_90"], 5e-3)
+check("k=8: R^2 over levels", 0.97, _k8["r2_all_levels"], 5e-3)
+check("k=8: MAE at 90%", 0.05, _k8["mae_90"], 5e-3)
+check("k=8: 60k predicted min", 0.51, _k8["at_60k"]["pred90"][0], 5e-3)
+check("k=8: 60k predicted max", 0.78, _k8["at_60k"]["pred90"][1], 5e-3)
+check("k=8: 60k measured min", 0.59, _k8["at_60k"]["meas90"][0], 5e-3)
+check("k=8: 60k measured max", 0.78, _k8["at_60k"]["meas90"][1], 5e-3)
+check("k=32: correlation", 0.92, _k32["corr_90"], 5e-3)
+check("k=32: bias (overstated loss)", -0.19, _k32["bias_90"], 5e-3)
+check("k=32 per component: bias", -0.16, _k32["per_component"]["bias_90"], 5e-3)
+_s60 = [x for k in ("8", "32") for x in _jm["by_k"][k]["at_60k"]["s"]]
+check("s at 60k, min (0.7)", 0.7, min(_s60), 1e-2)
+check("s at 60k, max (0.9)", 0.9, max(_s60), 0.03)
+
+print("\nRank-based per-pixel coverage in the main text (results/exp3/_rerun/calib_levels_summary.json)")
+_clr = json.loads(pathlib.Path("results/exp3/_rerun/calib_levels_summary.json").read_text(encoding="utf-8"))["rows"]
+for it, lo, hi in ((2000, 0.93, 0.96), (20000, 0.73, 0.82), (60000, 0.77, 0.86)):
+    _v = [r["pixel_cov90"] for r in _clr if r["h"] > 0 and r["iter"] == it]
+    check(f"per-pixel 90% coverage at {it}, min (2 d.p.)", lo, round(min(_v), 2), 1e-9)
+    check(f"per-pixel 90% coverage at {it}, max (2 d.p.)", hi, round(max(_v), 2), 1e-9)
+_spx = json.loads(pathlib.Path("results/exp3/_rerun/calib_levels_summary.json").read_text(encoding="utf-8"))["spearman_h_pos"]["pixel"]
+check("per-pixel miscalibration vs spread |rho|", 0.90, round(abs(_spx["pixel_sd"]["spearman"]), 2), 1e-9)
+check("per-pixel miscalibration vs h_eff |rho|", 0.52, round(abs(_spx["h_eff"]["spearman"]), 2), 1e-9)
+
+print("\nAppendix E: architecture/optimiser ablation (results/exp1/ablation_*), population sd")
+for _cfg, _m, _s in (("width32", 0.657, 0.041), ("width64", 0.526, 0.041),
+                     ("width256", 0.403, 0.056), ("depth2", 0.860, 0.110),
+                     ("depth6", 0.407, 0.090), ("sgd", 0.711, 0.136)):
+    _v = np.array([pd.read_csv(f).query("group == 'train' and iter == 200000")["trace_cov_mean"].iloc[0]
+                   for f in sorted(glob.glob(f"results/exp1/ablation_{_cfg}_seed*/raw/metrics.csv"))])
+    check(f"ablation {_cfg} mean", _m, _v.mean(), 2e-3)
+    check(f"ablation {_cfg} sd", _s, _v.std(ddof=0), 2e-2)
+    in_tex(f"${_m:.3f}\\pm{_s:.3f}$")
+_l = [pd.read_csv(f).query("group == 'train' and iter == 200000")["train_loss"].iloc[0]
+      for f in sorted(glob.glob("results/exp1/exp1_cond_seed[0-4]/raw/metrics.csv"))]
+check("baseline training loss at 2e5", 0.586, float(np.mean(_l)), 2e-3)
+_l = [pd.read_csv(f).query("group == 'train' and iter == 200000")["train_loss"].iloc[0]
+      for f in sorted(glob.glob("results/exp1/ablation_width256_seed*/raw/metrics.csv"))]
+check("width-256 training loss at 2e5", 0.460, float(np.mean(_l)), 2e-3)
+
+print("\nAppendix E: instance vs training randomness (results/exp1/seedsplit_*), population sd")
+_ss = {}
+for _k in ("train", "inst"):
+    _ss[_k] = np.array([pd.read_csv(f).query("group == 'train' and iter == 200000")["trace_cov_mean"].iloc[0]
+                        for f in sorted(glob.glob(f"results/exp1/seedsplit_{_k}_s*/raw/metrics.csv"))])
+check("seed split: runs per sweep", 10, len(_ss["train"]), 0)
+check("seed split: instances per sweep", 10, len(_ss["inst"]), 0)
+check("training seed varied: mean", 0.338, _ss["train"].mean(), 2e-3)
+check("training seed varied: sd", 0.064, _ss["train"].std(ddof=0), 1e-2)
+check("instance varied: mean", 0.404, _ss["inst"].mean(), 2e-3)
+check("instance varied: sd", 0.121, _ss["inst"].std(ddof=0), 1e-2)
+_vi, _vr = _ss["inst"].var(), _ss["train"].var()
+check("instance share of variance", 0.78, _vi / (_vi + _vr), 1e-2)
+_all = np.concatenate([_ss["train"], _ss["inst"]])
+check("seed split: smallest value", 0.18, round(_all.min(), 2), 1e-9)
+check("seed split: largest value", 0.57, round(_all.max(), 2), 1e-9)
+
+print("\nAppendix E: class-conditional CIFAR-10 (results/exp3/exp3_cifar_class_*)")
+for _h, _run, _lo, _hi in ((0.0, "exp3_cifar_class_h0", 0.64, 0.83), (0.4, "exp3_cifar_class_h0p4", 0.62, 1.30)):
+    _d = pd.read_csv(f"results/exp3/{_run}/raw/metrics.csv").sort_values("iter")
+    _r = _d["trace_cov_mean"] / _d["trace_cov_kernel_mean"]
+    check(f"class h={_h:g}: min ratio to within-class scatter", _lo, round(_r.min(), 2), 1e-9)
+    check(f"class h={_h:g}: max ratio", _hi, round(_r.max(), 2), 1e-9)
+    check(f"class h={_h:g}: ratio at 60000", 0.76, round(_r.iloc[-1], 2), 1e-9)
+    check(f"class h={_h:g}: first loss", 0.22, round(_d["train_loss"].iloc[0], 2), 1e-9)
+    check(f"class h={_h:g}: last loss", 0.06, round(_d["train_loss"].iloc[-1], 2), 1e-9)
+check("class h=0: within-class scatter", 717, round(pd.read_csv(
+    "results/exp3/exp3_cifar_class_h0/raw/metrics.csv")["trace_cov_kernel_mean"].iloc[0]), 1e-9)
+
+print("\nSection 6.2 / Table tab:spectral: spectral criterion (results/theory_spectral_20261020)")
+_sp = json.loads(pathlib.Path("results/theory_spectral_20261020/summary.json").read_text(encoding="utf-8"))["configs"]
+def _frac(name, key, val):
+    c = [c for c in _sp if c["name"] == name and abs(c[key] - val) < 1e-9][0]
+    return c, {round(x["u"]): x["frac_bounded"] for x in c["result"]["checkpoints"]}
+for _r, _v in ((1.1, 0.001), (2.0, 0.140), (5.0, 0.687)):
+    check(f"triangle {_r} w_c: fraction at sigma=1e4", _v, round(_frac("tri2", "w_over_wc", _r)[1][10000], 3), 1e-9)
+check("simplex 5 w_c: fraction", 0.019, round(_frac("simplex8", "w_over_wc", 5.0)[1][10000], 3), 1e-9)
+check("box w=5: fraction", 0.002, round(_frac("cube8", "w", 5.0)[1][10000], 3), 1e-9)
+for _n in ("tri2", "simplex8"):
+    for _r in (1.1, 2.0):
+        _c, _f = _frac(_n, "w_over_wc", _r)
+        good = _c["prediction"]["class"] == "sink"
+        print(f"  {'OK ' if good else 'BAD'} {_n} {_r} w_c predicted sink"); ok, fail = ok + good, fail + (not good)
+for _c in _sp:
+    _f = {round(x["u"]): x["frac_bounded"] for x in _c["result"]["checkpoints"]}
+    if _c["prediction"]["class"] in ("source", "saddle"):
+        check(f"{_c['name']} w={_c['w']:.3f} {_c['prediction']['class']}: no source at z", 0.0, _f[10000], 0)
+for _n, _w in (("rect2", 1.0), ("cube8", 1.0)):
+    _c, _ = _frac(_n, "w", _w)
+    good = _c["prediction"]["class"] == "saddle" and _c["prediction"]["trace"] < 0
+    print(f"  {'OK ' if good else 'BAD'} {_n} w=1 is a saddle with negative trace"); ok, fail = ok + good, fail + (not good)
+check("triangle w_c", 1.160, round(_frac("tri2", "w_over_wc", 1.1)[0]["w_c_formula"], 3), 1e-9)
+check("simplex w_c", 4.802, round(_frac("simplex8", "w_over_wc", 1.1)[0]["w_c_formula"], 3), 1e-9)
+
+print("\nSection 6.2 / Table tab:learned-composition: learned guided label averaging")
+# Recomputed here from the per-seed summaries, independently of make_learned_composition_figure.py.
+_LC1, _LC2 = pathlib.Path("results/learned_composition_20261021"), pathlib.Path("results/learned_composition_2d_20261021")
+
+
+def _lc_occ(root, variant, B=None, eps=1e-5, delta=0.05):
+    per = {}
+    for p in sorted(root.glob(f"{variant}_seed*/summary.json")):
+        for a in json.loads(p.read_text(encoding="utf-8"))["arms"]:
+            if a["arm"] == "L3" and (B is None or a["B"] == B):
+                e = next(e for e in a["by_eps"] if abs(e["eps"] - eps) < 1e-12)
+                per.setdefault(a["r"], []).append(e[f"occ_{delta:g}"])
+    return {r: (float(np.mean(v)), float(np.std(v)), len(v)) for r, v in per.items()}
+
+
+_ex1 = {(r["B"], r["r"]): r["basin_probability"] for r in json.loads(
+    (_LC1 / "exact/summary.json").read_text(encoding="utf-8"))["rows"] if r["arm"] == "E4"}
+_ex2 = {r["r"]: r["midpoint_fraction"] for r in json.loads(
+    (_LC2 / "exact/exact.json").read_text(encoding="utf-8"))["rows"]}
+_xs1, _xs2 = _lc_occ(_LC1, "cfm_x_s", 1.0), _lc_occ(_LC2, "cfm_x_s")
+check("B=1 2w_c data-prediction mean", 0.401, round(_xs1[2.0][0], 3), 1e-9)
+check("B=1 2w_c data-prediction sd", 0.006, round(_xs1[2.0][1], 3), 1e-9)
+check("B=1 2w_c exact", 0.406, round(_ex1[(1.0, 2.0)], 3), 1e-9)
+check("B=1 w_c data-prediction mean", 0.014, round(_xs1[1.0][0], 3), 1e-9)
+check("B=1 w_c data-prediction sd", 0.009, round(_xs1[1.0][1], 3), 1e-9)
+check("triangle 2w_c data-prediction mean", 0.143, round(_xs2[2.0][0], 3), 1e-9)
+check("triangle 2w_c data-prediction sd", 0.004, round(_xs2[2.0][1], 3), 1e-9)
+check("triangle 2w_c exact", 0.133, round(_ex2[2.0], 3), 1e-9)
+check("velocity B in {1,2}: max seed-mean occupancy", 0.001,
+      round(max(m for B in (1.0, 2.0) for m, _, _ in _lc_occ(_LC1, "cfm_v", B).values()), 3), 1e-9)
+check("velocity triangle: max seed-mean occupancy", 0.0, max(m for m, _, _ in _lc_occ(_LC2, "cfm_v").values()), 0)
+for _v in ("cfm_v_tis", "cfm_v_sep"):
+    check(f"{_v} B=1: max seed-mean occupancy", 0.0, max(m for m, _, _ in _lc_occ(_LC1, _v, 1.0).values()), 0)
+check("separate-unconditional seeds", 4, _lc_occ(_LC1, "cfm_v_sep", 1.0)[2.0][2], 0)
+# eps = 1e-3 and 1e-5 agree to three decimals at B = 1 (appendix text).
+for _v in ("cfm_v", "cfm_v_tis", "cfm_v_sep", "cfm_x_s", "distill_x_s"):
+    _a, _b = _lc_occ(_LC1, _v, 1.0, 1e-3), _lc_occ(_LC1, _v, 1.0, 1e-5)
+    check(f"{_v} B=1: max |occ(1e-3) - occ(1e-5)| (3 dp)", 0.0,
+          max(abs(round(_a[r][0], 3) - round(_b[r][0], 3)) for r in _a), 0)
+
+# Table rows: every cell of tab:learned-composition against the recomputation.
+_tab = tex[tex.index(r"\newcommand{\lctable}"):tex.index(r"\label{tab:learned-composition}")]
+_names = {"exact": "exact", "velocity CFM": "cfm_v", r"\quad log-uniform $1-t$": "cfm_v_tis",
+          r"\quad separate unconditional": "cfm_v_sep", "data, rescaled input": "cfm_x_s",
+          "distillation (control)": "distill_x_s", r"\quad rescaled input": "cfm_v_s",
+          "data, plain input": "cfm_x"}
+_ABL = pathlib.Path("results/composition_ablation_20261105")
+_ABL2 = pathlib.Path("results/composition_ablation_2d_20261105")
+_cols, _cfg, _n = (0.0, 1.0, 1.1, 2.0, 5.0, 10.0), None, 0
+for _line in _tab.splitlines():
+    _cells = [c.strip() for c in _line.rstrip("\\").split("&")]
+    if len(_cells) != 8 or _cells[1] not in _names:
+        continue
+    _cfg = {"$B=1$": 1.0, "$B=2$": 2.0, "$B=3$": 3.0, "triangle": "tri"}.get(_cells[0], _cfg)
+    _v = _names[_cells[1]]
+    for _r, _c in zip(_cols, _cells[2:]):
+        if _c == "--":
+            continue
+        _m = [float(x) for x in _c.strip("$").split(r"\pm")]
+        if _v == "exact":
+            _want = [_ex2[_r]] if _cfg == "tri" else [_ex1[(_cfg, _r)]]
+        else:
+            _root1 = _ABL if _v in ("cfm_v_s", "cfm_x") else _LC1
+            _root2 = _ABL2 if _v in ("cfm_v_s", "cfm_x") else _LC2
+            _o = (_lc_occ(_root2, _v) if _cfg == "tri" else _lc_occ(_root1, _v, _cfg))[_r]
+            _want = [_o[0], _o[1]]
+        _good = all(abs(a - round(b, 3)) < 1e-9 for a, b in zip(_m, _want))
+        ok, fail, _n = ok + _good, fail + (not _good), _n + 1
+        if not _good:
+            print(f"  BAD table {_cfg} {_v} w/w_c={_r}: paper={_m} file={_want}")
+print(f"  table cells checked: {_n}")
+
+def _abl2_seeds(v, r):
+    out = []
+    for p in sorted(_ABL2.glob(f"{v}_seed*/summary.json")):
+        a = next(a for a in json.loads(p.read_text(encoding="utf-8"))["arms"] if a["arm"] == "L3" and a["r"] == r)
+        out.append(next(e for e in a["by_eps"] if abs(e["eps"] - 1e-5) < 1e-12)["occ_0.05"])
+    return out
+
+
+for _r, _lo, _hi, _bad in ((5.0, 0.687, 0.735, 0.055), (10.0, 0.948, 0.971, 0.013)):
+    _o = sorted(_abl2_seeds("cfm_v_s", _r))
+    check(f"triangle cfm_v_s {_r:g}w_c: failing seed", _bad, round(_o[0], 3), 1e-9)
+    check(f"triangle cfm_v_s {_r:g}w_c: min of other four", _lo, round(_o[1], 3), 1e-9)
+    check(f"triangle cfm_v_s {_r:g}w_c: max", _hi, round(_o[-1], 3), 1e-9)
+check("triangle cfm_x: no midpoint at any w", 0.0,
+      max(max(_abl2_seeds("cfm_x", r)) for r in (0.0, 0.5, 0.9, 1.1, 2.0, 5.0, 10.0)), 0)
+
+print("\nAppendix app:learned-composition: ablation cfm_v_s / cfm_x (per seed)")
+
+
+def _seeds(v, B, r, eps=1e-5):
+    out = []
+    for s in range(5):
+        d = json.loads((_ABL / f"{v}_seed{s}/summary.json").read_text(encoding="utf-8"))
+        a = next(a for a in d["arms"] if a["arm"] == "L3" and a["B"] == B and a["r"] == r)
+        out.append(next(e for e in a["by_eps"] if abs(e["eps"] - eps) < 1e-12)["occ_0.05"])
+    return out
+
+
+_vs = _lc_occ(_ABL, "cfm_v_s", 1.0)[5.0]
+check("cfm_v_s B=1 5w_c mean (main text)", 0.881, round(_vs[0], 3), 1e-9)
+check("cfm_v_s B=1 5w_c sd (main text)", 0.003, round(_vs[1], 3), 1e-9)
+check("cfm_v_s B=1 5w_c seed min", 0.877, round(min(_seeds("cfm_v_s", 1.0, 5.0)), 3), 1e-9)
+check("cfm_v_s B=1 5w_c seed max", 0.885, round(max(_seeds("cfm_v_s", 1.0, 5.0)), 3), 1e-9)
+_s2 = sorted(_seeds("cfm_v_s", 1.0, 2.0))
+check("cfm_v_s B=1 2w_c failing seed", 0.0, _s2[0], 0)
+check("cfm_v_s B=1 2w_c others min", 0.299, round(_s2[1], 3), 1e-9)
+check("cfm_v_s B=1 2w_c others max", 0.406, round(_s2[4], 3), 1e-9)
+_match = lambda B, r: sum(abs(x - _ex1[(B, r)]) < 0.05 for x in _seeds("cfm_v_s", B, r))
+check("cfm_v_s B=2 10w_c seeds matching exact", 4, _match(2.0, 10.0), 0)
+check("cfm_v_s B=2 5w_c seeds matching exact", 2, _match(2.0, 5.0), 0)
+check("cfm_x w>=5w_c: every seed < 0.001", 1.0, float(max(
+    x for B in (1.0, 2.0, 3.0) for r in (5.0, 10.0) for x in _seeds("cfm_x", B, r)) < 1e-3), 0)
+_x2 = sorted(_seeds("cfm_x", 1.0, 2.0))
+check("cfm_x B=1 2w_c one seed", 0.415, round(_x2[4], 3), 1e-9)
+check("cfm_x B=1 2w_c others none", 0.0, max(_x2[:4]), 0)
+
+# Boundary layer, held-out excess risk and solver tolerance, from the generated SUMMARY.md.
+_md = (_LC1 / "SUMMARY.md").read_text(encoding="utf-8").splitlines()
+def _md_row(prefix, section="## Boundary layer"):
+    start = next(i for i, l in enumerate(_md) if l.startswith(section))
+    return [c.strip() for c in next(l for l in _md[start:] if l.startswith(prefix)).strip("|").split("|")]
+check("E_BL velocity at 1-t=1e-5", 0.67, round(float(_md_row("| cfm_v | E_BL cond")[-1]), 2), 1e-9)
+check("E_BL data-prediction at 1-t=1e-5", 0.0024, float(_md_row("| cfm_x_s | E_BL cond")[-1]), 1e-9)
+check("held-out excess risk velocity t>=0.999 (1e-7)", 1.4, round(1e7 * float(_md_row("| cfm_v |", "## Validation")[-1]), 1), 1e-9)
+check("held-out excess risk data-prediction t>=0.999 (1e-7)", 9.4, round(1e7 * float(_md_row("| cfm_x_s |", "## Validation")[-1]), 1), 1e-9)
+check("data-prediction threshold ratio near t=1", 0.87, float(_md_row("| cfm_x_s | ŵ_c(t)/w_c")[-1]), 1e-9)
+_tol = [l for l in _md if l.startswith("Largest fraction of sources whose class")][0]
+check("tolerance class disagreement, original two-atom runs (%)", 1.07, round(100 * float(_tol.rstrip(".").split()[-1]), 2), 1e-9)
+for s in (r"$0.401\pm0.006$ against $0.406$", r"$0.143\pm0.004$", r"($0.014\pm0.009$ at $w=w_c$",
+          r"$1.4\times10^{-7}$ against", r"$9.4\times10^{-7}$", r"is $0.67$, against $0.0024$",
+          r"about $0.87\,w_c$"):
+    in_tex(s)
+
+# Solver checks of the learned composite over every learned run (App. E.3, R5 of panel 2026-11-07).
+_SC = json.loads(pathlib.Path("results/composite_solver_checks_20261108.json").read_text(encoding="utf-8"))
+_tri = lambda r: r["dir"].endswith("_2d_20261021") or r["dir"].endswith("_2d_20261105") or "bottleneck" in r["dir"]
+_one = [r for r in _SC if not _tri(r)]
+_two = [r for r in _SC if _tri(r) and r["variant"] != "cfm_x_o"]
+_xo = [r for r in _SC if r["variant"] == "cfm_x_o"][0]
+check("solver: two-atom class disagreement (%)", 1.32, round(100 * max(r["tol_max"] for r in _one), 2), 1e-9)
+check("solver: triangle class disagreement (%)", 0.98, round(100 * max(r["tol_max"] for r in _two), 2), 1e-9)
+check("solver: two-atom occupancy change between tolerances", 0.005, round(max(r["tol_occ_max"] for r in _one), 3), 1e-9)
+check("solver: triangle occupancy change between tolerances <= 0.009", 1.0, float(max(r["tol_occ_max"] for r in _two) <= 0.0095), 0)
+check("solver: off-tie class disagreement (%)", 53, round(100 * _xo["tol_max"]), 0)
+check("solver: off-tie occupancy change < 0.011", 1.0, float(_xo["tol_occ_max"] < 0.011), 0)
+check("solver: two-atom eps change B<3 <= 0.020", 0.020, round(max(r["eps_max"] for r in _one if r["B"] < 3), 3), 1e-9)
+check("solver: two-atom eps change B=3", 0.049, round(max(r["eps_max"] for r in _one if r["B"] == 3), 3), 1e-9)
+check("solver: B=3 max is a velocity network", 1.0, float(max((r for r in _one if r["B"] == 3), key=lambda r: r["eps_max"])["variant"].startswith("cfm_v")), 0)
+check("solver: triangle eps change", 0.055, round(max(r["eps_max"] for r in _SC if _tri(r)), 3), 1e-9)
+_xs0 = json.loads(pathlib.Path("results/learned_composition_2d_20261021/cfm_x_s_seed0/summary.json").read_text())
+_a5 = [a for a in _xs0["arms"] if a["arm"] == "L3" and a["r"] == 5.0][0]
+_by5 = {round(e["eps"], 12): e for e in _a5["by_eps"]}
+check("solver: triangle seed rising 1e-3", 0.680, round(_by5[1e-3]["occ_0.05"], 3), 1e-9)
+check("solver: triangle seed rising 1e-5", 0.735, round(_by5[1e-5]["occ_0.05"], 3), 1e-9)
+for s in (r"at most $1.32\%$ of the sources", r"$0.98\%$ on the triangle", r"$0.005$ and $0.009$",
+          r"up to $53\%$", r"below $0.011$", r"at most $0.020$", r"(up to $0.049$)", r"at most $0.055$",
+          r"($0.680$ to $0.735$)"):
+    in_tex(s)
+
+print("\nAppendix app:measured-transfer: EXP-B and EXP-C (from the generated SUMMARY.md files)")
+
+
+def _md_cells(path, header_prefix, row_prefix):
+    lines = pathlib.Path(path).read_text(encoding="utf-8").splitlines()
+    start = next(i for i, l in enumerate(lines) if l.startswith(header_prefix))
+    row = next(l for l in lines[start:] if l.startswith(row_prefix))
+    import re
+    return [c.strip() for c in re.split(r"(?<!\\)\|", row.strip("|"))]
+
+
+def _pm(cell):
+    a, b = cell.replace("±", " ").split()
+    return float(a), float(b)
+
+
+_b = _md_cells("results/exp_b_transfer_20261022/SUMMARY.md", "## h = 0", "| 200000 |")
+for _col, (_m, _s, _scale) in zip(range(1, 6), ((1.46, 0.29, 1), (127, 40, 1), (3.1, 2.9, 1e3),
+                                             (2.1, 2.3, 1e5), (2.0, 2.2, 1e7))):
+    _fm, _fs = _pm(_b[_col])
+    check(f"EXP-B K col {_col} mean", _m * _scale, _fm, 0.03)
+    check(f"EXP-B K col {_col} sd", _s * _scale, _fs, 0.03)
+# Local growth exponent of K over the last two decades of 1-t (the "(1-t)^{-2}" claim).
+_K = [_pm(_b[c])[0] for c in (3, 4, 5)]
+check("EXP-B K exponent 1e-2..1e-3", 1.8, round(np.log10(_K[1] / _K[0]), 1), 1e-9)
+check("EXP-B K exponent 1e-3..1e-4", 2.0, round(np.log10(_K[2] / _K[1]), 1), 1e-9)
+in_tex(r"growing like $(1-t)^{-2}$ over the last two decades")
+check("EXP-B |Z_T - Y_T|", 0.636, _pm(_b[6])[0], 1e-9)
+check("EXP-B B_T", 0.637, _pm(_b[7])[0], 1e-9)
+check("EXP-B B_T sd", 0.31, _pm(_b[7])[1], 1e-9)
+check("EXP-B B_T^loss (x1e-4)", 65, round(_pm(_b[8])[0] * 1e4), 1e-9)
+check("EXP-B B_T^loss sd (x1e-4)", 8, round(_pm(_b[8])[1] * 1e4), 1e-9)
+check("EXP-B |Z_T - a|", 0.637, _pm(_b[9])[0], 1e-9)
+for _h, (_e50, _rk4) in {"4": ((0.173, 0.029), (0.158, 0.031)), "5": ((0.246, 0.040), (0.212, 0.036)),
+                         "6": ((0.298, 0.058), (0.254, 0.047))}.items():
+    _c = _md_cells("results/exp_c_cifar_transfer_20261022/SUMMARY.md", "| h | ckpt", f"| {_h} | 60000 |")
+    _eu = _pm(_c[2].split("\\|")[0]); _rk = _pm(_c[6].split("\\|")[0])
+    _ex3, _ex4 = _pm(_c[4].split("\\|")[0]), _pm(_c[5].split("\\|")[0])
+    _all = _pm(_c[2].split("\\|")[1])
+    check(f"EXP-C h={_h} Euler 1e-3 mean", _e50[0], _eu[0], 1e-9)
+    check(f"EXP-C h={_h} Euler 1e-3 sd", _e50[1], _eu[1], 1e-9)
+    check(f"EXP-C h={_h} RK4 1e-4 mean", _rk4[0], _rk[0], 1e-9)
+    check(f"EXP-C h={_h} RK4 1e-4 sd", _rk4[1], _rk[1], 1e-9)
+    check(f"EXP-C h={_h} exact at both cutoffs", 0.0, _ex3[0] + _ex4[0], 0)
+    check(f"EXP-C h={_h}: all-50000 fraction larger", 1.0, float(_all[0] > _eu[0]), 0)
+# Per-sample scaled field error of the retrained CIFAR-10 networks (S10, App. C.4).
+import statistics as _st
+_s10 = {r["run"]: r for r in json.loads(pathlib.Path(
+    "results/s10_cifar_transfer_20261108/s10_summary_ckpt_60000.json").read_text())}
+_g = lambda h: [r for k, r in _s10.items() if f"_h{h}_" in k]
+check("S10 run count", 7, len(_s10), 0)
+for _h, _mu, _sd in ((4, 0.168, 0.012), (6, 0.276, 0.008)):
+    _f = [r["off_frac"] for r in _g(_h)]
+    check(f"S10 h={_h} off-atom mean", _mu, round(_st.mean(_f), 3), 1e-9)
+    check(f"S10 h={_h} off-atom sd", _sd, round(_st.stdev(_f), 3), 1e-9)
+check("S10 h=0 off-atom", 0.0, _g(0)[0]["off_frac"], 0)
+check("S10 exact off-atom", 0.0, max(r["exact_off_frac"] for r in _s10.values()), 0)
+check("S10 exact final error <= 0.006", 1.0, float(max(r["exact_e_final_max"] for r in _s10.values()) <= 0.006), 0)
+_pos = _g(4) + _g(6)
+_r1 = lambda v: round(v + 1e-12, 1)
+check("S10 off median min", 6.2, _r1(min(r["e_final_off_median"] for r in _pos)), 1e-9)
+check("S10 off median max", 7.1, _r1(max(r["e_final_off_median"] for r in _pos)), 1e-9)
+check("S10 on median min", 2.5, _r1(min(r["e_final_on_median"] for r in _pos)), 1e-9)
+check("S10 on median max", 2.9, _r1(max(r["e_final_on_median"] for r in _pos)), 1e-9)
+# AUC pooled over the samples of all seeds at one bandwidth (per-run values are in the JSON).
+def _auc(pos, neg):  # P(pos > neg) + P(pos = neg)/2, as in scripts/theory/summarize_s10_cifar.py
+    return float(((pos[:, None] > neg[None]).sum() + 0.5 * (pos[:, None] == neg[None]).sum()) / (len(pos) * len(neg)))
+def _pooled_auc(h):
+    _P, _N = [], []
+    for _f in sorted(pathlib.Path("results/s10_cifar_transfer_20261108").glob(f"*_h{h}_*/per_sample_ckpt_60000.npz")):
+        _z = np.load(_f); _k = len(_z["eps_out"]) - 1; _o = _z[f"learned_ratio_{_k}"] >= 1 / 3
+        _P.append(_z["e_learned"][_o, -1]); _N.append(_z["e_learned"][~_o, -1])
+    return _auc(np.concatenate(_P), np.concatenate(_N))
+check("S10 h=4 AUC (pooled)", 0.985, round(_pooled_auc(4), 3), 1e-9)
+check("S10 h=6 AUC (pooled)", 0.977, round(_pooled_auc(6), 3), 1e-9)
+check("S10 h=0 on median", 1.08, round(_g(0)[0]["e_final_on_median"], 2), 1e-9)
+_p63 = [r["profile_median"]["0.6321"] for r in _pos]
+check("S10 t=0.63 off min", 7.2, _r1(min(p["off"] for p in _p63)), 1e-9)
+check("S10 t=0.63 off max", 8.0, _r1(max(p["off"] for p in _p63)), 1e-9)
+check("S10 t=0.63 on min", 2.2, _r1(min(p["on"] for p in _p63)), 1e-9)
+check("S10 t=0.63 on max", 3.0, _r1(max(p["on"] for p in _p63)), 1e-9)
+# Final scaled error equals d1 within 0.2% for every sample (why the final AUC is bookkeeping).
+_rd = 0.0
+for _f in sorted(pathlib.Path("results/s10_cifar_transfer_20261108").glob("*/per_sample_ckpt_60000.npz")):
+    _z = np.load(_f); _k = len(_z["eps_out"]) - 1
+    _e = _z["e_learned"][:, -1].astype(np.float64)
+    _rd = max(_rd, float(np.max(np.abs(_z[f"learned_d1_{_k}"].astype(np.float64) - _e) / _e)))
+check("S10 final error = d1 within 0.2%", 1.0, float(_rd <= 0.002), 0)
+for s in (r"$0.168$ of their samples at", r"$0.276$ at $h=6$ off the training images",
+          r"deviations $0.012$ and $0.008$", r"at most $0.006$", r"$6.2$--$7.1$", r"$2.5$--$2.9$",
+          r"AUC $0.985$ at $h=4$ and", r"median $1.08$ at $h=0$", r"within $0.2\%$ for every sample",
+          r"$7.2$--$8.0$ against", r"AUC $0.97$ and $0.95$ at $h=4$ and $6$ by" + "\n" + r"$t\approx0.53$"):
+    in_tex(s)
+# Pooled S10 analyses (scripts/theory/summarize_s10_cifar.py): AUC over time, exact-path AUC, threshold rule.
+_q = json.loads(pathlib.Path("results/s10_cifar_transfer_20261108/s10_pooled_ckpt_60000.json").read_text())
+_tq = _q["h4"]["t"]; _j5 = min(range(len(_tq)), key=lambda i: abs(_tq[i] - 0.53))
+_late = [i for i, v in enumerate(_tq) if v >= 0.7]
+check("S10 first late grid time 0.71", 0.71, round(_tq[_late[0]], 2), 1e-9)
+check("S10 grid time 0.53", 0.53, round(_tq[_j5], 2), 1e-9)
+check("S10 h=4 AUC at t=0.53", 0.97, round(_q["h4"]["auc_learned"][_j5], 2), 1e-9)
+check("S10 h=6 AUC at t=0.53", 0.95, round(_q["h6"]["auc_learned"][_j5], 2), 1e-9)
+_lL = [_q[h]["auc_learned"][i] for h in ("h4", "h6") for i in _late]
+check("S10 late learned AUC min", 0.977, round(min(_lL), 3), 1e-9)
+check("S10 late learned AUC max", 0.990, round(max(_lL), 3), 1e-9)
+for _h, _lo, _hi in (("h4", 0.49, 0.52), ("h6", 0.53, 0.58)):
+    _x = [_q[_h]["auc_exact_path"][i] for i in _late]
+    check(f"S10 {_h} exact-path AUC min", _lo, round(min(_x), 2), 1e-9)
+    check(f"S10 {_h} exact-path AUC max", _hi, round(max(_x), 2), 1e-9)
+for _h, _tp, _fp in (("h4", 94, 7), ("h6", 95, 12)):
+    check(f"S10 {_h} threshold 4 TPR %", _tp, round(100 * _q[_h]["threshold"]["4"]["tpr"]), 1e-9)
+    check(f"S10 {_h} threshold 4 FPR %", _fp, round(100 * _q[_h]["threshold"]["4"]["fpr"]), 1e-9)
+check("S10 h=0 same image", 1.0, _g(0)[0]["same_atom_on"], 0)
+for _h, _lo, _hi in ((4, 55, 67), (6, 23, 28)):
+    _sa = [r["same_atom_on"] for r in _g(_h)]
+    check(f"S10 h={_h} same image min %", _lo, round(100 * min(_sa)), 1e-9)
+    check(f"S10 h={_h} same image max %", _hi, round(100 * max(_sa)), 1e-9)
+for s in (r"the AUC is $0.970$ $[0.961,0.978]$ at $h=4$", r"$[0.942,0.959]$ at $h=6$ by $t\approx0.53$", r"between $0.977$ and $0.990$ from $t\approx0.71$",
+          r"$0.49$--$0.52$ at $h=4$, every", r"$0.53$--$0.58$ at $h=6$",
+          r"above $4$ flags $94\%$ and $95\%$", r"$7\%$ and $12\%$ of the on-atom", r"$55$--$67\%$ at $h=4$ and $23$--$28\%$"):
+    in_tex(s)
+
+_c0 = _md_cells("results/exp_c_cifar_transfer_20261022/SUMMARY.md", "| h | ckpt", "| 0 | 60000 |")
+check("EXP-C h=0 networks off-atom", 0.0, _pm(_c0[2].split("\\|")[0])[0] + _pm(_c0[6].split("\\|")[0])[0], 0)
+
+print("\nAppendix app:cifar-composition: exact guided label averaging on CIFAR-10 pairs")
+_cc = json.loads(pathlib.Path("results/cifar_composition_exact_20261105/summary.json").read_text())
+_P = _cc["pairs"]
+check("CIFAR comp: eight pairs", 8, len(_P), 0)
+check("CIFAR comp: w_c", 0.724, _P[0]["w_c"], 1e-3)
+check("CIFAR comp: min margin >= 5.2", 1.0, float(min(p["margin_sq"] for p in _P) >= 5.2), 0)
+_fc = json.loads(pathlib.Path("paper_theory/figures/fig_cifar_composition.json").read_text(encoding="utf-8"))
+_rel = [p["dist"] / _fc["median_nn"] for p in _fc["pairs"]]
+check("CIFAR comp: pairs are mutual nearest neighbours", 1.0, float(all(p["mutual_nn"] for p in _fc["pairs"])), 0)
+check("CIFAR comp: min distance / median NN", 0.54, round(min(_rel), 2), 1e-9)
+check("CIFAR comp: max distance / median NN", 0.90, round(max(_rel), 2), 1e-9)
+check("CIFAR comp: figure pairs = summary pairs", 1.0,
+      float(sorted(map(tuple, (p["pair"] for p in _fc["pairs"]))) == sorted(tuple(p["pair"]) for p in _P)), 0)
+_distances = {tuple(q["pair"]): q["dist"] for q in _fc["pairs"]}
+check("CIFAR comp: 2r equals figure distance", 0.0,
+      max(abs(2 * p["r"] - _distances[tuple(p["pair"])])
+          for p in _P), 1e-4)
+_cr = json.loads(pathlib.Path("results/cifar_composition_random_20261108/summary.json").read_text())
+check("CIFAR random: 81 mutual pairs", 81, _cr["n_mutual_pairs"], 0)
+check("CIFAR random: minimum margin", 3.2, round(_cr["min_margin_sq_all"], 1), 0)
+_root = pathlib.Path("results/cifar_composition_replay")
+_summary = json.loads((_root / "summary.json").read_text())
+_datasets = {name: json.loads((_root / f"{name}.json").read_text()) for name in _summary}
+_curve = json.loads(pathlib.Path("paper_theory/figures/fig_cifar_curve.json").read_text())
+check("CIFAR figure data = selected summary", 1, int(_curve == _summary["selected"]), 0)
+_expected_counts = {"selected": {"0.0": 0, "0.5": 0, "0.9": 0, "1.1": 109,
+                                 "2.0": 917, "5.0": 2075, "10.0": 2608},
+                    "random": {"0.9": 0, "1.1": 41, "2.0": 309, "5.0": 874}}
+for _group, _expected in _expected_counts.items():
+    _pairs = _datasets[_group]
+    check(f"CIFAR {_group}: pair count", 8 if _group == "selected" else 12, len(_pairs), 0)
+    for _ratio, _count in _expected.items():
+        _labels = [label for rows in _pairs.values() for label in rows[_ratio]["classes"]]
+        check(f"CIFAR {_group} at {_ratio}: midpoint count", _count, _labels.count("mid"), 0)
+        check(f"CIFAR {_group} at {_ratio}: unresolved", int((_group, _ratio) == ("random", "5.0")),
+              _labels.count("unresolved"), 0)
+check("CIFAR disjoint selected/random samples", 0,
+      len(_datasets["selected"].keys() & _datasets["random"].keys()), 0)
+check("CIFAR overlap of figure and registered pairs", 8,
+      len(_curve.keys() & {"/".join(map(str, p["pair"])) for p in _P}), 0)
+for _group, _pairs in _datasets.items():
+    _derived = {pair: {ratio: row["classes"].count("mid") / len(row["classes"])
+                       for ratio, row in rows.items()} for pair, rows in _pairs.items()}
+    check(f"CIFAR {_group}: all fractions from signed labels", 1, int(_derived == _summary[_group]), 0)
+    check(f"CIFAR {_group}: all denominators and counts", 1,
+          int(all(len(row["classes"]) == row["count"] == 512
+                  and row["mid"] == row["classes"].count("mid")
+                  and row["unresolved"] == row["classes"].count("unresolved")
+                  for rows in _pairs.values() for row in rows.values())), 0)
+    if _group in ("handoff", "rtol", "handoff_large", "rtol_large"):
+        check(f"CIFAR {_group}: all signed labels vs baseline", 1,
+              int(all(row["classes"] == _datasets["selected"][pair][ratio]["classes"]
+                      for pair, rows in _pairs.items() for ratio, row in rows.items())), 0)
+        check(f"CIFAR {_group}: every selected pair", 1, int(_pairs.keys() == _curve.keys()), 0)
+with gzip.open(_root / "audit/cifar_signed_sources.csv.gz", "rt") as _f:
+    _audit_n = _pair_n = _wrong = 0
+    for _entry in csv.DictReader(_f):
+        _labels = _datasets[_entry["group"]][_entry["pair"]][_entry["ratio"]]["classes"]
+        _label = _labels[int(_entry["source_index"])]
+        _wrong += not (_label == _entry["backward_bracket"] == _entry["replay"])
+        _audit_n += 1
+        _pair_n += _entry["stage"] == "pair"
+check("CIFAR all audited source decisions", 95232, _audit_n, 0)
+check("CIFAR audited pair handoffs", 59390, _pair_n, 0)
+check("CIFAR forward vs independent audit mismatches", 0, _wrong, 0)
+_fresh_counts = {0.0: 0, 1e-4: 0}
+_fresh_wrong = 0
+for _file in sorted(_root.glob("fresh*/*.json")):
+    _run = json.loads(_file.read_text())
+    _pair_key = "/".join(map(str, _run["pair"]))
+    _group = "selected" if _pair_key in _datasets["selected"] else "random"
+    for _row in _run["rows"]:
+        _expected = _datasets[_group][_pair_key][str(float(_row["ratio"]))]["classes"]
+        _fresh_wrong += [_expected[i] for i in _run["source_indices"]] != _row["classes"]
+        _fresh_counts[_run["tau0"]] += len(_row["classes"])
+check("CIFAR strict full-field checks at archive start", 12, _fresh_counts[1e-4], 0)
+check("CIFAR strict full-field checks from tau=0", 3, _fresh_counts[0.0], 0)
+check("CIFAR strict full-field vs replay mismatches", 0, _fresh_wrong, 0)
+_control = json.loads(pathlib.Path("results/stress_positive_control_20261121/translated.json").read_text())
+check("RK4 translation: all 24 comparisons", 24, len(_control["rows"]), 0)
+for _center, _want in [([0.0, 0.0], {2: 108, 10: 252}), ([0.25, 0.0], {2: 0, 10: 0})]:
+    for _ratio, _midpoints in _want.items():
+        _cases = [row for row in _control["rows"] if row["center"] == _center and row["w_over_wc"] == _ratio]
+        check(f"RK4 centered at {_center} at {_ratio}: all step/cutoff settings", 6, len(_cases), 0)
+        check(f"RK4 centered at {_center} at {_ratio}: detections", 1,
+              int(all(row["midpoint_count"] == _midpoints and row["exact_basin_count"] == {2: 108, 10: 252}[_ratio]
+                      for row in _cases)), 0)
+for _claim in (r"$109$, $917$, $2075$ and $2608$", r"$41$ of $6144$",
+               r"$309$ at $2w_c$ and $874$ at $5w_c$", r"one additional source remains unresolved",
+               r"$0.224$ at $2w_c$ to $0.637$ at $10w_c$"):
+    in_tex(_claim)
+
+print("\nnear-threshold basin law (App. threshold-scaling)")
+_ts = json.loads(pathlib.Path("results/composition_threshold_scaling_20261107/summary.json").read_text())
+check("separatrix value C* = 1", 1.0, _ts["C_star"], 1e-9)
+_tsr = {(r["B"], r["delta"]): r["ratio_P"] for r in _ts["rows"]}
+for _d, _wants in ((0.3, (0.928, 0.951, 0.955)), (0.01, (0.9975, 0.9982, 0.9983)),
+                   (0.0003, (0.99992, 0.99995, 0.99995))):
+    for _B, _w in zip((1.0, 2.0, 3.0), _wants):
+        check(f"exact/predicted P0, B={_B:g}, delta={_d:g}", _w, _tsr[(_B, _d)],
+              5e-4 if _d == 0.3 else 5e-5 if _d == 0.01 else 5e-6)
+check("within 0.01% at delta = 3e-4", 1.0, float(max(1 - _tsr[(b, 0.0003)] for b in (1.0, 2.0, 3.0)) < 1e-4), 0)
+for _B in (1.0, 2.0, 3.0):        # deficit proportional to delta: (1 - ratio)/delta roughly constant
+    _k = [(1 - _tsr[(_B, d)]) / d for d in (0.01, 0.003, 0.001, 0.0003)]
+    check(f"deficit/delta stable, B={_B:g}", 1.0, float(max(_k) / min(_k) < 1.2), 0)
+
+print("\nlabel bottleneck and off-tie input on the triangle (App. bottleneck-runs)")
+_BN = pathlib.Path("results/bottleneck_2d_20261107")
+_bns = json.loads((_BN / "summary.json").read_text())
+check("B_Q (4 d.p.)", 1.2413, round(_bns["B_Q"], 4), 1e-9)
+check("w_c(B_Q) (3 d.p.)", 3.926, round(_bns["w_c_Q"], 3), 1e-9)
+
+
+def _bn_last(v, arm, r):
+    out = []
+    for s in range(3):
+        rows = json.loads((_BN / f"{v}_seed{s}" / "summary.json").read_text())["arms"]
+        out.append(next(a for a in rows if a["arm"] == arm and a["r"] == r)["by_eps"][-1])
+    return out
+
+
+check("off-tie: no midpoint in L3 at any w", 0.0,
+      max(e["occ_0.05"] for r in (0, 0.5, 0.9, 1.1, 2, 5, 10) for e in _bn_last("cfm_x_o", "L3", r)), 0)
+check("off-tie: atoms >= 0.96 at w <= 2w_c", 1.0,
+      float(min(e["atoms_0.05"] for r in (0, 0.5, 0.9, 1.1, 2) for e in _bn_last("cfm_x_o", "L3", r)) >= 0.96), 0)
+check("exact L3 at 2w_c", 0.133, _bns["exact"]["2.0"] if "2.0" in _bns["exact"] else _bns["exact"]["2"], 5e-4)
+check("exact L3 at 10w_c", 0.952, _bns["exact"]["10.0"] if "10.0" in _bns["exact"] else _bns["exact"]["10"], 5e-4)
+_exq = {float(k): v for k, v in _bns["exact_bottleneck"].items()}
+for _r, _w in ((5, 0.757), (10, 0.972), (2, 0.179)):
+    check(f"exact bottleneck composite at {_r}w_c(B_Q)", _w, _exq[_r], 5e-4)
+for _r, _w in ((5, (0.718, 0.817, 0.747)),):
+    for _s, (_c, _e) in enumerate(zip(_w, _bn_last("cfm_x_sq", "L3", _r))):
+        check(f"bottleneck L3 at 5, seed {_s}", _c, _e["occ_0.05"], 5e-4)
+_o10 = [e["occ_0.05"] for e in _bn_last("cfm_x_sq", "L3", 10)]
+check("bottleneck L3 at 10: min", 0.983, round(min(_o10), 3), 1e-9)
+check("bottleneck L3 at 10: max", 0.989, round(max(_o10), 3), 1e-9)
+_o2 = [e["occ_0.05"] for e in _bn_last("cfm_x_sq", "L3", 2)]
+check("bottleneck L3 at 2: min", 0.0, min(_o2), 0)
+check("bottleneck L3 at 2: max", 0.226, round(max(_o2), 3), 1e-9)
+check("bottleneck L2: no midpoint at w <= 2", 0.0,
+      max(e["occ_0.05"] for r in (0, 2) for e in _bn_last("cfm_x_sq", "L2", r)), 0)
+_a2 = [e["atoms_0.05"] for e in _bn_last("cfm_x_sq", "L2", 2)]
+check("bottleneck L2 at 2: min at atom (2 d.p.)", 0.14, round(min(_a2), 2), 1e-9)
+check("bottleneck L2 at 2: max at atom (2 d.p.)", 0.64, round(max(_a2), 2), 1e-9)
+_l10 = _bn_last("cfm_x_sq", "L2", 10)
+check("bottleneck L2 at 10: largest midpoint (2 d.p.)", 0.92, round(max(e["occ_0.05"] for e in _l10), 2), 1e-9)
+check("bottleneck L2 at 10: other seeds at atom <= 0.013", 1.0,
+      float(sorted(e["atoms_0.05"] for e in _l10)[1] <= 0.013 and sum(e["atoms_0.05"] <= 0.013 for e in _l10) >= 2), 0)
+_dis = []
+for _s in (1, 2):
+    for _ln in (_BN / "logs" / f"cfm_x_a_seed{_s}_train.log").read_text().splitlines():
+        if "L3 r=0:" in _ln:
+            _dis.append(float(_ln.split()[-1]))
+check("atom-centred: min disagreement at w=0 (%)", 4, round(100 * min(_dis)), 0.5)
+check("atom-centred: max disagreement at w=0 (%)", 27, round(100 * max(_dis)), 0.5)
+check("atom-centred seed 0 crashed", 1.0,
+      float("sources unfinished" in (_BN / "logs" / "cfm_x_a_seed0_train.log").read_text()), 0)
+
+print("\nEDM (Section sec:edm, Appendix app:relerr)")
+from scripts.mechanism.n3_edm_memorization import auc as _auc  # noqa: E402
+
+_R = pathlib.Path("results")
+_n3 = np.load(_R / "n3_edm_sub500_20261115/sub500_s0/per_sample.npz")
+check("subset model: off-atom samples (of 1000)", 41, int((_n3["d1"] / _n3["d2"] >= 1 / 3).sum()), 0)
+check("subset model: samples", 1000, len(_n3["d1"]), 0)
+
+
+def _md_rows(path, header):
+    """Rows of the markdown table that follows the line starting with `header`."""
+    rows, on = {}, False
+    for ln in pathlib.Path(path).read_text(encoding="utf-8").splitlines():
+        if ln.startswith(header):
+            on = True
+            continue
+        if on and ln.startswith("| ") and not ln.startswith("| s ") and not ln.startswith("|---"):
+            c = [x.strip() for x in ln.strip("|").split("|")]
+            rows[c[0]] = c
+        elif on and rows and not ln.startswith("|"):
+            break
+    return rows
+
+
+_sp = _md_rows(_R / "n3_followup_20261111/SWAP_SUMMARY.md", "## swap_public")
+_ss = _md_rows(_R / "n3_followup_sub500_20261111/SWAP_SUMMARY.md", "## swap_sub500")
+for _s, _v in (("5", 31), ("2", 56), ("1", 90), ("0.2", 99), ("0.02", 100)):
+    check(f"swap public s={_s}: net->exact = network image (%)", _v, 100 * float(_sp[_s][3]), 0.5 / max(1, _v))
+    check(f"swap public s={_s}: net->exact off-atom", 0, float(_sp[_s][2]), 0)
+for _s, _v in (("5", 92.8), ("2", 98.2), ("1", 99.6), ("0.2", 100), ("0.02", 100)):
+    check(f"swap subset s={_s}: net->exact = network image (%)", _v, 100 * float(_ss[_s][3]), 0.05 / _v)
+    check(f"swap subset s={_s}: net->exact off-atom", 0, float(_ss[_s][2]), 0)
+
+_rs = np.load(_R / "n3_rho_20261117/sub500/q_per_sample.npz")
+_rp = np.load(_R / "n3_rho_20261117/public/q_per_sample.npz")
+_on = _rs["d1"] / _rs["d2"] < 1 / 3
+_rho = lambda z: z["err"] / z["n1"]  # noqa: E731
+_cols = {1.92: 9, 0.585: 11, 0.140: 13, 0.023: 15, 0.002: 17}
+_tab = {"on": (0.015, 0.043, 0.185, 0.725, 0.988), "off": (0.231, 0.613, 0.957, 0.998, 1.000),
+        "pub": (0.146, 0.499, 0.925, 0.997, 1.000), "auc": (0.999, 1.000, 1.000, 1.000, 0.995)}
+for _j, (_sg, _i) in enumerate(_cols.items()):
+    check(f"tab:edm-rho sigma column {_sg}", _sg, float(_rs["sigma"][_i]), 0.03)
+    check(f"rho on-atom median, sigma {_sg}", _tab["on"][_j], float(np.median(_rho(_rs)[_on, _i])), 0.0015)
+    check(f"rho off-atom median, sigma {_sg}", _tab["off"][_j], float(np.median(_rho(_rs)[~_on, _i])), 0.0015)
+    check(f"rho public median, sigma {_sg}", _tab["pub"][_j], float(np.median(_rho(_rp)[:, _i])), 0.0015)
+    check(f"rho AUC, sigma {_sg}", _tab["auc"][_j], _auc(_rho(_rs)[~_on, _i], _rho(_rs)[_on, _i]), 0.0015)
+check("every on-atom sample has rho < 1 at every step", 1.0, float((_rho(_rs)[_on] < 1).all()), 0)
+
+_mu = _md_rows(_R / "n3_followup_sub500_20261111/MU_SUMMARY.md", "| sigma |")
+check("mu off-atom median, sigma 1.92", 2.37, float(_mu["1.923"][2]), 0.002)
+check("mu on-atom median, sigma 1.92", 0.58, float(_mu["1.923"][3]), 0.005)
+check("mu AUC, sigma 1.92", 0.86, float(_mu["1.923"][7]), 0.005)
+check("mu AUC, sigma 0.023", 0.52, float(_mu["0.02293"][7]), 0.002)
+check("mu AUC, sigma 0.002", 0.47, float(_mu["0.002"][7]), 0.01)
+
+_t3 = {r["run"]: r["t3"] for r in json.loads((_R / "n3_t3_20261117/q_summary.json").read_text(encoding="utf-8"))}
+_heun = {10: (0.540, 0.549, 0.600), 11: (0.512, 0.530, 0.680), 12: (0.485, 0.535, 0.829), 13: (0.482, 0.640, 0.946),
+         14: (0.581, 1.011, 0.989), 15: (0.807, 1.575, 0.998), 16: (0.953, 2.265, 1.000)}
+_cert = {10: 1.0, 11: 1.0, 12: 1.0, 13: 0.997, 14: 0.47, 15: 0.0, 16: 0.0}
+for _k, (_a, _b, _p) in _heun.items():
+    _r = _t3["sub500"][_k]
+    check(f"tab:edm-heun step {_k} factor", _a, _r["act_on"], 0.0015)
+    check(f"tab:edm-heun step {_k} bound", _b, _r["bound_on"], 0.0015)
+    check(f"tab:edm-heun step {_k} public factor", _p, _t3["public"][_k]["act_off"], 0.0015)
+    check(f"tab:edm-heun step {_k} share c_k<1", _cert[_k], _r["cert_on"], 0.006)
+check("Heun bound violations, both models", 0, sum(r["viol"] for v in _t3.values() for r in v), 0)
+
+_st = {S: np.load(_R / f"n3_steps_20261117/s{S}/sub500/q_per_sample.npz") for S in (18, 36, 64)}
+_stp = {S: np.load(_R / f"n3_steps_20261117/s{S}/public/q_per_sample.npz") for S in (18, 36, 64)}
+
+
+def _certified(z):
+    on = z["d1"] / z["d2"] < 1 / 3; sg = z["sigma"]; r = sg[1:] / sg[:-1]
+    rk = np.maximum(z["err"][:, :-1] / z["n1"][:, :-1], z["errt"][:, :-1] / z["nt1"][:, :-1])
+    ka = np.abs((1 - r) * (2 * r - 1) / (2 * r)); th = (1 - r) / (2 * r)
+    return float(((r + ka * rk + th * rk * (r + (1 - r) * rk)) < 1)[on].all(1).mean())
+
+
+for _S, (_off, _cer, _rmin) in {18: (4.1, 0.0, 0.266), 36: (4.0, 99.5, 0.509), 64: (3.9, 99.5, 0.682)}.items():
+    _z = _st[_S]
+    check(f"steps {_S}: off-atom (%)", _off, 100 * float((_z["d1"] / _z["d2"] >= 1 / 3).mean()), 0.0125)
+    check(f"steps {_S}: certified at every step (%)", _cer, 100 * _certified(_z), 0.0011)
+    check(f"steps {_S}: min r_k", _rmin, float((_z["sigma"][1:] / _z["sigma"][:-1]).min()), 0.002)
+for _S, (_a, _b) in {36: (99.4, 94.8), 64: (99.3, 94.4)}.items():
+    check(f"steps {_S}: same image as 18, subset (%)", _a, 100 * float((_st[_S]["nn1"] == _st[18]["nn1"]).mean()), 0.0006)
+    check(f"steps {_S}: same image as 18, public (%)", _b, 100 * float((_stp[_S]["nn1"] == _stp[18]["nn1"]).mean()), 0.0006)
+
+_an = np.load(_R / "n3_anchor_20261117/sub500/q_per_sample.npz")
+_aon = _an["d1"] / _an["d2"] < 1 / 3
+_anc = {4: (0.496, 0.519, 0.796, 0.689), 5: (0.750, 0.670, 0.894, 0.876), 6: (0.901, 0.884, 0.946, 0.959),
+        7: (0.974, 0.974, 0.980, 0.991), 8: (0.994, 0.995, 0.996, 0.999)}
+for _i, (_ag, _ra, _rd, _dd) in _anc.items():
+    check(f"tab:edm-anchor sigma {_an['sigma'][_i]:.3g}: anchor agreement", _ag,
+          float((_an["anc"][_aon, _i] == _an["nn1"][_aon]).mean()), 0.0015)
+    check(f"tab:edm-anchor sigma {_an['sigma'][_i]:.3g}: AUC rho (predictive)", _ra,
+          _auc(_an["rhoA"][~_aon, _i], _an["rhoA"][_aon, _i]), 0.0015)
+    check(f"tab:edm-anchor sigma {_an['sigma'][_i]:.3g}: AUC radial ratio", _rd,
+          _auc(_an["radA"][~_aon, _i], _an["radA"][_aon, _i]), 0.0015)
+    check(f"tab:edm-anchor sigma {_an['sigma'][_i]:.3g}: AUC baseline", _dd,
+          _auc(_an["dD"][~_aon, _i], _an["dD"][_aon, _i]), 0.0015)
+_rob = (_R / "n3_robust_20261117/ROBUSTNESS.md").read_text(encoding="utf-8")
+for _s in ("0.106 [0.056, 0.159]", "0.017 [-0.009, 0.043]", "-0.013 [-0.027, 0.001]",
+           "-0.010 [-0.017, -0.005]", "-0.003 [-0.005, -0.001]", "e-nn -0.074 [-0.099, -0.049]",
+           "e-nn -0.169 [-0.246, -0.085]", "e-nn -0.207 [-0.271, -0.142]", "e-nn -0.017 [-0.025, -0.009]",
+           "e-nn -0.004 [-0.008, -0.002]", "| 0.2 | 46 |", "| 0.5 | 39 |"):
+    good = _s in _rob
+    print(f"  {'OK ' if good else 'BAD'} in ROBUSTNESS.md: {_s!r}")
+    ok, fail = ok + good, fail + (not good)
+for _s in (r"$41$ of $1000$ samples" + "\n" + r"($4.1\%$)", r"$0.796$ against $0.689$", r"$[0.056,0.159]$",
+           r"$[-0.099,-0.049]$", r"\label{sec:edm}", r"\label{tab:edm-steps}"):
+    in_tex(_s)
+
+print("\nEDM: second 500-image seed and the 2000-image model")
+for _m, _v in (("n3_edm_sub500s1_20261117/sub500_s1", 4.4), ("n3_edm_sub2000_20261117/sub2000_s0", 50.1)):
+    _z = np.load(_R / _m / "per_sample.npz")
+    check(f"{_m}: off-atom (%)", _v, 100 * float((_z["d1"] / _z["d2"] >= 1 / 3).mean()), 0.0012)
+_z2 = np.load(_R / "n3_rho2_20261118/sub2000/q_per_sample.npz"); _z1 = np.load(_R / "n3_rho2_20261118/sub500s1/q_per_sample.npz")
+_on2 = _z2["d1"] / _z2["d2"] < 1 / 3
+check("sub2000 rho run: off-atom samples", 501, int((~_on2).sum()), 0)
+_t2 = {"on": (0.041, 0.103, 0.405, 0.906, 0.997), "off": (0.151, 0.384, 0.832, 0.989, 1.000),
+       "auc": (0.946, 0.990, 0.983, 0.970, 0.929)}
+for _j, (_sg, _i) in enumerate(_cols.items()):
+    check(f"sub2000 rho on-atom median, sigma {_sg}", _t2["on"][_j], float(np.median(_rho(_z2)[_on2, _i])), 0.0015)
+    check(f"sub2000 rho off-atom median, sigma {_sg}", _t2["off"][_j], float(np.median(_rho(_z2)[~_on2, _i])), 0.0015)
+    check(f"sub2000 rho AUC, sigma {_sg}", _t2["auc"][_j], _auc(_rho(_z2)[~_on2, _i], _rho(_z2)[_on2, _i]), 0.0015)
+check("sub2000: share of off-atom with rho<1 at every step >= 0.99", 1.0, float((_rho(_z2)[~_on2] < 1).all(1).mean() >= 0.99), 0)
+_lc = json.loads((_R / "n3_rho2_20261118/late_contraction_bootstrap.json").read_text(encoding="utf-8"))
+for _m, (_c_on, _c_off, _a) in {"sub2000": (1.75, 0.68, 0.983), "sub500s0": (2.55, 0.29, 1.000), "sub500s1": (2.53, 0.32, 1.000)}.items():
+    check(f"{_m}: late contraction on-atom median", _c_on, _lc[_m]["C_on_med"], 0.003)
+    check(f"{_m}: late contraction off-atom median", _c_off, _lc[_m]["C_off_med"], 0.008)
+    check(f"{_m}: AUC of late contraction", _a, _lc[_m]["C"][0], 0.0015)
+check("sub2000: C AUC lower", 0.977, _lc["sub2000"]["C"][1], 0.0015)
+check("sub2000: C AUC upper", 0.988, _lc["sub2000"]["C"][2], 0.0015)
+check("sub2000: baseline AUC at the end", 0.985, _lc["sub2000"]["nn_end"][0], 0.0015)
+check("sub2000: C - baseline lower", -0.004, _lc["sub2000"]["C-nn_end"][1], 0)
+check("sub2000: C - baseline upper", 0.000, _lc["sub2000"]["C-nn_end"][2], 0)
+check("sub2000: radial ratio AUC, sigma 12.9", 0.605, _lc["sub2000"]["rad129"][0], 0.0015)
+check("sub2000: baseline AUC, sigma 12.9", 0.520, _lc["sub2000"]["nn129"][0], 0.0015)
+check("sub2000: radial - baseline lower, 12.9", 0.055, _lc["sub2000"]["rad129-nn129"][1], 0)
+check("sub2000: radial - baseline upper, 12.9", 0.115, _lc["sub2000"]["rad129-nn129"][2], 0)
+for _nm, _z in (("sub2000", _z2), ("sub500 s1", _z1)):
+    _on = _z["d1"] / _z["d2"] < 1 / 3; _sg = _z["sigma"]; _r = _sg[1:] / _sg[:-1]
+    _rk = np.maximum(_z["err"][:, :-1] / _z["n1"][:, :-1], _z["errt"][:, :-1] / _z["nt1"][:, :-1])
+    _ka = np.abs((1 - _r) * (2 * _r - 1) / (2 * _r)); _th = (1 - _r) / (2 * _r)
+    _ck = _r + _ka * _rk + _th * _rk * (_r + (1 - _r) * _rk)
+    _bk = (_ka + _th * _rk * (1 - _r)) * _z["omega"][:, :-1] + _th * _z["omegat"][:, :-1]
+    _act = _z["n1"][:, 1:] / _z["n1"][:, :-1]
+    check(f"{_nm}: Heun bound violations", 0, int((_act > (_ck + _bk / _z["n1"][:, :-1]) * (1 + 1e-6) + 1e-9).sum()), 0)
+    check(f"{_nm}: every on-atom certified at steps 0..12 (sigma >= 0.30)", 1.0, float((_ck[_on][:, :13] < 1).all()), 0)
+_s0 = _st[18]; _on0 = _s0["d1"] / _s0["d2"] < 1 / 3
+_r0 = _s0["sigma"][1:] / _s0["sigma"][:-1]
+_rk0 = np.maximum(_s0["err"][:, :-1] / _s0["n1"][:, :-1], _s0["errt"][:, :-1] / _s0["nt1"][:, :-1])
+_ck0 = _r0 + np.abs((1 - _r0) * (2 * _r0 - 1) / (2 * _r0)) * _rk0 + (1 - _r0) / (2 * _r0) * _rk0 * (_r0 + (1 - _r0) * _rk0)
+check("sub500 s0: every on-atom certified at steps 0..12", 1.0, float((_ck0[_on0][:, :13] < 1).all()), 0)
+for _s in (r"\label{tab:edm-models}", r"$1.75$", r"$[0.977,0.988]$", r"($0.983$ against $0.985$)", r"$[0.055,0.115]$"):
+    in_tex(_s)
+
+print("\nsanity: the image-scale numbers and floats the main text quotes")
+for s in (r"\label{sec:cifarddpm}", r"\label{tab:cifar-kernel}", r"\label{tab:exp1}",
+          r"\label{tab:p7kernel}", r"$179.1$", r"$0.431$", r"$48/48$",
+          r"$0.481$ $(0.039)$", r"values are $0.037$, $0.049$ and $0.058$", r"$-0.156$"):
+    in_tex(s)
+
+print(f"\n{ok} checks passed, {fail} failed")
+raise SystemExit(1 if fail else 0)

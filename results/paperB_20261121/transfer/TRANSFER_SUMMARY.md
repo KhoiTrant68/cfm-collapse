@@ -1,6 +1,6 @@
 # Paper B / transfer: out-of-sample statistics for App. app:measured-transfer
 
-Script: `scripts/paperB_transfer.py`. Per-sample data: `results/s10_cifar_transfer_20261108/exp3_cifar_heff_h{0,4,6}_s*/per_sample_ckpt_60000.npz` (the only per-sample arrays; `results/exp_c_cifar_transfer_20261022/` holds run-level JSON only). Label: off-atom = learned d1/d2 >= 1/3 at 1-T = 1e-4 (endpoint). Score: e(t) = (1-t)|Delta(Z_t)| = |m_hat - m*| on the learned path. B = 2000 bootstrap replicates; CIs are 95% percentile intervals. 'cluster' resamples the 48 conditions within every run (networks fixed, primary); 'iid' resamples samples (sources) within every run; 'hier' resamples the 3 seeds and then conditions (crude with 3 seeds). 'seed t' is the mean of the per-seed AUCs with a t interval, df = 2.
+Script: `scripts/mechanism/paperB_transfer.py`. Per-sample data: `results/s10_cifar_transfer_20261108/exp3_cifar_heff_h{0,4,6}_s*/per_sample_ckpt_60000.npz` (the only per-sample arrays; `results/exp_c_cifar_transfer_20261022/` holds run-level JSON only). Label: off-atom = learned d1/d2 >= 1/3 at 1-T = 1e-4 (endpoint). Score: e(t) = (1-t)|Delta(Z_t)| = |m_hat - m*| on the learned path. B = 2000 bootstrap replicates; CIs are 95% percentile intervals. 'cluster' resamples the 48 conditions within every run (networks fixed, primary); 'iid' resamples samples (sources) within every run; 'hier' resamples the 3 seeds and then conditions (crude with 3 seeds). 'seed t' is the mean of the per-seed AUCs with a t interval, df = 2.
 
 ## 1. Headline AUCs
 

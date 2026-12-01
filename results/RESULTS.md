@@ -1,8 +1,10 @@
 # Verification results: posterior variance collapse in conditional flow matching
 
+> **Folder index:** `results/INDEX.md` lists which paper and script each folder belongs to.
+
 > **How to read this file.** This is the experiment log kept while the project ran. Each
 > entry records the numbers as they were first measured. The paper (`paper/main.tex`) and
-> `scripts/verify_paper_numbers.py`, which checks every number the paper prints against
+> `scripts/checks/verify_paper_numbers.py`, which checks every number the paper prints against
 > the files under `results/`, are the authoritative versions: where an entry below
 > disagrees with them, the paper is right. Entries known to be superseded are marked
 > **Superseded**.
@@ -175,7 +177,7 @@ conditional one rises much more, confirming Cor 6 directly with a per-sample num
 is independent of trace(Cov). EXP-2 (GMM, 2 seeds) also reaches **0.83 ± 0.12** at 300k
 iterations, in step with the collapse of mode coverage. Figure:
 `results/exp1/_analysis_memratio/figures/`, script:
-`scripts/analyze_memorization_ratio.py`. Added to `paper/main.tex` (Section 4.1, after
+`scripts/experiments/analyze_memorization_ratio.py`. Added to `paper/main.tex` (Section 4.1, after
 EXP-1 P1-P4).
 
 ---
@@ -229,7 +231,7 @@ structure between `x` and `y`, confirming Corollary 6 directly even when the lab
 no real information about `x`.
 
 Details: `paper/main.tex` §Adversarial pairing (Section 4, after EXP-1); analysis script
-`scripts/analyze_exp1_adversarial.py`; re-run with
+`scripts/experiments/analyze_exp1_adversarial.py`; re-run with
 `scripts/run_exp1_adversarial.{sh,ps1}`.
 
 ---
@@ -327,7 +329,7 @@ by the same-seed comparison; the 5-seed mean should be read as confirming stabil
 rather than as a precise depth estimate. `paper/main.tex` was updated accordingly (the
 paragraph after Table 1, the caption of Figure fig:extended and the caption of Table 1).
 
-Script: `scripts/analyze_exp1_extended_schedule.py`.
+Script: `scripts/experiments/analyze_exp1_extended_schedule.py`.
 
 ---
 
@@ -468,7 +470,7 @@ mixture `p_h^gen(·|y) = Σ_j p_j^(h)(y)·δ_{x⁽ʲ⁾}`, `p_j^(h) ∝ K_h(y−
 
 $$\operatorname{tr}\operatorname{Cov}_h(y) = \textstyle\sum_j p_j^{(h)}(y)\,\|x^j - \bar x_h(y)\|^2 \quad\text{(computed exactly from the training set, no parameters).}$$
 
-Re-measured on the existing checkpoints (`scripts/analyze_p7_kernel.py`, 20 conditions,
+Re-measured on the existing checkpoints (`scripts/theory/analyze_p7_kernel.py`, 20 conditions,
 M=1000):
 
 > **On the seed count (T8).** This table is at **5 seeds** (`p7y_h*_seed{0..4}`) like
@@ -517,7 +519,7 @@ which give measured ≈ `Cov_h`. The right message is tracking the optimum, stro
 
 ### (†) The velocity field matches the kernel minimiser (Prop 8, eq. 8.1)
 
-`scripts/verify_kernel_theory.py`: relative L2 error of `v_θ` against the kernel field
+`scripts/checks/verify_kernel_theory.py`: relative L2 error of `v_θ` against the kernel field
 (8.1) and against the collapsed single-atom field (★). All 5 seeds (the checkpoints
 `p7y_h*_seed{0..4}` were still on disk):
 
@@ -583,7 +585,7 @@ unconditional and works through *attainability*, not through the population opti
 
 ### T6 — Lipschitz estimate: the plateau is *optimisation-limited* (Cor 21)
 
-`scripts/estimate_lipschitz.py` on `exp1_cond_seed0` (200k, d=2, `L_trained=0.48`).
+`scripts/experiments/estimate_lipschitz.py` on `exp1_cond_seed0` (200k, d=2, `L_trained=0.48`).
 Empirical lower bound `L(t)` = largest singular value of `∂v_θ/∂x`:
 
 | t | 0.5 | 0.9 | 0.99 | 0.999 |
@@ -600,7 +602,7 @@ optimisation gap dominates.
 
 ### T5 — Distance to the population optimum `L(v_θ) − L(v_h⋆)` (Question B)
 
-`scripts/measure_optimality_gap.py` (seed 0, Monte Carlo batch 200k): `L(v_h⋆) =
+`scripts/experiments/measure_optimality_gap.py` (seed 0, Monte Carlo batch 200k): `L(v_h⋆) =
 E[Var(U|X_t,t,Ỹ)]` computed with the exact minimiser `kernel_field`. **Every gap is ≥ 0**
 (a correctness condition: a negative gap would be a bug). Gap at the first checkpoint,
 at 30k and at the last (200k):
@@ -622,7 +624,7 @@ so the model approaches the population optimum (consistent with
 
 ### T7 — Distance to the TRUE posterior for EXP-1 (verifying Prop 14) ✅
 
-`scripts/analyze_posterior_distance_exp1.py` (seed 0, 8 conditions, M=1000): MMD/Sinkhorn
+`scripts/experiments/analyze_posterior_distance_exp1.py` (seed 0, 8 conditions, M=1000): MMD/Sinkhorn
 between generated samples and samples from the analytic posterior `N(μ_post, Σ_post)`:
 
 | h | 0 (hard) | 0.01 | 0.05 | 0.1 | 0.5 |
@@ -820,10 +822,10 @@ kernels plus different GPU-sharing conditions, amplified over 30 000 steps. The 
 0.8% (pixel variance) and 17% (nn_dist), within the seed noise, but it means the EXP-3
 numbers are **not** reproducible to the last digit on GPU.
 
-> The ± in table A are sample SDs (n−1), as `scripts/analyze_exp3_n_sweep.py` computes
+> The ± in table A are sample SDs (n−1), as `scripts/experiments/analyze_exp3_n_sweep.py` computes
 > them; the paper's Table `tab:nsweep3` caption says so.
 
-Script: `scripts/analyze_exp3_n_sweep.py`. Results: `results/exp3/_n_sweep/`.
+Script: `scripts/experiments/analyze_exp3_n_sweep.py`. Results: `results/exp3/_n_sweep/`.
 
 ### EXP-3b — CIFAR-10 inpainting (a harder dataset) ✅ (2026-09-02)
 
@@ -872,17 +874,17 @@ Config file: `configs/exp1_linear_gaussian.yaml`. Each run saves `config.yaml` +
 | exp3_mnist_seed0 (U-Net 0.5M) | 0 | 15 000 | ~26000 | 0.014 |
 
 T8 (raising the sweeps to 5 seeds): seeds 0-2 ran on the local CPU (the original
-results); seeds 3-4 ran on **Kaggle 2×T4 GPU** (`scripts/run_sweeps.py --gpus 2`; the
+results); seeds 3-4 ran on **Kaggle 2×T4 GPU** (`scripts/experiments/run_sweeps.py --gpus 2`; the
 config's `device: auto` picks CUDA, with no change to the training code).
 
-**Reproduce EXP-1:** `bash scripts/run_exp1.sh` → `analyze_exp1.py`.
+**Reproduce EXP-1:** `bash scripts/infra/run_exp1.sh` → `analyze_exp1.py`.
 **Reproduce the sweeps:** `run_sweeps.py --workers 5 --threads 5` (add `--gpus N` with GPUs) → `analyze_sweeps.py`.
 **Reproduce EXP-2:** `train_exp2 --set data.N=100 train.max_iters=300000 ...` → `analyze_exp2.py` + `visualize_gmm_2d.py`.
 **Reproduce EXP-3:** `train_exp3 --set run_name=exp3_mnist_seed0 train.max_iters=15000 ...` → `analyze_exp3.py`.
 **Theory checks (no retraining):**
-- `python scripts/test_kernel_theory.py`: unit tests for the kernel module + reproduces the §0 reference table (<0.05%).
-- `python scripts/analyze_p7_kernel.py` → `_theory/raw/p7_kernel{,_summary}.csv`: `ratio_to_kernel`.
-- `python scripts/verify_kernel_theory.py` → `_theory/raw/kernel_verification.csv` + figure: (†)/(‡).
+- `python scripts/checks/test_kernel_theory.py`: unit tests for the kernel module + reproduces the §0 reference table (<0.05%).
+- `python scripts/theory/analyze_p7_kernel.py` → `_theory/raw/p7_kernel{,_summary}.csv`: `ratio_to_kernel`.
+- `python scripts/checks/verify_kernel_theory.py` → `_theory/raw/kernel_verification.csv` + figure: (†)/(‡).
 - `python scripts/verify_prop17.py`: closed-form checks of Prop 17/Cor 18 (interpolant noise).
 
 > **Reproducibility note:** the three theory-check scripts above reload **model
@@ -990,7 +992,7 @@ draws, not computed in closed form; the paper's Table `tab:floor` caption now sa
 
 ### Scaling: when the obstruction bites, and when the remedy helps
 
-`scripts/atomicity_scaling.py` (evaluates the population endpoint law, no training):
+`scripts/theory/atomicity_scaling.py` (evaluates the population endpoint law, no training):
 
 | d | N | trace(Σ_post) | F | F/trΣ | MMD atomic | gain(ρ) | OT atomic | gain(ρ) |
 |---|---|---|---|---|---|---|---|---|
@@ -1015,7 +1017,7 @@ not; (ii) the gain grows with F **at fixed d** (1.17 → 1.31 → 1.57× as N fa
 smoothing is defeated by dimension, just like KDE.** (This is a point I had to correct
 myself: the first draft said the gain "follows F", which is wrong.)
 
-Detailed sweep of one configuration (`scripts/verify_target_noise.py`, M=2000): at h=0.1,
+Detailed sweep of one configuration (`scripts/checks/verify_target_noise.py`, M=2000): at h=0.1,
 OT falls 12.03 → 5.68 at ρ=0.1 (2.1×), with the expected U shape in ρ (12.03, 7.93, 5.68,
 5.80, 10.47, 32.11 for ρ = 0, .05, .1, .2, .3, .5), the bias-variance trade-off the
 proposition predicts.
@@ -1023,13 +1025,13 @@ proposition predicts.
 > **Superseded.** These OT values also predate the Sinkhorn fix. With the corrected
 > estimator the best cell of the sweep is h=0.5, ρ=0 in both MMD and OT, and the nominal
 > OT improvement at h=0.1 (0.168 → 0.158) is below the estimator's floor of 0.014 (paper
-> Section `sec:p7`, `scripts/verify_ot_resolution.py`).
+> Section `sec:p7`, `scripts/checks/verify_ot_resolution.py`).
 
 ### Confirmed on trained models ✅
 
 4 runs `exp1_tgt_rho{00,03}_seed{0,1}`: the EXP-1 architecture and schedule unchanged,
 N=50 (where the d=2 bound is largest), h=0.1, ρ ∈ {0, 0.3}, 200k iterations. Analysis:
-`scripts/analyze_target_noise.py`.
+`scripts/experiments/analyze_target_noise.py`.
 
 | arm | measured trace(Cov) | predicted `tr Cov_h + dρ²` | MMD | OT | ‖mean−μ_post‖ |
 |-----|---------------------|-----------------------------|-----|-----|----------------|
@@ -1057,15 +1059,15 @@ dimension**. Not yet tested at scale, no ρ sweep on EXP-2/EXP-3, no anisotropic
 
 ## Round-6 revision: three checks on the effective-bandwidth claims (2026-10-11)
 
-Prompted by `docs/review/simulated_review_round6_2026-10-11.md`. All three are in the paper
+Prompted by `simulated_review_round6_2026-10-11.md` (removed, in git history). All three are in the paper
 (Sec. 4.3, App. `app:calibdetails`, Table `tab:families`) and asserted by
-`scripts/verify_paper_numbers.py`.
+`scripts/checks/verify_paper_numbers.py`.
 
 **1. A non-atomic competitor that can fail.** The posterior family of the family test has
 the same trace at every condition, so its R² ≤ 0 by construction. The endpoint-smoothed law
 `sum_i p_i^(s)(y) N(x_i, rho^2 I)` (trace `tr Cov_s + d rho^2`) varies with y and nests the
 Gaussian at rho = 0. Fitted over (s, rho) on the 48 synthetic checkpoints and compared by
-leave-one-condition-out error (`scripts/heff_family_test.py`):
+leave-one-condition-out error (`scripts/experiments/heff_family_test.py`):
 
 | h | Gaussian best / Laplace best | 0 in CI of rho-hat | max d rho^2 / trace | held-out vs Gaussian (lower / equal / higher) |
 |---|---|---|---|---|
@@ -1082,7 +1084,7 @@ checkpoints, by a median 0.0007 in log-RMSE.
 **2. How sure is R² = 0.90?** Nothing in the coverage prediction is fitted to coverage, so
 there is nothing to cross-validate, but the 75 checkpoints are nested in 15 runs.
 Resampling runs: R² ∈ [0.85, 0.93] (reference law: 0.93, [0.89, 0.96]); the binomial noise
-of 100 held-out pairs alone caps R² at 0.97 (`scripts/t3_coverage_uncertainty.py`).
+of 100 held-out pairs alone caps R² at 0.97 (`scripts/theory/t3_coverage_uncertainty.py`).
 
 **3. Image-scale calibration (negative).** At the 42 checkpoints of a second training of the
 six CIFAR-10 h_eff runs (h ∈ {4, 5}; `results/exp3/_rerun/`), 64 test-split images, M=64:
@@ -1098,4 +1100,4 @@ The second training reproduces h_eff (4.93 and 5.65 at 60k for seed 0, against 4
 and 5.81/5.75; 31/36 agreement; 1.13–1.34h endpoints).
 
 Rank-based coverage at ten levels, per principal component and in a joint PC region
-(`scripts/calib_image_levels.py`) is running on the server for all twelve re-runs.
+(`scripts/experiments/calib_image_levels.py`) is running on the server for all twelve re-runs.

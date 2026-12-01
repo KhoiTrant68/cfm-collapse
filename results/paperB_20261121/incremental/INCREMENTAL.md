@@ -1,6 +1,6 @@
 # Paper B: incremental value of the field-error signal over the nearest-neighbour baseline
 
-Script: `scripts/paperB_incremental.py`. Target: off-atom label (endpoint d1/d2 >= 1/3; not the key `label`, which is the class). Every predictor at noise level sigma_i uses the predictive anchor (nearest training image of D(x_i)), so nothing uses the endpoint.
+Script: `scripts/mechanism/paperB_incremental.py`. Target: off-atom label (endpoint d1/d2 >= 1/3; not the key `label`, which is the class). Every predictor at noise level sigma_i uses the predictive anchor (nearest training image of D(x_i)), so nothing uses the endpoint.
 
 * Baseline: log dD_i. Candidates: rhoA_i, radA_i, causal late contraction C_i^(s0) = sum_{j=j0}^{i-1} (1 - (rhoA_j + rhoA_{j+1})/2) log(sigma_j/sigma_{j+1}) from sigma_{j0} (grid 5.32, 1.92, 0.585) to sigma_i (the last interval ends at sigma_i, so only rhoA up to index i enters).
 * Logistic regression, Newton-Raphson; CV fits carry a ridge of 1e-4 on standardised slopes (inert unless the classes separate). CV = 10-fold stratified x 20 repeats (fold seeds [20261121, r], r = 0..19); CV AUC = AUC of the pooled out-of-fold linear predictor of a repeat, mean over repeats.

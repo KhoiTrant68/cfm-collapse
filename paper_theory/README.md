@@ -1,7 +1,7 @@
 # Paper A: theory (target TMLR, then the Journal-to-Conference track)
 
 `main.tex` is the theory half of the split described in
-`docs/plan/paper_split_plan_2026-11-21.md`, assembled on 2026-11-21 from
+`paper_split_plan_2026-11-21.md` (removed, in git history), assembled on 2026-11-21 from
 the pre-split `paper/main.tex` (removed on 2026-11-23; it is in the git history). This file is edited on its own.
 
 Submission packages (anonymous TMLR PDF, arXiv source, code supplement) are built by
@@ -15,13 +15,13 @@ pdflatex main && bibtex main && pdflatex main && pdflatex main
 On lab09 (no LaTeX on the Windows machine), with tectonic from the conda env `cfm`:
 
 ```
-ssh lab09 'cd /mnt/data/khoitm8/cfm-collapse && bash scripts/build_papers.sh paper_theory'
+ssh lab09 'cd /mnt/data/khoitm8/cfm-collapse && bash scripts/infra/build_papers.sh paper_theory'
 ```
 
-Figures are drawn on lab09 with `PYTHONPATH=.:scripts python scripts/<script>.py`; the style is
-`scripts/figstyle.py` (fonts from `scripts/make_tt_fonts.py`). Words are sans, math is Computer Modern
+Figures are drawn on lab09 with `PYTHONPATH=. python scripts/figures/<script>.py` (all of them: `bash scripts/figures/build_all.sh`); the style is
+`scripts/figures/figstyle.py` (fonts from `scripts/figures/make_tt_fonts.py`). Words are sans, math is Computer Modern
 (no STIX), and no text is below 7 pt at the printed width. Every figure the two papers include also
-renders on Windows from the archived results: `python scripts/make_tt_fonts.py <dir> --heros` (TeX Gyre
+renders on Windows from the archived results: `python scripts/figures/make_tt_fonts.py <dir> --heros` (TeX Gyre
 Heros from MiKTeX), then run the scripts with `FIGFONTS=<dir>` and `PYTHONPATH=.;scripts`.
 The figures of 2026-11-26 were drawn that way.
 
@@ -31,9 +31,9 @@ From the repository root or an extracted copy of `submit/supp_A.zip`, run these 
 commands with NumPy, SciPy, Matplotlib and Pillow installed.
 
 ```bash
-python -m scripts.replay_cifar_composition
-python scripts/audit_cifar_handoffs.py --compare-replays results/cifar_composition_replay --sources-csv audit_sources.csv > audit.json
-python scripts/make_theory_cifar_composition_figure.py
+python -m scripts.theory.replay_cifar_composition
+python scripts/theory/audit_cifar_handoffs.py --compare-replays results/cifar_composition_replay --sources-csv audit_sources.csv > audit.json
+python scripts/figures/make_theory_cifar_composition_figure.py
 ```
 
 The first command recomputes endpoint labels for eight selected pairs, twelve random
@@ -86,24 +86,24 @@ examples a blend needs a subtracted field whose log-odds lie strictly between th
 
 ## New scripts and results (all read only from `results/`; nothing retrains)
 
-- `scripts/stress_positive_control.py` writes `results/stress_positive_control_20261125/summary.json`
+- `scripts/theory/stress_positive_control.py` writes `results/stress_positive_control_20261125/summary.json`
   (logit and blow-up codings; the 20261121 run is kept) and, with `--translation 0.25 0`,
   `results/stress_positive_control_20261121/translated.json`. It is a NumPy transcription of the
   stress-test oracle and RK4, because torch does not load on this machine.
-- `scripts/signed_combinations_check.py` writes `results/theory_signed_combinations_20261121/`.
+- `scripts/theory/signed_combinations_check.py` writes `results/theory_signed_combinations_20261121/`.
   Run it with `uv run --no-project --with numpy --with scipy`.
-- `scripts/signed_combinations_probability.py` writes `results/theory_signed_probability_20261121/`,
+- `scripts/theory/signed_combinations_probability.py` writes `results/theory_signed_probability_20261121/`,
   the midpoint probabilities of Figure `fig:signed`(b).
-- `scripts/make_signed_combinations_figure.py` writes `figures/fig_signed_combinations.pdf`.
-- `scripts/theory_basin_map.py` writes `results/theory_basin_map_20261121/`: the exact endpoint
+- `scripts/figures/make_signed_combinations_figure.py` writes `figures/fig_signed_combinations.pdf`.
+- `scripts/theory/theory_basin_map.py` writes `results/theory_basin_map_20261121/`: the exact endpoint
   class (centre, edge midpoint, atom) of every source on the triangle of Section 6, for 32768
   Monte Carlo sources and a 500 x 500 grid, and the check against
   `results/learned_composition_2d_20261021/exact` (same centre classes on the 4096 shared sources).
   `--faces` adds the face masses of the `tab:spectral` configurations (key `faces`), and
   `--learned-edges` the learned edge counts and off-candidate fractions on the triangle (key
   `learned_edge_counts`).
-- Figure 1 is `fig_unrolled_exact.pdf`, drawn by `scripts/make_theory_hero_figure.py` from
-  `results/theory_basin_map_20261121/` (no longer by `scripts/make_edm_figures.py`).
+- Figure 1 is `fig_unrolled_exact.pdf`, drawn by `scripts/figures/make_theory_hero_figure.py` from
+  `results/theory_basin_map_20261121/` (no longer by `scripts/figures/make_edm_figures.py`).
 
 ## What moved to paper B (mechanism)
 
@@ -121,7 +121,7 @@ trained-collapse results, kernel tracking, the measured transfer, and the whole 
 
 ## Revision after the memo verification (2026-11-21)
 
-Details, sources and rejected proposals: `docs/review/changes_paperA_2026-11-21.md`.
+Details, sources and rejected proposals: `changes_paperA_2026-11-21.md` (removed, in git history).
 
 - **Prior work.** Liu and Zuazua v2 (arXiv 2605.12231, 29 Oct 2026, Theorem 2.5) proves that every
   trajectory of a constant two-field combination converges, without a limit-set hypothesis, to an
@@ -145,7 +145,7 @@ Details, sources and rejected proposals: `docs/review/changes_paperA_2026-11-21.
   and schedule statements, prior credit (Baptista et al. Ex. 4.4, Cai et al., Du et al.), CIFAR
   and threshold zeros marked as built into the classifiers, figures 3-5 moved next to their text
   (the composition figure is now Figure 3, the signed-combinations figure Figure 4). Details in
-  `docs/review/changes_paperA_2026-11-21.md`, section 8.
+  `changes_paperA_2026-11-21.md` (removed, in git history), section 8.
 
 ## Status (2026-11-24)
 
@@ -154,7 +154,7 @@ Details, sources and rejected proposals: `docs/review/changes_paperA_2026-11-21.
 - Round 3 (2026-11-23): statement fixes (two-field corollary needs strictly positive priors, "intermediate"
   instead of "less decided", the generic remark), Sontag cited for Caratheodory flows, the
   Guillemin and Pollack citation checked, citations of Wan, Baptista and Benton corrected. Reports and a
-  line-by-line proof checklist: `docs/review/round3_2026-11-23/`.
+  line-by-line proof checklist: `round3_2026-11-23/` (removed, in git history).
 - Figure 5 (`fig_signed_combinations.pdf`) is redrawn with the current theorem numbers; its script
   checks them against `main.aux` when `THEORY_AUX` is set.
 - Figures redrawn from the data at print width (see the figure scripts named in the
@@ -163,5 +163,5 @@ Details, sources and rejected proposals: `docs/review/changes_paperA_2026-11-21.
 ## Not yet done
 
 - (Done in fix-A) The count "at most 3 of 2048 sources within 0.05 of an edge midpoint" (Section 6)
-  is now written by `scripts/theory_basin_map.py --learned-edges`.
+  is now written by `scripts/theory/theory_basin_map.py --learned-edges`.
 - The fixed-guidance comparison in the current manuscript uses Liu and Zuazua v2, Theorem 2.5.

@@ -1,8 +1,8 @@
 # Bộ rule chỉnh sửa paper (Paper A và Paper B)
 
 Bản 2026-11-27. Đây là bộ rule mà mọi session đang dùng khi sửa hai paper. Nó gom lại từ self-feedback của tác giả,
-[REVIEW.md](../review/presentation_2026-11-25/REVIEW.md), [shared_notation.md](../notation/shared_notation.md) và
-[plan agent](presentation_revision_agents_2026-11-25.md).
+review trình bày 2026-11-25 (`REVIEW.md`), [shared_notation.md](../notation/shared_notation.md) và plan agent
+2026-11-25 (`REVIEW.md` và plan agent đã xóa ngày 2026-12-01, vẫn còn trong git history).
 
 **Nguyên tắc cốt lõi:** để toán gánh lập luận, để chữ gánh trực giác.
 
@@ -94,7 +94,7 @@ Bản 2026-11-27. Đây là bộ rule mà mọi session đang dùng khi sửa ha
    - phân biệt bằng màu kèm nhãn, có ✓ và ✗ cho từng tiêu chí.
 5. Caption mở đầu bằng một câu kết luận.
 6. Một kết quả chỉ được vẽ ở một figure; không vẽ trùng.
-7. Schematic thì vẽ bằng TikZ; dữ liệu thì vẽ bằng matplotlib theo `scripts/figstyle.py`.
+7. Schematic thì vẽ bằng TikZ; dữ liệu thì vẽ bằng matplotlib theo `scripts/figures/figstyle.py`.
 
 ## R7. Quy trình
 
@@ -110,10 +110,10 @@ Bản 2026-11-27. Đây là bộ rule mà mọi session đang dùng khi sửa ha
 
 | Gate | Lệnh hoặc cách làm | Đạt khi |
 |---|---|---|
-| Notation lint | `python scripts/check_notation.py` | in ra `clean` |
+| Notation lint | `python scripts/checks/check_notation.py` | in ra `clean` |
 | Build và leak scan | `python submit/build.py A_tmlr A_arxiv B_neurips` | exit 0 |
 | Tham chiếu | `pdftotext … \| grep -c '??'` | 0 |
-| Con số | `python scripts/pdf_numbers.py compare <pdf> docs/plan/baseline_numbers_{A,B}.txt` | mọi khác biệt đều giải thích được (dời chỗ, xuống dòng, lỗi đọc text của figure) |
+| Con số | `python scripts/checks/pdf_numbers.py compare <pdf> docs/plan/baseline_numbers_{A,B}.txt` | mọi khác biệt đều giải thích được (dời chỗ, xuống dòng, lỗi đọc text của figure) |
 | Font | `pdffonts <pdf>` | không còn STIXGeneral |
 | Bất biến toán | Agent kiểm tra độc lập với context sạch, chỉ đọc diff | PASS |
 | Tác giả duyệt | Danh sách proof bị chạm | đồng ý |

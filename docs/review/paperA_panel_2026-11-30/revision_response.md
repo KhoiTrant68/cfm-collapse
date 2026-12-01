@@ -1,0 +1,18 @@
+# Paper A: response to the 2026-11-30 panel (must-fix items)
+
+Status: applied in the working tree on top of `presentation-revision` (`8aa1987`) + W5 + R5/R7, not committed.
+Build: A_tmlr/A_arxiv 75 pages, `??` = 0, no STIX, notation lint clean, main text ends before References on p. 21.
+
+| Item | Status | What changed |
+|---|---|---|
+| R1 causal claim about trained networks | Done | First practice bullet: knobs only reweight "in the limit t↑1, so the exact field does not explain the reduction of copying observed in trained networks; we do not test where that reduction comes from". The attribution to learned-field error is gone. |
+| R2 Figure 6(a) stale numbers | Done | `make_signed_combinations_figure.py`: REF map updated to the current numbering (Thm 4.2, Thm 5.1(d), 5.1(e), Thm 5.3(a),(c), 5.3(a), Prop 5.6(b), Thm 5.4(b)); panel (b) "training point" → "training atom". Probabilities unchanged (0.406, 0.742, 0.316). No other paper-A figure prints result numbers. |
+| R3 "only three or more fields" | Done | §5.5 closing sentence and the "Composition marks the boundary" bullet now list the classes proved (positive mixtures with fixed mixing measure, fixed two-field combinations, nonnegative BV schedules) and cite Thms 5.1, 5.3, 5.4 and Prop 5.6; the tie statement is restricted to constant coefficients. |
+| R4 Liu & Zuazua (2026, v2) hypotheses | Done | Checked against arXiv 2605.12231v2 (HTML): Theorem 2.5 assumes exactly two finite atomic laws with fixed weights λ, 1−λ, λ ≥ 0 (convex or extrapolative). §2 now says "exactly two finite atomic laws, with weights λ and 1−λ for a constant λ ≥ 0". The domain seat's concern (more than two laws) does not hold, so the stated delta stands; Table 8 and Appendix B.1 unchanged. |
+| R5 learned-network scope | Done (text) | Abstract: "In experiments with d ≤ 2 … only when given an input centred at a tie known in advance; in d = 8 and d = 32 none of our networks does." Contribution 4 retitled "A diagnostic for learned fields" and Prop 6.1 restated as an atomless endpoint law (no mass on a blend or on a training example). §7: the d = 8/32 runs are a negative check only and include no tie-centred network. Conclusion scoped to d ≤ 2. Limitations: 10 of 27 runs finished, none at d = 128. **Open:** the `cfm_x_a` label (author TODO in the source) and an optional tie-centred arm at d = 8/32. |
+| R6 Table 9 wording | Done (text); analysis open | §7 and the Table 9 caption say "not near equal-weight pair midpoints"; §7 adds that unequal-weight pairs fall in the hull column and were not tested, so leakage of these samples is not assessed. **Open:** the free-weight pair projection needs the stored s10 endpoints (GPU machine). |
+| R7 headline framing | Done | Abstract and Contributions 1–2 no longer file positive mixtures under "Two fields": "Positive mixtures of any number of fields, … and every fixed affine combination of two fields only reweight …; a signed combination of three fields can blend them". The count rule is not restated as a corollary of the sign rule (the sign rule is proved only at two-atom ties); a full retitle is left to the author. |
+| R8 uniformity in h | Done (text) | New Limitations item: "only reweight" is a statement about t↑1; at a positive cutoff sources near a tie can stay near a blend, more so for small h (Fig. 9(b)), and no bound uniform in h is given. The first practice bullet also says "in the limit t↑1". |
+| EIC W2 (should-fix) | Done | Abstract and Contribution 2: the spectral test is stated "at hyperbolic profiles". |
+
+Not touched: proofs (no statement or argument changed), the "Use of large language models" paragraph.

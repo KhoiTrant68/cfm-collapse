@@ -1,6 +1,6 @@
 # Independent verification of the certificate analysis
 
-Script: scripts/paperB_verify_certificate.py (numpy only). Off-atom = d1/d2 >= 1/3. Integrals are trapezoids in log sigma on the sampler grid; the late window runs from the grid point nearest sigma = 0.585 to sigma = 0.002.
+Script: scripts/checks/paperB_verify_certificate.py (numpy only). Off-atom = d1/d2 >= 1/3. Integrals are trapezoids in log sigma on the sampler grid; the late window runs from the grid point nearest sigma = 0.585 to sigma = 0.002.
 
 ## 0. Sanity
 

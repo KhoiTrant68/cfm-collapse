@@ -19,9 +19,9 @@ Direct bounds use the inward and outward barriers evaluated at each archived han
 Run the following from the directory containing `scripts/` and `results/`. The replay needs SciPy. The independent audit also uses NumPy. The figure uses Matplotlib and Pillow.
 
 ```sh
-python -m scripts.replay_cifar_composition
-python scripts/make_theory_cifar_composition_figure.py
-python scripts/audit_cifar_handoffs.py --compare-replays results/cifar_composition_replay --sources-csv cifar_signed_sources.csv
+python -m scripts.theory.replay_cifar_composition
+python scripts/figures/make_theory_cifar_composition_figure.py
+python scripts/theory/audit_cifar_handoffs.py --compare-replays results/cifar_composition_replay --sources-csv cifar_signed_sources.csv
 ```
 
 The replay reads the original 2,000-image run outputs in the two archived CIFAR result directories. It keeps first-stage atom decisions and unresolved cases, and recomputes the continuation of every saved pair handoff using its time and signed projection. The six JSON files retain the class for every source. `summary.json` contains each pair's fractions. The figure command regenerates `paper_theory/figures/fig_cifar_composition.pdf` and `fig_cifar_curve.json` using the 16 native RGB images in `selected_images.npz`.
@@ -44,11 +44,11 @@ np.savez("cifar2000_seed0.npz", X=p.X.flatten(1).numpy(),
 PY
 ```
 
-The reconstructed pair radii, squared label separations, and squared midpoint margin ratios match all 20 archived pairs within `6e-14`. The figure archive stores the 16 selected images at their original 32-by-32 resolution as unsigned 8-bit RGB. To rebuild it and the figure from this full instance, run `python scripts/make_cifar_composition_figure.py --data cifar2000_seed0.npz`. The plotting script computes each pixelwise midpoint from the two image arrays. For each rerun, the solver generates the complete seed-20261105 pool of 512 sources in float64 before selecting the zero-based source indices. The first-stage solver uses `rtol=1e-8`, `atol=1e-11` and handoff mass tolerance `1e-14`.
+The reconstructed pair radii, squared label separations, and squared midpoint margin ratios match all 20 archived pairs within `6e-14`. The figure archive stores the 16 selected images at their original 32-by-32 resolution as unsigned 8-bit RGB. To rebuild it and the figure from this full instance, run `python scripts/figures/make_cifar_composition_figure.py --data cifar2000_seed0.npz`. The plotting script computes each pixelwise midpoint from the two image arrays. For each rerun, the solver generates the complete seed-20261105 pool of 512 sources in float64 before selecting the zero-based source indices. The first-stage solver uses `rtol=1e-8`, `atol=1e-11` and handoff mass tolerance `1e-14`.
 
 ```sh
 fresh() {
-    python -m scripts.cifar_composition_exact --data cifar2000_seed0.npz \
+    python -m scripts.theory.cifar_composition_exact --data cifar2000_seed0.npz \
         --B 1 --sources 512 --rtol 1e-8 --atol 1e-11 --handoff 1e-14 "$@"
 }
 out=results/cifar_composition_replay
@@ -59,7 +59,7 @@ for tau in 1e-4 0; do
     fresh --pair 292 1938 --source-indices 323 --ratios 1.1 --tau0 "$tau" --out "$out/${group}_292_1938"
     fresh --pair 1491 1514 --source-indices 124 --ratios 2 --tau0 "$tau" --out "$out/${group}_1491_1514"
 done
-python scripts/audit_cifar_handoffs.py --check-fresh "$out"
+python scripts/theory/audit_cifar_handoffs.py --check-fresh "$out"
 ```
 
 | Pair | Source | Guidance / threshold | Strict full-field run through handoff, followed by scalar continuation |
@@ -72,4 +72,4 @@ python scripts/audit_cifar_handoffs.py --check-fresh "$out"
 
 The last three cases include the closest random and selected handoffs to the projected basin boundary and the closest selected handoff at twice the threshold, measured by distance in the unscaled projection. Each returned the same endpoint starting at the archived initial log time `1e-4` and at zero. All 12 distinct source–pair–guidance combinations agreed with the archived-state replay. The independent audit also checked the newly projected handoff states. These targeted reruns cover four pairs. [Fresh signed audit](audit/fresh_signed_audit.json)
 
-A separate two-dimensional translation test uses matched sources with analytically identical basin membership. Fixed-step RK4 detected all 108 and 252 midpoint sources in the centered examples at 2 and 10 times threshold, respectively, and detected zero after translating both atoms by (0.25, 0). This occurred at both 256 and 512 steps per log-time segment and at all three terminal gaps. Reproduce with `python -m scripts.stress_positive_control --translation 0.25 0`. [Translated positive control](../stress_positive_control_20261121/translated.json)
+A separate two-dimensional translation test uses matched sources with analytically identical basin membership. Fixed-step RK4 detected all 108 and 252 midpoint sources in the centered examples at 2 and 10 times threshold, respectively, and detected zero after translating both atoms by (0.25, 0). This occurred at both 256 and 512 steps per log-time segment and at all three terminal gaps. Reproduce with `python -m scripts.theory.stress_positive_control --translation 0.25 0`. [Translated positive control](../stress_positive_control_20261121/translated.json)

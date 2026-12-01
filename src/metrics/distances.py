@@ -68,7 +68,7 @@ def sinkhorn_distance(x: torch.Tensor, y: torch.Tensor,
         inside the logsumexp -- which made the returned number unrelated to the
         transport cost: two identical Gaussians scored 3.34 and a point mass
         against a Gaussian scored 0. The three closed forms in
-        scripts/verify_sinkhorn.py pin this down.
+        scripts/checks/verify_sinkhorn.py pin this down.
 
         eps-scaling: at the eps this paper needs (blur 0.1, p 2 -> eps 1e-2) a
         fixed-eps iteration converges too slowly to be trusted at 200 steps, so

@@ -4,7 +4,11 @@
 Targets (each written to submit/<name>/, PDF copied to submit/pdf/<name>.pdf):
   A_tmlr     paper A, anonymous, for TMLR (upload the PDF on OpenReview)
   A_arxiv    paper A, [preprint] with authors from authors_A_arxiv.tex (upload the zip)
-  B_neurips  paper B, anonymous (still the TMLR style until neurips_2027.sty is out)
+  B_neurips  paper B, anonymous, NeurIPS 2026 layout (neurips_2026.sty, 9-page main text, paper
+             checklist); replace the .sty with neurips_2027.sty when it is released
+  B_tmlr     paper B, anonymous, full-length TMLR layout (the former B_neurips)
+  A_iclr, B_iclr  papers A and B, anonymous, in the ICLR 2027 layout (iclr2027_conference.sty);
+             replace the .sty/.bst with the ICLR 2028 files when they are released
   supp_A, supp_B  anonymised code supplements (zip): the scripts each paper names, the
              results/ folders they read (no checkpoints or logs) and a README to run them
 
@@ -29,7 +33,11 @@ OUT = ROOT / "submit"
 PDF_DIR = OUT / "pdf"
 
 PAPER_FILES = ["main.tex", "math_commands.tex", "refs.bib", "tmlr.sty", "tmlr.bst",
-               "fancyhdr.sty", "natbib.sty"]
+               "fancyhdr.sty", "natbib.sty", "iclr2027_conference.sty", "iclr2027_conference.bst",
+               "neurips_2026.sty", "neurips_checklist.tex"]
+# Style files of each layout; a package carries only those of its own layout.
+VENUE_FILES = {"tmlr": ("tmlr.",), "iclr": ("iclr2027_conference.",),
+               "neurips": ("neurips_2026.", "neurips_checklist.")}
 
 # Strings that must never reach a reviewer or the public source.
 LEAK_ALWAYS = [r"/Users/", r"/mnt/", r"khoitm8", r"tmkhang", r"KhoiTrant",
@@ -99,10 +107,25 @@ def edit_A_arxiv(text):
     return text
 
 
+def edit_neurips(text):
+    # main.tex switches to neurips_2026.sty, the 9-page layout and the checklist when \neuripsversion
+    # is defined (paper B only).
+    return "\\def\\neuripsversion{}\n" + text
+
+
+def edit_iclr(text):
+    # main.tex switches to iclr2027_conference.sty (and its .bst) when \iclrversion is defined;
+    # paper A also moves its \moveblock contents to the appendix in that mode.
+    return "\\def\\iclrversion{}\n" + text
+
+
 TARGETS = {
     "A_tmlr": {"src": "paper_theory", "edit": None, "anon": True, "zip": False},
     "A_arxiv": {"src": "paper_theory", "edit": edit_A_arxiv, "anon": False, "zip": True},
-    "B_neurips": {"src": "paper_mechanism", "edit": None, "anon": True, "zip": False},
+    "B_neurips": {"src": "paper_mechanism", "edit": edit_neurips, "anon": True, "zip": False},
+    "B_tmlr": {"src": "paper_mechanism", "edit": None, "anon": True, "zip": False},
+    "A_iclr": {"src": "paper_theory", "edit": edit_iclr, "anon": True, "zip": False},
+    "B_iclr": {"src": "paper_mechanism", "edit": edit_iclr, "anon": True, "zip": False},
 }
 
 
@@ -120,7 +143,12 @@ def build_paper(name, notes):
     if dst.exists():
         shutil.rmtree(dst)
     dst.mkdir(parents=True)
-    for f in PAPER_FILES:
+    # Each package carries only its own venue's style files (the latexmk shim lists every file it saw).
+    layout = name.rsplit("_", 1)[1] if name.endswith(("_iclr", "_neurips")) else "tmlr"
+    skip = tuple(p for k, ps in VENUE_FILES.items() if k != layout for p in ps)
+    for f in [f for f in PAPER_FILES if not f.startswith(skip)]:
+        if f.startswith(VENUE_FILES["neurips"]) and not (src / f).exists():
+            continue  # the NeurIPS files exist only in paper_mechanism/
         if not (src / f).exists():
             raise BuildError(f"{name}: missing {src / f}")
         shutil.copy2(src / f, dst / f)
@@ -250,14 +278,22 @@ RES_REF_IGNORE = {"supp_B": {"verify_paper_numbers.py", "learned_composition.py"
 RES_OMIT = {
     "supp_A": [("learned_composition_20261021/*/final_states.npz",
                 "endpoint arrays of the 1-D learned-composition runs",
-                "scripts/learned_composition.py"),
+                "scripts/theory/learned_composition.py"),
                ("learned_composition_20261021/*/field_diagnostics.npz",
                 "field diagnostics of the same runs",
-                "scripts/learned_composition.py")],
-    "supp_B": [],
+                "scripts/theory/learned_composition.py")],
+    "supp_B": [("paperB_20261201/reference_sets/cifar10_test.npz",
+                "the 10,000 CIFAR-10 test images as an array (123 MB)",
+                "scripts/mechanism/prepare_e1.py")],
 }
 # B-only files kept out of A's supplement.
 SUPP_A_RENAME = {"paperB_verify_uncertainty.py": None}  # B-only checker; dropped from A
+
+
+def script_files(base):
+    """scripts/<role>/<name> by file name (names are unique across folders)."""
+    return {p.name: p for p in (base / "scripts").rglob("*")
+            if p.is_file() and "__pycache__" not in p.parts}
 
 
 def named_scripts(tex):
@@ -303,7 +339,8 @@ def build_supp(name, notes):
     dst = OUT / name
     if dst.exists():
         shutil.rmtree(dst)
-    pool = {p.stem: p for p in (ROOT / "scripts").glob("*.py")}
+    scripts = script_files(ROOT)
+    pool = {p.stem: p for p in scripts.values() if p.suffix == ".py"}
     pool.update({p.stem: p for p in (ROOT / "src").glob("*.py")})
     files = set()
     missing = []
@@ -312,8 +349,8 @@ def build_supp(name, notes):
         script_names.update({"audit_cifar_handoffs.py", "test_cifar_pair_profile.py",
                              "make_cifar_composition_figure.py"})
     for s in sorted(script_names):
-        cand = [ROOT / "scripts" / s, ROOT / "src" / s]
-        hit = next((c for c in cand if c.exists()), None)
+        cand = [scripts.get(s), ROOT / "src" / s]
+        hit = next((c for c in cand if c is not None and c.exists()), None)
         if hit is None:
             missing.append(s)
             continue
@@ -437,13 +474,17 @@ Without uv, `pip install torch numpy matplotlib pyyaml pandas torchvision` works
 Run everything from this folder, so that `src` and `scripts` import as packages:
 
 ```bash
-uv run python -m scripts.<name> --help
+uv run python -m scripts.<folder>.<name> --help
 ```
+
+Figure scripts import their style as a sibling module; run them as files:
+`PYTHONPATH=. python scripts/figures/<name>.py`.
 
 ## What is where
 
 - `src/`: models, flows, samplers and metrics shared by all scripts.
-- `scripts/`: one script per experiment, analysis or figure (table below).
+- `scripts/`: one script per experiment, analysis or figure (table below), in folders by role
+  (`figures/`, `theory/`, `mechanism/`, `experiments/`, `checks/`, `infra/`).
 - `configs/`: training configurations.
 - `results/`: the saved outputs the paper's numbers are read from. Model checkpoints and
   run logs are left out to keep the archive small.
@@ -469,10 +510,11 @@ local working directory; set them on the command line or edit the default.
 
 def write_supp_readme(name, dst, tex, res_files):
     m = re.search(r"\\title\{(.*?)\}\s*\n", tex, re.S)
-    title = re.sub(r"\\\\\s*", " ", m.group(1)).strip() if m else "the paper"
+    title = re.sub(r"\\mbox\{([^}]*)\}", r"\1", re.sub(r"\\\\\s*", " ", m.group(1))).strip() if m else "the paper"
     rows = []
+    shipped = script_files(dst)
     for s in named_scripts(tex):
-        f = next((p for p in [dst / "scripts" / s, dst / "src" / s] if p.exists()), None)
+        f = next((p for p in [shipped.get(s), dst / "src" / s] if p is not None and p.exists()), None)
         if f is None:
             continue
         rows.append(f"| `{f.relative_to(dst).as_posix()}` | {first_doc_line(f) if f.suffix == '.py' else 'shell driver'} |")
@@ -489,9 +531,9 @@ From the root of an extracted copy, run the following commands with NumPy, SciPy
 Matplotlib and Pillow installed. The saved handoffs and the native RGB images for all eight pairs are included.
 
 ```bash
-python -m scripts.replay_cifar_composition
-python scripts/audit_cifar_handoffs.py --compare-replays results/cifar_composition_replay --sources-csv audit_sources.csv > audit.json
-python scripts/make_theory_cifar_composition_figure.py
+python -m scripts.theory.replay_cifar_composition
+python scripts/theory/audit_cifar_handoffs.py --compare-replays results/cifar_composition_replay --sources-csv audit_sources.csv > audit.json
+python scripts/figures/make_theory_cifar_composition_figure.py
 ```
 
 The first command rebuilds the source labels and summary for the eight selected pairs,
@@ -505,7 +547,7 @@ saved comparison and its compressed source rows are in the `audit/` subdirectory
 corrected results.
 The final command redraws both panels of `paper_theory/figures/fig_cifar_composition.pdf`
 and writes the pair curves to `fig_cifar_curve.json` beside it.
-Run `python -m unittest scripts.test_cifar_pair_profile` for the regression on source 23
+Run `python -m unittest scripts.checks.test_cifar_pair_profile` for the regression on source 23
 of pair 1104/1984 and additional solver checks. The [numerical report](results/cifar_composition_replay/README.md)
 gives the commands for the fresh 2,000-image spot checks and translated positive control.
 
@@ -529,7 +571,7 @@ def open_notes():
 
 
 def main(argv):
-    names = argv or ["A_tmlr", "A_arxiv", "B_neurips", "supp_A", "supp_B"]
+    names = argv or ["A_tmlr", "A_arxiv", "B_neurips", "B_tmlr", "supp_A", "supp_B"]
     notes, ok = open_notes(), True
     for name in names:
         # A failed target must not leave an older, unchecked upload file behind.
