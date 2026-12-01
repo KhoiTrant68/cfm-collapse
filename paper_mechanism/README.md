@@ -184,9 +184,9 @@ Source: `memo_verification_2026-11-21.json` (removed, in git history) and Sectio
 
 ## Not yet done
 
-- The co-author checks `thm:relerr`, `prop:trap` and `prop:heun` (the LLM statement says they were
-  verified; note `round3_2026-11-23/for_khoi.md` (removed, in git history)). Open choices: the names `e` and `e_t`
-  in `thm:relerr`, and a third citation of paper A (X2).
+- Done 2026-12-02: the author confirmed that `thm:relerr`, `prop:trap` and `prop:heun` are verified,
+  including the round-3 last-step hypothesis of `prop:heun`; the AI use statement and checklist say so.
+  Open choices: the names `e` and `e_t` in `thm:relerr`, and a third citation of paper A (X2).
 - Page count against the 9-page limit once the NeurIPS style exists (the main text, through the
   Conclusion, is about 16 TMLR pages).
 - GPU experiments still open: E1 window swaps on the 500- and 2000-image models (planned
