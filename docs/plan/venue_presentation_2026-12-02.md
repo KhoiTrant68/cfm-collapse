@@ -66,7 +66,7 @@ thêm thông tin.
 | Chữ trong figure, bản TMLR | trung vị 7.0–7.3 pt | trung vị 8.4–8.5 pt (figure phóng 1.18) |
 | Font trong figure | Nimbus Sans TT (build trên lab09) + CM | TeX Gyre Heros TT (build local: cùng nét chữ Helvetica) + CM; không có STIX, không có Type 3 |
 | Vị trí tiêu đề bảng | 38/38 bảng ở dưới | 38/38 ở trên |
-| Mục khai báo AI | "Use of large language models"; B còn ghi một bước "checked only by model-based audits" | "AI use statement" theo template ICLR 2027; B bỏ câu chưa kiểm |
+| Mục khai báo AI | "Use of large language models"; B ghi bản nháp chứng minh từ model và một bước "checked only by model-based audits" | "AI use statement" theo template ICLR 2027; cả A và B ghi mọi chứng minh là của tác giả và đã được tác giả kiểm |
 | Caption mở đầu bằng kết luận (R6.5) | 6/22 figure | 13/22 figure |
 | Trích dẫn | toàn `\citet`/`\citep`, không có `\cite` trần | không đổi |
 | Tham chiếu chéo | luôn có `~` trước `\ref` | không đổi |
@@ -86,7 +86,8 @@ lấy cỡ chữ đã render của mọi span không thuộc font thân bài (Ni
    textwidth.
 2. `8efa9e6` Tiêu đề của 38 bảng đặt trên bảng, thêm `\captionsetup[table]{position=top}`. Nguồn chỉ đổi thứ tự
    dòng.
-3. `b72bd38` Hai mục khai báo AI viết lại theo template ICLR 2027, kèm checklist NeurIPS và README của B.
+3. `b72bd38` Hai mục khai báo AI viết lại theo template ICLR 2027, kèm checklist NeurIPS và README của B. Một commit
+   sau bỏ câu về bản nháp chứng minh của B (P0).
 4. `ed3f9de` Bảy caption mở đầu bằng kết luận mà paper đã nêu ở chỗ khác. Không đổi con số nào.
 5. Grid ảnh CIFAR-10 của B (fig_image_training) được include đúng kích thước đã vẽ, không còn thu về 0.78.
 
@@ -101,11 +102,11 @@ Gate R8 trên branch này:
 
 ## 4. Đề xuất chưa áp dụng (tác giả quyết)
 
-- **P0. Câu về bản nháp chứng minh của B.** AI use statement của B vẫn giữ một câu: bản nháp đầu của chứng minh
-  Theorem 4.1, Proposition C.1 và C.2 lấy từ model-based solver, sau đó tác giả sửa và kiểm. Câu này lấy từ
-  ghi chú LLM ngày 2026-11-19. ICLR và ICML 2027 bắt buộc khai việc AI hỗ trợ viết chứng minh. Nếu thực tế không
-  như vậy, tức tác giả tự viết cả ba chứng minh, thì bỏ câu đó, viết như A ("All theorems and proofs are the
-  authors' own"), và sửa mục LLM trong checklist NeurIPS thành NA.
+- **P0 (đã xong 2026-12-02).** Tác giả xác nhận ba chứng minh Theorem 4.1, Proposition C.1 và C.2 của B là do
+  tác giả tự viết. Câu về "bản nháp từ model-based solver" (lấy từ ghi chú LLM ngày 2026-11-19) không đúng nên đã
+  bỏ. B giờ ghi giống A ("All theorems and proofs are the authors' own and were verified by the authors"). Mục
+  LLM trong checklist NeurIPS chuyển thành NA, vì LLM không phải thành phần của phương pháp. Các file trong
+  `docs/review/disclosure_2026-12-01/` mô tả đoạn khai báo cũ; đó là biên bản lịch sử, nên giữ nguyên.
 - **P1. Abstract.** R2.5 đặt mục tiêu khoảng 150 từ; ICML gợi ý 4–6 câu. B ở bản TMLR dài 276 từ. Rút gọn sẽ
   đổi cách phát biểu claim, nên chưa sửa.
 - **P2. Caption còn mở đầu bằng nhãn (9/22).**
