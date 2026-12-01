@@ -100,7 +100,8 @@ review trình bày 2026-11-25 (`REVIEW.md`), [shared_notation.md](../notation/sh
 
 1. Hai writer không bao giờ sửa cùng một `main.tex` cùng lúc. Mỗi writer làm trong worktree và branch riêng.
 2. Mỗi commit chỉ đổi một ký hiệu hoặc một hạng mục, để dễ review và dễ revert.
-3. Không sửa đoạn "Use of large language models"; tác giả tự viết đoạn này.
+3. Không sửa mục "AI use statement" (trước đây gọi là "Use of large language models") khi tác giả chưa yêu cầu.
+   Bản 2026-12-02 được viết lại theo yêu cầu của tác giả (R9.4).
 4. Script sửa LaTeX phải viết bằng Write tool, không dùng Bash heredoc, vì heredoc làm mất dấu `\`.
 5. Trên server dùng chung: không đụng driver NVIDIA, không xóa file khi chưa hỏi, không đụng `~/clic`. Job dài thì
    chỉ khởi chạy rồi đọc kết quả khi xong, không theo dõi tiến độ.
@@ -115,5 +116,25 @@ review trình bày 2026-11-25 (`REVIEW.md`), [shared_notation.md](../notation/sh
 | Tham chiếu | `pdftotext … \| grep -c '??'` | 0 |
 | Con số | `python scripts/checks/pdf_numbers.py compare <pdf> docs/plan/baseline_numbers_{A,B}.txt` | mọi khác biệt đều giải thích được (dời chỗ, xuống dòng, lỗi đọc text của figure) |
 | Font | `pdffonts <pdf>` | không còn STIXGeneral |
+| Trang (R9.1) | build A_iclr, B_iclr, B_neurips | Conclusion nằm trọn trong trang 9 |
 | Bất biến toán | Agent kiểm tra độc lập với context sạch, chỉ đọc diff | PASS |
 | Tác giả duyệt | Danh sách proof bị chạm | đồng ý |
+
+## R9. Quy ước của venue
+
+Chi tiết và nguồn: [venue_presentation_2026-12-02.md](venue_presentation_2026-12-02.md).
+
+1. **Trang.** ICLR 2027 và NeurIPS 2026 giới hạn main text 9 trang khi nộp; ICML 2026 giới hạn 8 trang. Các mục sau
+   không tính trang: references, appendix, AI use statement và ethics/reproducibility (ICLR), impact statement
+   (ICML), checklist (NeurIPS). Vượt giới hạn là desk reject, nên build bằng pdflatex rồi kiểm lại, không tin bản
+   build bằng tectonic.
+2. **Bảng và figure.** Tiêu đề bảng đặt trên bảng; caption figure đặt dưới figure. Đồ thị là PDF vector.
+3. **Bề rộng figure.** Vẽ figure ở bề rộng in hẹp nhất là 5.5 in (ICLR/NeurIPS, `FULL_W` trong `figstyle.py`). Figure
+   chỉ được dàn trong khung đó, không dàn theo 6.5 in của TMLR. Một figure nằm trong appendix của layout ICLR thì
+   include đúng bề rộng nó được vẽ, không thu nhỏ.
+4. **Khai báo AI.** Mục "AI use statement" theo template ICLR 2027, gồm ba câu: AI được dùng cho việc gì; ai viết và
+   kiểm chứng minh; tác giả đã xem lại mọi output và chịu trách nhiệm. Mọi việc mà ICLR/ICML 2027 bắt buộc khai
+   (code thí nghiệm, hỗ trợ chứng minh, góp ý về phương pháp hay thí nghiệm, kể cả review mô phỏng) đều phải có
+   tên. Không cần ghi tên tool. Mỗi lần sửa mục này phải sửa luôn mục LLM trong checklist NeurIPS cho khớp.
+5. **Trích dẫn.** `\citet` khi tên tác giả là một phần của câu, `\citep` trong các trường hợp còn lại. Luôn có `~`
+   trước `\ref`.
