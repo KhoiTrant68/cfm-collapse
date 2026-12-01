@@ -35,7 +35,7 @@ R = Path("results/paperB_20261121")
 OUT = R / "collapse_sigma" / "fig_collapse_vs_choice"
 PAPER_OUT = Path("paper_mechanism/figures/fig_posterior_choice.pdf")   # the copy used by paper B (fig:posterior)
 LW, MS = 1.3, 2.8                                                      # one line width, one marker size
-MODELS = (("public", "full50k", "public model, 5000 per class"),
+MODELS = (("public", "full50k", "public, 5000 per class"),          # short enough for a 1.6 in panel
           ("sub1000", "sub1000_s0", "1000 images, 100 per class"),
           ("sub500", "sub500_s0", "500 images, 50 per class"))
 EXACT, LEARNED, LAND = COLORS["exact"], COLORS["learned"], OI["black"]
@@ -90,10 +90,11 @@ def main():
                ("own weight at a noised training image $\\geq 1/2$", dict(color=EXACT, ls=":")),
                ("network's choice (net$\\to$exact on its own image)", dict(color=LEARNED, marker="o")),
                ("landing (exact$\\to$net on a training image)", dict(color=LAND, marker="s", ls=(0, (4, 2))))]
+    # Two columns at the 5.5 in width: the exact posterior's three lines, then the two swap readouts.
     fig.legend([Line2D([], [], lw=LW, ms=MS, **kw) for _, kw in entries], [t for t, _ in entries],
-               loc="upper center", bbox_to_anchor=(0.5, 1.13), ncol=3, frameon=False,
-               handlelength=1.9, handletextpad=0.5, columnspacing=1.2)
-    fig.subplots_adjust(wspace=0.08, left=0.07, right=0.995, bottom=0.2, top=0.86)
+               loc="lower center", bbox_to_anchor=(0.5, 0.86), ncol=2, frameon=False,
+               handlelength=1.6, handletextpad=0.4, columnspacing=0.8, labelspacing=0.25)
+    fig.subplots_adjust(wspace=0.08, left=0.07, right=0.975, bottom=0.2, top=0.78)
     OUT.parent.mkdir(parents=True, exist_ok=True)
     for ext in ("pdf", "png"):
         fig.savefig(OUT.with_suffix(f".{ext}"), bbox_inches="tight", pad_inches=0.02)

@@ -46,7 +46,7 @@ ROOT = Path("results/theory_signed_combinations_20261121")
 PROB = Path("results/theory_signed_probability_20261121")
 COMP = Path("results/theory_composition_20261019/summary.json")
 OUT = Path("paper_theory/figures/fig_signed_combinations.pdf")
-WIDTH = 0.98 * FULL_W
+WIDTH = FULL_W                    # printed at the full text width (\textwidth)
 BLEND = OI["vermillion"]
 GREY = "#555555"
 # Numbers of the cited results in the current build (checked against THEORY_AUX when given).
@@ -124,7 +124,7 @@ def main() -> None:
     check_refs()
     S = json.loads((ROOT / "summary.json").read_text(encoding="utf-8"))
     recs = rows(S["basins"])
-    W, H = WIDTH, 2.72
+    W, H = WIDTH, 2.84
     fig = plt.figure(figsize=(W, H))
     ax_of = lambda x, y, w, h: fig.add_axes((x / W, y / H, w / W, h / H))   # noqa: E731
 
@@ -139,8 +139,9 @@ def main() -> None:
         ylines.append(("r", y, r))
         y += 1.0
     ny = y
-    top, bot = 2.36, 0.30
-    x_name, w_name, x_gly, w_gly, x_pr, w_pr = 0.0, 1.72, 1.78, 0.72, 2.58, 1.04
+    top, bot = 2.30, 0.30
+    # columns sized for the 5.5 in canvas: the longest recipe name needs 1.6 in at 7 pt
+    x_name, w_name, x_gly, w_gly, x_pr, w_pr = 0.0, 1.62, 1.66, 0.60, 2.30, 0.92
     axn = ax_of(x_name, bot, w_name, top - bot)
     axg = ax_of(x_gly, bot, w_gly, top - bot)
     axp = ax_of(x_pr, bot, w_pr, top - bot)
@@ -165,23 +166,24 @@ def main() -> None:
             axp.text(r["p"] + 0.04, yy, f"{r['p']:.3f}", ha="left", va="center", fontsize=6.6,
                      color=BLEND)
     yh = -1.15
-    lead_text(axn, 0.0, yh, "a", r"Recipes at a tie of $a$ and $b$", fontsize=8.5, clip_on=False)
+    yt = yh - 1.1                                     # panel title one line above the column headers
+    lead_text(axn, 0.0, yt, "a", r"Recipes at a tie of $a$ and $b$", fontsize=8.5, clip_on=False)
     axg.text(0.0, yh, "fields at the tie", ha="center", va="bottom", fontsize=7, clip_on=False)
     # "favours" above, the two directions below it: on one line they overlap at 7 pt
     axg.text(0.0, ny - 0.15, "favours", ha="center", va="top", fontsize=7, color=GREY)
     axg.text(-2.5, ny + 0.6, r"$\leftarrow b$", ha="left", va="top", fontsize=7, color=GREY)
     axg.text(2.5, ny + 0.6, r"$a\rightarrow$", ha="right", va="top", fontsize=7, color=GREY)
-    axp.text(0.0, yh, r"$\Pr(\mathrm{endpoint}=\mathrm{midpoint})$", ha="left", va="bottom",
-             fontsize=7, clip_on=False)
+    axp.text(0.15, yh, r"$\Pr(\mathrm{midpoint})$", ha="left", va="bottom", fontsize=7, clip_on=False)
 
     # ---- (b) probability over the three-prior family, B = 1 --------------------------------------
     Bm = 1.0
     z = np.load(PROB / f"probability_B{Bm:g}.npz")
     cs, P = z["cs"], z["P"]
     pm = np.load(ROOT / "phase_map.npz")
-    side = 1.80
-    xb = W - side - 0.55
-    axb = ax_of(xb, 0.40, side, side)
+    side = 1.40                                       # what is left of 5.5 in beside panel (a)
+    xb = W - side - 0.48
+    yb_ = 0.62                                        # raised so that the square sits under its title
+    axb = ax_of(xb, yb_, side, side)
     cmap = LinearSegmentedColormap.from_list("blend", ["#fdf0e6", "#f4a46c", BLEND, "#8c3a00"],
                                              N=256)
     d = (cs[1] - cs[0]) / 2
@@ -205,7 +207,7 @@ def main() -> None:
     axb.annotate(f"{cj['midpoint_probability']:.3f}", (cp0, cm0), xytext=(-0.55, 1.75),
                  textcoords="data", fontsize=6.3, color=BLEND, ha="center", va="center",
                  arrowprops=dict(arrowstyle="-", lw=0.5, color=BLEND, shrinkA=1, shrinkB=3))
-    axb.text(-0.85, 3.85, "no blend:\nan endpoint is a\ntraining atom a.s.", fontsize=7, color=GREY,
+    axb.text(-0.85, 3.85, "no blend:\nan endpoint\nis a training\natom a.s.", fontsize=7, color=GREY,
              ha="left", va="top", linespacing=1.05)
     axb.set_xlim(cs[0], cs[-1]); axb.set_ylim(cs[0], cs[-1]); axb.set_aspect("equal")
     axb.set_xticks(range(-1, 5)); axb.set_yticks(range(-1, 5))
@@ -213,9 +215,9 @@ def main() -> None:
     axb.set_ylabel(r"$c_-$, condition favouring $b$", labelpad=1)
     axb.grid(False)
     style(axb)
-    y_title = top + 0.55 * (top - bot) / (ny + 0.2)                  # baseline of the (a) title
+    y_title = top + (-0.6 - yt) * (top - bot) / (ny + 0.2)            # baseline of the (a) title
     lead_text(fig, (xb - 0.36) / W, y_title / H, "b", rf"Three fields, $B={Bm:g}$", fontsize=8.5)
-    cax = ax_of(xb + side + 0.08, 0.40, 0.07, side)
+    cax = ax_of(xb + side + 0.08, yb_, 0.07, side)
     cb = fig.colorbar(mesh, cax=cax, ticks=[0, 0.5, 1])
     cb.ax.tick_params(labelsize=6.5, length=2, width=0.5)
     cb.outline.set_linewidth(0.5)

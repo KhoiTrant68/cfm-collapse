@@ -58,7 +58,8 @@ def main() -> None:
     ax.invert_xaxis()
     ax.set_xlabel(r"terminal gap $1-T$")
     ax.set_ylabel("mean nearest-atom distance")
-    ax.set_ylim(5e-7, 0.1)
+    ax.set_ylim(1e-8, 0.1)                      # two empty decades below the lines hold the legend
+    # lower left, under the lines, which fall from the upper left to the lower right
     ax.legend(fontsize=6.5, loc="lower left", handlelength=2.2, borderaxespad=0.3, labelspacing=0.3)
     panel_title(ax, "a", "Exact fields reach atoms")
 
@@ -74,6 +75,7 @@ def main() -> None:
         ax.loglog([r["eps"] for r in rr], [max(r["nearest_atom_distance"], 1e-15) for r in rr],
                   color=c, marker=mk, ms=ms, lw=1.2, ls=ls, mfc="white" if h == 0.05 else c)
     ax.set_xticks([1e-2, 1e-4, 1e-6, 1e-8])
+    ax.set_ylim(top=8.0)                        # headroom: the markers at distance 1 no longer touch the title
     ax.invert_xaxis()
     # right-aligned under the grey curves, where the blue h=1 line has already dropped away
     ax.text(0.97, 0.86, r"$h=0.05$ (circles)," "\n" r"$0.2$ (squares):" "\n" "still at the tie", transform=ax.transAxes,
@@ -104,7 +106,7 @@ def main() -> None:
     ax.set_xticks(radii)
     ax.set_xlim(-0.08, 1.95)
     ax.set_xlabel("averaging radius / label s.d.")
-    ax.set_ylabel("energy distance to exact (normalised)")
+    ax.set_ylabel("energy distance (normalised)")   # "to the exact average": in the caption
     panel_title(ax, "c", "Learned vs exact averages")
 
     for ax in axes:

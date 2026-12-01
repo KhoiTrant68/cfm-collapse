@@ -70,11 +70,14 @@ H_COLORS = {0.0: OI["black"], 0.01: OI["orange"], 0.05: OI["sky"],
             5.0: OI["green"], 6.0: OI["blue"]}
 
 
-# Print widths in inches. Draw every figure at the width it is printed at
+# Print widths in inches. Draw every figure at the narrowest width it is printed at
 # (\includegraphics[width=\textwidth] -> FULL_W), so that the font sizes below are the
 # sizes on paper: 8 pt text next to 10 pt body text, as in NeurIPS/ICML/ICLR papers.
-FULL_W = 6.5      # TMLR \textwidth; NeurIPS is 5.5 in, which scales by 0.85
-HALF_W = 3.2
+# ICLR and NeurIPS set a 5.5 in text block, TMLR 6.5 in. Drawn at 6.5 in, a full-width figure
+# shrank by 0.85 in the conference layouts and its 7 pt floor printed at 5.9 pt; drawn at 5.5 in it
+# prints at size there and is enlarged by 1.18 in TMLR (7 pt -> 8.3 pt).
+FULL_W = 5.5      # ICLR/NeurIPS \textwidth; TMLR's 6.5 in scales the figure by 1.18
+HALF_W = 2.7
 
 # Roles for the two-paper split: the exact field versus a trained network.
 COLORS.update({"exact": OI["blue"], "learned": OI["vermillion"]})

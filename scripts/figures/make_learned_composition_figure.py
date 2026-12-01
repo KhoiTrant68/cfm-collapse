@@ -39,11 +39,13 @@ AB1, AB2 = Path("results/composition_ablation_20261105"), Path("results/composit
 SEEDS = range(5)
 EPS, DELTA = 1e-5, 0.05
 OUT = Path("paper_theory/figures/fig_learned_composition.pdf")
-WIDTH = 0.98 * FULL_W                                   # printed at 0.98 textwidth
+WIDTH = FULL_W                                          # printed at the full text width
 GREY = "#555555"
 LEARNED = COLORS["learned"]
 EXACT = COLORS["exact"]
-PANELS = (("cfm_v", "Velocity", "standard CFM"), ("cfm_x", "Data prediction", ""),
+# (a) is the standard CFM network; the header over (a, b) says so ("plain input"), since at the 5.5 in
+# width a second label above (a) would run into its title.
+PANELS = (("cfm_v", "Velocity", ""), ("cfm_x", "Data prediction", ""),
           ("cfm_v_s", "Velocity", ""), ("cfm_x_s", "Data prediction", ""))
 CONFIGS = (("B1", "two atoms, $B=1$", "o", 4.0), ("B2", "two atoms, $B=2$", "s", 3.6),
            ("tri", "triangle, $B=2$", "^", 4.4))
@@ -83,9 +85,9 @@ def exact(cfg: str) -> dict[float, float]:
 
 def main() -> None:
     use_paper_style()
-    W, H = WIDTH, 2.30
+    W, H = WIDTH, 2.05
     fig = plt.figure(figsize=(W, H))
-    left, gap, side, bottom = 0.50, 0.13, 1.36, 0.42
+    left, gap, side, bottom = 0.42, 0.10, 1.18, 0.42    # four squares across 5.5 in
     axes = []
     ex = {c: exact(c) for c, *_ in CONFIGS}
     for k, (variant, name, sub) in enumerate(PANELS):
@@ -107,7 +109,8 @@ def main() -> None:
                                      round(float(np.std(L[r])), 3)) for r in sorted(L) if r in ex[cfg]})
         mad = float(np.mean(dev))
         print(f"  {variant}: mean |learned - exact| over {len(dev)} points = {mad:.4f}")
-        ax.text(0.04, 0.96, "mean deviation\n" + rf"$|\,$learned$-$exact$\,|={mad:.3f}$",
+        # the caption defines the number (mean |learned - exact|); the short form stays clear of the diagonal
+        ax.text(0.04, 0.96, f"mean deviation\n{mad:.3f}",
                 transform=ax.transAxes, ha="left", va="top", fontsize=6.3, color=GREY, linespacing=1.25)
         ax.set_xlim(-0.04, 1.04); ax.set_ylim(-0.04, 1.04); ax.set_aspect("equal")
         ax.set_xticks([0, 0.5, 1]); ax.set_yticks([0, 0.5, 1])
@@ -141,7 +144,7 @@ def main() -> None:
         fig.add_artist(Line2D([xa, xb], [y, y], color=color, lw=0.8))
         fig.text((xa + xb) / 2, y + 0.012, text, ha="center", va="bottom", fontsize=7.5, color=color)
     header(0, 1, r"plain input $(x,t,y)$: midpoint nearly empty", COLORS["atom"])
-    header(2, 3, r"rescaled input $\operatorname{asinh}(tx/\varepsilon^2)$: near the exact probability", LEARNED)
+    header(2, 3, r"rescaled input $\operatorname{asinh}(tx/\varepsilon^2)$: near exact", LEARNED)
 
     OUT.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(OUT, pad_inches=0.0)

@@ -122,7 +122,7 @@ def fig_teaser(i: int = 7, k0: int = 7):
 
     W, H = FULL_W, 2.08                                 # tiles only (was 3.2 with the swap curves)
     fig = plt.figure(figsize=(W, H))
-    s, g = 0.36, 0.03                                   # tile and gap (inches)
+    s, g = 0.35, 0.028                                  # tile and gap (inches): 12 columns end at 5.5 in
     x0 = 0.86                                           # left edge of the first column
     xs = [x0 + j * (s + g) for j in range(nc)]
     xe = xs[-1] + s + 0.16                              # the last column: sigma -> 0
@@ -320,7 +320,8 @@ def fig_landing():
     W, H = FULL_W, 2.1
     fig = plt.figure(figsize=(W, H))
     yb, hh = 0.36, 1.45
-    ax = axes_in(fig, 0.4, yb, 2.1, hh)
+    # Inch positions for the 5.5 in canvas (ICLR/NeurIPS text width); fonts keep their printed size.
+    ax = axes_in(fig, 0.4, yb, 1.66, hh)
     XL = (25, 0.0015)
     ax.axvspan(0.585, 0.002, ymax=1 / 1.22, color=FAINT, lw=0, zorder=0)
     ax.text(np.sqrt(0.585 * 0.002), 1.04, r"late window of $C$", ha="center", va="bottom", fontsize=6.4,
@@ -351,7 +352,7 @@ def fig_landing():
                 textcoords="offset points", color=NEW, fontsize=6.6, ha="right", va="bottom", linespacing=0.95)
 
     # (b) the late contraction per sample
-    axb = axes_in(fig, 3.13, yb, 1.45, hh)
+    axb = axes_in(fig, 2.62, yb, 1.15, hh)
     rows = [("500\nimages", late_contraction(zs), on_s), ("2000\nimages", late_contraction(z2), on_2),
             ("public", late_contraction(zp), np.zeros(len(zp["d1"]), bool))]
     rng = np.random.default_rng(1)
@@ -375,14 +376,14 @@ def fig_landing():
             axb.text(3.38, y_last, f"AUC {a:.3f}", ha="right", va="center", fontsize=6.2, color=GREY)
         y -= 0.5
     axb.set_yticks([]); axb.set_ylim(y + 0.55, 0.8)
-    axb.set_xlim(0, 3.4)
+    axb.set_xlim(0, 3.4); axb.set_xticks([0, 1, 2, 3])
     axb.set_xlabel(r"late contraction $C$")
     axb.spines["left"].set_visible(False)
     axb.grid(False)
     panel_title(axb, "b", "per sample")
 
     # (c) AUC at sigma >= 0.585 on the balanced model
-    axc = axes_in(fig, 5.1, yb, 1.13, hh)
+    axc = axes_in(fig, 4.3, yb, 1.0, hh)
     kk = np.arange(0, 12)
     curves = {}
     for key, c, ls in (("dD", GREY, (0, (4, 2))), ("rhoA", OI["purple"], "-"), ("radA", OI["green"], "-")):
@@ -403,7 +404,7 @@ def fig_landing():
              linespacing=0.9)
     axc.annotate(r"$C$", (sg[11], aC), xytext=(-1, -6), textcoords="offset points", color=OI["purple"],
                  fontsize=6.6, ha="center", va="top")
-    panel_title(axc, "c", "detection, 2000 images")
+    panel_title(axc, "c", "detection")              # the 2000-image model is named in the caption
     save(fig, "fig_landing.pdf", dpi=300)
 
 
@@ -434,7 +435,7 @@ def fig_collapse():
     # Round-2 restyle: line width 1.3 and dotted references at 0.6 as in fig_mechanism/fig_landing, one marker
     # size, 7 pt direct labels, panel_title for the panel heads.
     LW, MS, FS = 1.3, 2.2, 7.0
-    ax = axes_in(fig, 0.42, yb, 1.95, hh)
+    ax = axes_in(fig, 0.42, yb, 1.62, hh)          # inch positions for the 5.5 in canvas
     ax.axhline(post, color=EXACT, ls=":", lw=0.8, zorder=1)
     ax.axhline(data, color=GREY, ls=":", lw=0.6, zorder=1)
     band(ax, it_u, tu, tu_sd, GREY, ms=MS, lw=LW)
@@ -460,10 +461,10 @@ def fig_collapse():
     assert abs(tr[500] - 179.1) < 0.05 and abs(tr[60000] - 0.431) < 5e-4
     iters = (500, 2000, 8000, 60000)
     cond, comp = 0, (1, 2, 3, 4, 5, 6)              # every completion stored in the sheet
-    s, g = 0.36, 0.025
-    xb0 = 3.22
-    cols = [xb0] + [xb0 + s + 0.07 + j * (s + g) for j in range(len(comp))]
-    cols.append(cols[-1] + s + 0.07)
+    s, g = 0.31, 0.022                               # tiles 0.31 in so that the row ends inside 5.5 in
+    xb0 = 2.6
+    cols = [xb0] + [xb0 + s + 0.06 + j * (s + g) for j in range(len(comp))]
+    cols.append(cols[-1] + s + 0.06)
     ytop_t = yb + hh - s - 0.26
     for r, it in enumerate(iters):
         y = ytop_t - r * (s + g + 0.03)
@@ -482,7 +483,7 @@ def fig_collapse():
     fig.text((cols[-1] + s / 2) / W, hy / H, "training\nimage", ha="center", va="bottom", fontsize=FS,
              linespacing=0.9)
     fig.text((xb0 - 0.05) / W, hy / H, "iteration", ha="right", va="bottom", fontsize=FS)
-    figtitle(fig, 2.6, yb + hh + plt.rcParams["axes.titlepad"] / 72, "b", "CIFAR-10 U-Net collapses",
+    figtitle(fig, 2.16, yb + hh + plt.rcParams["axes.titlepad"] / 72, "b", "CIFAR-10 U-Net collapses",
              fs=plt.rcParams["axes.titlesize"])
 
     save(fig, "fig_collapse.pdf", dpi=300)
@@ -500,8 +501,8 @@ def fig_collapse_details():
     cosine = f"{EXP1}/exp1_ext_sched_seed[0-4]/raw/metrics.csv"
     W, H = FULL_W, 1.85
     fig = plt.figure(figsize=(W, H))
-    yb, hh, w = 0.36, 1.2, 1.45
-    xs_ = [0.4, 2.6, 4.85]
+    yb, hh, w = 0.36, 1.2, 1.32
+    xs_ = [0.45, 2.17, 3.95]                       # inch positions for the 5.5 in canvas
     # Round-2 restyle: one line width (1.3), marker size and dash pattern for every curve, as in fig_collapse;
     # 7 pt direct labels; the solid/dashed key of (b) as a frameless legend; panel_title for the panel heads.
     LW, MS, FS, DASH = 1.3, 2.2, 7.0, (0, (4, 2))

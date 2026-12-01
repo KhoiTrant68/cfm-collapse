@@ -112,8 +112,8 @@ def main() -> None:
               fontsize=8.5, va="center")
     fig.text(0.272, 0.07, r"switch later ($s\downarrow$) $\rightarrow$", fontsize=7,
              ha="center", color="#444444")
-    fig.text(0.272, 0.0, "frame: vermillion = the network's own image, blue = the exact field's image",
-             fontsize=6.3, ha="center", color="#555555")
+    # The frame colours are explained in the caption (with grey, which this footer left out); at the 5.5 in
+    # width the footer was wider than panel (a) and stuck out of the figure.
 
     ax = fig.add_axes([0.60, 0.17, 0.38, 0.66])
     for run, lw, alpha, tag in (("swap_public", 2.0, 1.0, "public model"), ("swap_sub1000", 1.1, 0.8, r"$1000$-image model")):
@@ -132,7 +132,7 @@ def main() -> None:
     ax.set_xticks([5, 2, 1, 0.5, 0.2, 0.1, 0.05, 0.02])
     ax.set_xticklabels(["5", "2", "1", "0.5", "0.2", "0.1", "0.05", "0.02"])
     ax.minorticks_off()
-    ax.set_xlabel(r"switch noise level $s$   (sampling runs left $\to$ right)")
+    ax.set_xlabel("switch noise level $s$\n" + r"(sampling runs left $\to$ right)", linespacing=1.1)
     ax.set_ylabel("fraction of samples")
     # The two windows, named in a band above the data.
     ax.axvspan(hi, 1.0, color=LEARNED, alpha=0.07, lw=0)

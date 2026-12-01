@@ -656,7 +656,7 @@ def fig_heun():
     # the two regions are named where no measured curve runs: c_k >= 1 above the line on the left,
     # c_k < 1 in the empty corner under the plateau on the right
     ax.text(0.215, 0.62, r"$c_k\geq1$", fontsize=fs, color=ATOM, ha="left")
-    ax.text(0.945, 0.95, "$c_k<1$", fontsize=fs, color=ATOM, ha="right", va="top")
+    ax.text(0.945, 0.62, "$c_k<1$", fontsize=fs, color=ATOM, ha="right", va="center")  # right of the 64-step curve
     for S, c in STEPS.items():
         z = np.load(R / f"n3_steps_20261117/s{S}/sub500/q_per_sample.npz")
         on = frac_q(z) < 1 / 3
@@ -666,7 +666,9 @@ def fig_heun():
         ax.plot(rk, rt, ls="none", marker="o", ms=ms, color=c, zorder=3, mec="white", mew=0.3)
         j = int(np.argmax(rt))                      # label each schedule above its first, highest point
         y_lab = 1.10 if S == max(STEPS) else 1.035  # stagger the last label so neighbours never touch
-        ax.text(rk[j] + 0.005, y_lab, f"{S} steps", color=c, fontsize=fs, ha="left", va="bottom")
+        # only the last label says "steps": at the 5.5 in width three "N steps" labels overlap
+        ax.text(rk[j] + 0.005, y_lab, f"{S} steps" if S == max(STEPS) else f"{S}", color=c, fontsize=fs,
+                ha="left", va="bottom")
     ax.set_xlim(0.2, 0.95); ax.set_ylim(0, 1.16)
     ax.set_yticks([0, 0.2, 0.4, 0.6, 0.8, 1.0])
     ax.set_xlabel(r"step ratio $r_k$"); ax.set_ylabel(r"$\varrho$ at the predictor (median)")
@@ -691,7 +693,7 @@ def fig_heun():
     ax.text(s18[k] * 3.0, 40, "18 steps", color=STEPS[18], fontsize=fs, ha="right", va="center")
     ax.set_xlim(100, 0.0015); ax.set_ylim(-4, 118)
     ax.set_yticks([0, 25, 50, 75, 100])
-    ax.set_xlabel(r"noise level $\sigma_k$"); ax.set_ylabel(r"on-atom samples with $c_k<1$ (%)")
+    ax.set_xlabel(r"noise level $\sigma_k$"); ax.set_ylabel(r"samples with $c_k<1$ (%)")  # on-atom: caption
     panel_title(ax, "c", "more steps certify every step")
     fig.tight_layout(w_pad=1.0)
     save(fig, "fig_heun.pdf")
