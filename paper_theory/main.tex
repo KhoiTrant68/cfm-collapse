@@ -117,17 +117,18 @@ on Its Training Set?}
 % the pre-split paper/main.tex (in the git history). The AND/class-label proposition is not added (contract 7.4, section 5).
 \begin{abstract}
 \ificlr
-Which modifications of an exact conditional flow-matching sampler can move its endpoints off a
-finite training set? For exact fields whose priors are strictly positive on a common finite
-support, as under Gaussian label noise, the conjunction of compositional generation, a signed
-combination of three fields, sends positive probability to the midpoint of two training examples
-exactly above an explicit threshold, and at hyperbolic profiles a spectral test classifies such
-blends in any dimension. At a tie of two examples, a blend requires subtracting a field with
-intermediate prior log-odds. Positive mixtures of fields, bounded nonnegative guidance schedules of
-bounded variation, and fixed affine combinations of two fields only reweight the training examples,
-extending known fixed-strength results. These statements concern the exact field: in experiments
-with $d\le2$, standard velocity networks miss these blends, and whether trained compositional
-samplers reach them is open.
+When does compositional generation make an exact conditional flow-matching sampler leave a finite
+training set? For exact fields whose priors are strictly positive on a common finite support, as
+under Gaussian label noise, the conjunction, a signed combination of three fields, sends positive
+probability to the midpoint of two training examples: for two examples exactly above
+$w_c=1/\sinh^2B$, and in any dimension above a sufficient spectral threshold at hyperbolic profiles
+with a common equilibrium. At a tie of two examples, a blend requires subtracting a field with
+intermediate prior log-odds. Positive mixtures, bounded nonnegative guidance schedules of bounded
+variation and fixed affine combinations of two fields only reweight the examples as $t\to1$,
+extending fixed-strength results. Hard conditioning, the training regime of classifier-free
+guidance, is not covered. All statements concern the exact field: a network with integrable
+Lipschitz bounds has an atomless endpoint law, our velocity networks miss the blends, and whether
+trained compositional samplers come near them is open.
 \else
 Which modifications of an exact conditional flow-matching sampler can move its endpoints off a
 finite training set? For exact fields with strictly positive priors, as under Gaussian label noise,
@@ -188,38 +189,48 @@ Flow matching and stochastic-interpolant models
 regress a velocity field on a path from noise to data. For the empirical law of a fixed training
 set, the exact field is explicit and its flow returns training examples almost surely
 \citep{gu2023memorization,biroli2023diffusion,gao2024flow,bertrand2025closed}. Practice modifies
-this field: training adds label noise~\citep{ho2022cascaded}, sampling adds classifier-free
-guidance~\citep{ho2022classifier} with strengths that vary in time~\citep{kynkaanniemi2024interval},
-and compositional generation adds the guidance terms of several conditions~\citep{liu2022composable}.
-Since deployed models replicate training data~\citep{carlini2023extracting,somepalli2023diffusion},
-we ask which modifications, alone or combined, move the endpoints of the exact field off the
-training set.
+this field: training can noise the conditioning input~\citep{ho2022cascaded}, sampling adds
+classifier-free guidance~\citep{ho2022classifier} with strengths that vary in
+time~\citep{kynkaanniemi2024interval}, and compositional generation adds the guidance terms of
+several conditions~\citep{liu2022composable}. Since deployed models replicate training
+data~\citep{carlini2023extracting,somepalli2023diffusion}, we ask which modifications, alone or
+combined, move the endpoints of the exact field off the training set. The exact field is the
+object a trained network is fitted to, so the answer says which interventions change what the
+model is asked to produce, as opposed to how well it is fitted; it is addressed to theorists of
+memorisation and to auditors who can evaluate the exact field. It does not describe trained
+networks directly: a network with integrable Lipschitz bounds has an endpoint law with no atoms at
+all, neither at training examples nor at blends (Proposition~\ref{prop:regular}).
 
-When every combined field has a strictly positive prior on the same finite support, as under any
-label noise $h>0$, the answer depends on how many exact fields are combined, and with which signs
-(Figure~\ref{fig:overview}, Table~\ref{tab:interventions}): three fields can give a blend of
+When every combined field has a strictly positive prior on the same finite support, as under
+Gaussian label noise $h>0$, the answer depends on how many exact fields are combined, and with which
+signs (Figure~\ref{fig:overview}, Table~\ref{tab:interventions}): three fields can give a blend of
 training examples positive probability, while every fixed affine combination of two fields returns
 a training example from Lebesgue-almost every initial point. Positivity is essential: under hard
-conditioning ($h=0$) a fixed average of two conditional fields already sends every source to a
-weighted average of their training examples (Section~\ref{sec:posmix}).
+conditioning ($h=0$), the regime in which classifier-free guidance is trained with condition
+dropout, a fixed average of two conditional fields already sends every source to a weighted average
+of their training examples (Section~\ref{sec:posmix}), and the conjunction of fields with different
+supports is not covered by our results.
 
 \paragraph{Contributions.}\nopagebreak[4]
 \begin{enumerate}[leftmargin=1.5em,itemsep=1pt]
-\item \textbf{A signed three-field combination can blend.} The conjunction of compositional
-  generation gives the midpoint of two examples positive probability exactly above a threshold
-  $w_c$ (Thm.~\ref{thm:composition}); at hyperbolic profiles a spectral test decides this in any
-  dimension (Thm.~\ref{thm:spectral}).
+\item \textbf{Composition is where the exact field leaves its training set.} The conjunction gives
+  the midpoint of two examples positive probability exactly above $w_c=1/\sinh^2B$
+  (Thm.~\ref{thm:composition}); at hyperbolic profiles a spectral test decides this in any
+  dimension, with a sufficient threshold when the fields share an equilibrium
+  (Thm.~\ref{thm:spectral}).
 \item \textbf{A sign rule.} At a two-atom tie a blend needs a subtracted field with intermediate
   prior log-odds, which a negative prompt against the other atom lacks (Prop.~\ref{prop:twoatom},
   Table~\ref{tab:signrule}).
-\item \textbf{Mixtures and two-field combinations only reweight} (Thms.~\ref{thm:posmix},
+\item \textbf{By contrast, mixtures and two-field combinations only reweight} (Thms.~\ref{thm:posmix},
   \ref{thm:twofields}). At fixed strength this follows from \citet{jiang2026guidance} with
   \citet{liu2026geometric}; new are arbitrary mixing measures and bounded nonnegative schedules of
   bounded variation. \citet{azangulov2026adaptive} treat the stochastic sampler and
   \citet{cao2026robustness} disjoint convex supports, which excludes finite data.
-\item \textbf{A diagnostic for learned fields.} A network with integrable Lipschitz bounds has an
-  atomless endpoint law (Prop.~\ref{prop:regular}); in $d\le2$ ours reproduce the blend basin only
-  with an input centred at a tie known in advance (Sec.~\ref{sec:intervention-tests}).
+\item \textbf{What a learned field needs.} A network with integrable Lipschitz bounds has no endpoint
+  atom at all, at a training example or a blend; in one dimension a data predictor ends at the fixed
+  points of its prediction, and the attracting ones carry mass (Prop.~\ref{prop:regular}), as the
+  spurious attractors of \citet{pham2025memorization} do. Our plain velocity MLPs and data predictors in $d\le2$ find the
+  blend basin only with an input centred at a tie known in advance (Sec.~\ref{sec:intervention-tests}).
 \end{enumerate}
 \else
 Flow matching and stochastic-interpolant models
@@ -303,13 +314,15 @@ Endpoint noise $\rho>0$ & atoms convolved with $\N(0,\rho^2I_d)$ & Prop.~\ref{pr
 
 \ificlr
 \paragraph{What this means in practice.} Every statement here concerns the exact field, which our
-trained image networks do not reach (Section~\ref{sec:intervention-tests}). With positive priors,
-among these knobs only the score-sum conjunction changes the support without added noise. For the
-exact field its threshold is exponentially small in the confidence $B$ of each condition; whether
-the guidance strengths of a deployed sampler exceed it depends on its $B$, which we do not estimate.
-Single-record criteria such as $(\ell_2,\delta)$-extraction~\citep{carlini2023extracting} call a
-blend new, yet the midpoint $z$ of $a_i$ and $a_j$ gives $a_j=2z-a_i$ to anyone who holds $a_i$
-(Appendix~\ref{app:moved-intro} lists further readings).
+trained image networks do not reach (Section~\ref{sec:intervention-tests}), and its blend basins
+were computed with stiff integrators and stopping rules from the proofs: fixed-step explicit
+schemes leave the attracting tie and do not reach the blend (Appendix~\ref{app:intervention-protocol}).
+With positive priors, among these knobs only the score-sum conjunction changes the support without
+added noise. Its threshold is exponentially small in the confidence $B$ of each condition, so it is
+low for conditions that single out one record and high for generic ones; we do not estimate $B$ for
+any deployed sampler. Single-record criteria such as $(\ell_2,\delta)$-extraction~\citep{carlini2023extracting}
+call a blend new, yet an exact midpoint $z$ of $a_i$ and $a_j$ gives $a_j=2z-a_i$ to an adversary who
+already holds $a_i$ (Appendix~\ref{app:moved-intro} lists further readings).
 \fi
 \moveblock{practice}{%
 \paragraph{What this means in practice.} Every statement below concerns the exact field, not a
@@ -382,8 +395,12 @@ law~\citep{chidambaram2024guidance,wu2024theoretical}. Compositional generation 
 the noised product of the conditional laws. Over strictly positive priors on the atoms this
 product-of-experts target is again a strictly positive prior, whose exact field ends on an atom
 almost surely (Theorem~\ref{thm:posmix}): our blends belong to the score-sum conjunction, not to
-the product. Appendix~\ref{app:moved-related} gives the extended related work, including
-replication and privacy.
+the product. The AND operator of \citet{skreta2025superposition} chooses state-dependent weights
+that steer towards points of equal density, which are the ties at which our blends form, so it may
+reach them more easily than a fixed-weight conjunction; our results cover constant weights only.
+Projective composition \citep{bradley2025mechanisms} aims on purpose at combinations outside every
+component's support, whereas our blends are a by-product of a fixed guidance weight on finite data.
+Appendix~\ref{app:moved-related} gives the extended related work.
 \fi
 \moveblock{relatedfull}{%
 \paragraph{Memorisation by the empirical optimum.} That the empirical minimiser memorises is well
@@ -989,7 +1006,7 @@ probability (Theorem~\ref{thm:composition}). Arrow lengths are schematic.}
 \end{figure}
 }%
 For labels far apart relative to $h$, e.g.\ $u_0=\ell\gg h$, the threshold $1/\sinh^2(\ell^2/h^2)$
-is exponentially small (Figure~\ref{fig:composition}). The effect does not rely on symmetry: by Theorem~\ref{thm:composition}(c) it persists under
+is exponentially small (\ificlr appendix \fi Figure~\ref{fig:composition}). The effect does not rely on symmetry: by Theorem~\ref{thm:composition}(c) it persists under
 perturbation of the priors, the mixture weights and the guidance strength. We read the theorem as an
 existence result at the boundary of Theorems~\ref{thm:posmix} and~\ref{thm:twofields}, and
 Section~\ref{sec:conjunction} identifies it with the conjunction of compositional generation.\ificlr{}
@@ -1119,7 +1136,10 @@ at the nonhyperbolic threshold $w=w_c$, which its proof treats separately.
 \moveblock{simplex}{The common equilibrium of (d) holds in symmetric configurations, such as a regular simplex with one
 conditional prior favouring each vertex, where $w_c=(1-m^2)/m^2$ with
 $m=(e^B-1)/(e^B+N-1)$; Section~\ref{sec:intervention-tests} checks the classification
-numerically. }Nonhyperbolic profiles and faces whose affine hull contains $P_Lz$ are not covered.
+numerically. }\ificlr The common equilibrium of (d) holds in symmetric configurations, such as a
+regular simplex with one conditional prior favouring each vertex; elsewhere (a) still applies at
+every sink profile, and the $w_c$ of (d) is a sufficient threshold, not the exact one. \fi
+Nonhyperbolic profiles and faces whose affine hull contains $P_Lz$ are not covered.
 Nonhyperbolic profiles are non-generic in the priors, and the face condition holds when $|S|=2$ or
 when $z$ lies in the relative interior of $\operatorname{conv}S$, which covers all our
 configurations (Remark~\ref{rem:generic} in Appendix~\ref{apx:pf-spectral}).
@@ -1207,7 +1227,7 @@ grouped; $B$ and $F$ are as in \eqref{eq:tie-logodds} and \eqref{eq:tie-profile}
 
 \ificlr A blend of two examples thus needs a subtracted intermediate field (Table~\ref{tab:signrule}
 in the appendix);
-this is necessary, not sufficient (Figure~\ref{fig:signed}).\else
+this is necessary, not sufficient (appendix Figure~\ref{fig:signed}).\else
 A blend of two examples thus needs a subtracted intermediate field: its value of $B$ lies strictly
 between the smallest and the largest value among all the combined fields. Table~\ref{tab:signrule}
 reads this rule for the usual recipes. Violating the hypotheses of (a) and (b) is necessary for a
@@ -1241,7 +1261,7 @@ Conjunction of $N$ conditions on the regular simplex, at an edge midpoint & the 
 \moveblock{signedfig}{%
 \begin{figure}[t]
 \centering
-\includegraphics[width=\textwidth]{fig_signed_combinations.pdf}
+\includegraphics[width=\textwidth]{\ificlr fig_signed_combinations_iclr.pdf\else fig_signed_combinations.pdf\fi}
 \caption{Blending two training atoms $a,b$ at a tie requires a subtracted intermediate field
 (Proposition~\ref{prop:twoatom}). (a) Each row draws the fields of
 a recipe as bars at their restricted log-odds $B(p)$, up when the field is added and down when it is
@@ -1333,17 +1353,20 @@ reach a blend only when told where the tie is (Appendices~\ref{app:moved-experim
 and~\ref{app:expdetails}).
 
 \paragraph{Exact fields.} Wherever the theorems exclude a blend, the computed endpoints lie at the
-atoms up to the finite cutoff (Table~\ref{tab:stress}). For Theorem~\ref{thm:composition} the
-midpoint probability is zero below $w_c$ and grows linearly just above it
-(Figure~\ref{fig:composition}); at $2w_c$ it is positive on each of eight selected and twelve
-random CIFAR-10 pairs ($d=3072$). The spectral classification agrees in four configurations up to $d=8$
-(Table~\ref{tab:spectral-main}), and the $143$ of $3841$ random signed combinations with a profile
-with $F'<0$ all subtract an inner prior (Proposition~\ref{prop:twoatom}).
+atoms up to the finite cutoff (appendix Table~\ref{tab:stress}); this stress test uses fixed-step
+RK4, which cannot detect an attracting tie, so it is a consistency check. With stiff integration,
+the midpoint probability of Theorem~\ref{thm:composition} is zero below $w_c$ and grows linearly
+just above it (appendix Figure~\ref{fig:composition}); at $2w_c$ it is positive on each of eight
+selected and twelve random CIFAR-10 pairs ($d=3072$), whose fractions are approximate because the
+field is reduced to the pair late in sampling. The spectral classification agrees in four
+configurations up to $d=8$ (Table~\ref{tab:spectral-main}), and the $143$ of $3841$ random signed
+combinations with a profile with $F'<0$ all subtract an inner prior (Proposition~\ref{prop:twoatom}).
 
 \paragraph{Learned fields.} Standard velocity networks miss the blend at every guidance strength
 (Table~\ref{tab:learned-main}); with the input $\operatorname{asinh}(tx/\eps^2)$ centred at the
-known tie, data predictors follow the exact probabilities in every seed, but only at that tie.
-Networks trained with label noise follow the label-noise reference in $d=2$, not on CIFAR-10.
+known tie, data predictors follow the exact probabilities in every seed shown, and in all but one
+seed at $B=3$, but only at that tie. Networks trained with label noise match the second moment of
+the label-noise reference in $d=2$, not on CIFAR-10.
 \fi
 \moveblock{numA}{%
 The exact-field computations agree with every theorem; trained networks follow the label-noise
@@ -1382,7 +1405,8 @@ surely to a training image (Theorem~\ref{thm:endpoint}(c)).
 % numbers belong to this paper; paper B describes it only qualitatively.
 
 \paragraph{Exact fields.} Wherever the theorems exclude a blend, the computed endpoints lie at the
-atoms up to the finite cutoff: in every paired cell of the single-field, guidance, label-average
+atoms up to the finite cutoff. This is a consistency check, not a test: it uses fixed-step RK4,
+which cannot detect an attracting tie. In every paired cell of the single-field, guidance, label-average
 and prior-average arms in $d\in\{2,8\}$, no sample at the terminal gap $10^{-6}$ exceeds the
 prespecified $1\%$ of the minimum atom separation, and field and prior averages are distinct
 interventions (Table~\ref{tab:stress} in
@@ -1487,11 +1511,12 @@ faces, take further mass when every endpoint is classified by the candidate it r
 (Algorithm~\ref{alg:classify} in Appendix~\ref{app:intervention-protocol}).
 
 \begin{table}[t]
-\caption{The spectral classification agrees in all four configurations: sources and saddles,
-including saddles with $\tr\Gamma<0$, put no source at $z=0$; sinks keep a positive fraction.
-Last column: fraction of Gaussian sources whose profile stays in $\{|\xi|<5\}$ at fast time
-$\tilde\tau=10^4$, an estimate of $\Pr(X_1=z)$. Selected rows of Table~\ref{tab:spectral}, which
-gives all strengths and the source counts.}
+\caption{The spectral classification agrees in the four configurations: sources and saddles,
+including saddles with $\tr\Gamma<0$, put no source at $z=0$; sinks keep a positive fraction, except
+the simplex sinks at $1.1\,w_c$ and $2\,w_c$, whose basins hold none of the $2048$ sources
+(Table~\ref{tab:spectral}). Last column: fraction of Gaussian sources whose profile stays in
+$\{|\xi|<5\}$ at fast time $\tilde\tau=10^4$, a proxy for $\Pr(X_1=z)$. Selected rows of
+Table~\ref{tab:spectral}, which gives all strengths and the source counts.}
 \label{tab:spectral-main}
 \centering\small
 \begin{tabular}{@{}lrrlcrr@{}}
@@ -1530,9 +1555,10 @@ conditioning, different supports, and schedules that are unbounded, change sign 
 state are not covered. ``Only reweight'' concerns the limit $t\uparrow1$: at a positive cutoff,
 sources near a tie can lie near a blend, and we give no bound on that mass uniform in $h$.
 Nonhyperbolic profiles and degenerate faces (Remark~\ref{rem:generic}) are not classified, and
-Proposition~\ref{prop:twoatom} is necessary only, at two-atom ties. Trained networks need not
-implement the exact field; our learned composition runs use three to five seeds and $d\le2$, and
-text-conditioned samplers are not tested.
+Proposition~\ref{prop:twoatom} is necessary only, at two-atom ties. Our learned composition runs use
+a velocity MLP and a data predictor, three to five seeds and $d\le2$ ($10$ of $27$ runs in $d=8$ and
+$32$ finished, Appendix~\ref{app:moved-experiments}); preconditioned and $\varepsilon$-predicting
+networks and text-conditioned samplers are not tested.
 \else
 \paragraph{Theory scope.}
 \begin{itemize}[leftmargin=1.5em,itemsep=1pt,topsep=2pt]
@@ -1587,14 +1613,11 @@ text-conditioned samplers are not tested.
 \label{sec:conclusion}
 
 \ificlr
-With priors positive on a common finite support, a signed combination of three exact fields can
-return a blend of training examples: the two-atom conjunction does so exactly when $w>w_c$
-\eqref{eq:wc}, a subtracted intermediate prior is necessary at a two-atom tie, and at hyperbolic
-profiles the eigenvalue signs of $\Gamma$ decide. Positive mixtures, two-field combinations and
-bounded nonnegative schedules of bounded variation only reweight. Under the exact field none of
-these knobs guarantees that training data are not returned, and only the score-sum conjunction
-returns blends. Whether trained compositional samplers do is a question about their inductive
-biases that the exact field does not settle; an audit of a trained sampler has to measure it.
+With priors positive on a common finite support, composition is where the exact field leaves its
+training set: the two-atom conjunction returns a blend exactly when $w>w_c$ \eqref{eq:wc}, a
+subtracted intermediate prior is necessary at a two-atom tie, and at hyperbolic profiles the
+eigenvalue signs of $\Gamma$ decide, while mixtures, two-field combinations and bounded nonnegative
+schedules only reweight. Whether trained compositional samplers come near these blends is open.
 \else
 For fields whose priors are positive on a common finite support, positive field mixtures,
 every fixed affine combination of two fields and guidance with bounded nonnegative schedules of
@@ -1630,14 +1653,16 @@ consequence for sensitive data is negative: under the exact field and with label
 averaging, negative guidance and bounded nonnegative guidance schedules of bounded variation give
 no guarantee against replication, because
 they only reweight the training examples, and the blends reached by composing conditions are
-combinations of training records. Under label noise the returned record is computable from the
-query, the bandwidth and the training labels. This helps an auditor who holds them, typically the
-model owner, and equally an adversary who does; we have not shown that it holds for trained image
-models, which do not follow the reference in our experiments. The results also have a dual use. Under
-the exact field, stronger guidance concentrates the endpoint law on fewer records, consistent
-with reports that guidance raises memorisation in trained models~\citep{jain2025attraction,kim2025how},
-so it may amplify extraction. The composition thresholds indicate which pairs of conditions
-blend which pairs of records. Moving the support requires a change such as endpoint noise, which
+combinations of training records. Under label noise, which record the exact field returns, and with
+which probability $p_i^{(h)}(y)$, follow from the query, the bandwidth and the training labels; an
+auditor needs all three, and so would an adversary. We have not shown that this holds for trained
+image models, which do not follow the reference in our experiments. The results also have a dual
+use. Under the exact field, stronger guidance concentrates the endpoint law on fewer records,
+consistent with reports that guidance raises memorisation in trained models~\citep{jain2025attraction,kim2025how}.
+Under the exact field, the composition thresholds indicate which pairs of conditions blend which
+pairs of records; trained velocity networks in our experiments miss these blends, and the blend
+basins we report needed stiff integration that fixed-step samplers do not provide, so this risk is
+not shown for deployed samplers. Moving the support requires a change such as endpoint noise, which
 does not by itself hide the source record and is averaged away by repeated queries; formal
 guarantees come from private training~\citep{dockhorn2023differentially}, which we do not analyse.
 All experiments use synthetic data and the public CIFAR-10 dataset; no personal or human-subject

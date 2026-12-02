@@ -45,13 +45,19 @@ from scripts.figures.figstyle import COLORS, FULL_W, OI, lead_text, panel_title,
 ROOT = Path("results/theory_signed_combinations_20261121")
 PROB = Path("results/theory_signed_probability_20261121")
 COMP = Path("results/theory_composition_20261019/summary.json")
-OUT = Path("paper_theory/figures/fig_signed_combinations.pdf")
+# The ICLR layout numbers Section 5 differently (one result of the TMLR text moves to the appendix), so
+# it gets its own copy: LAYOUT=iclr writes fig_signed_combinations_iclr.pdf with the ICLR numbers.
+LAYOUT = os.environ.get("LAYOUT", "tmlr")
+OUT = Path("paper_theory/figures/fig_signed_combinations" + ("_iclr" if LAYOUT == "iclr" else "") + ".pdf")
 WIDTH = FULL_W                    # printed at the full text width (\textwidth)
 BLEND = OI["vermillion"]
 GREY = "#555555"
 # Numbers of the cited results in the current build (checked against THEORY_AUX when given).
 REF = {"thm:endpoint": "4.2", "thm:posmix": "5.1", "thm:twofields": "5.3", "thm:composition": "5.4",
        "prop:twoatom": "5.6"}
+if LAYOUT == "iclr":
+    REF = {"thm:endpoint": "4.2", "thm:posmix": "5.1", "thm:twofields": "5.2", "thm:composition": "5.3",
+           "prop:twoatom": "5.5"}
 
 
 def check_refs() -> None:

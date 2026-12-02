@@ -1,5 +1,5 @@
 """Check the numbers of paper B, Appendix "Replicate swaps, an unseen reference set, and a parameterisation null"
-(label app:swap-rep: Tables tab:swap-rep, tab:unseen, tab:null) against the saved runs.
+(label app:swap-rep: Tables tab:swap-rep, tab:unseen, tab:null) and main-text Table tab:seen-unseen against the saved runs.
 
 Reads results/paperB_20261201 (n3_swap.py runs of revision_wip/paperB_gpu_bundle/run_e1e2.sh; reference sets of
 prepare_e1.py) and results/paperB_e4_20261201 (paperB_null_control.py), recomputes every cell, parses the same
@@ -46,7 +46,10 @@ def table(label):
         return None
     t = TEX.read_text(encoding="utf-8")
     i = t.index(f"\\label{{{label}}}")
-    j = t.rindex("\\begin{tabular}", 0, i)
+    # the tabular of this table: after the label when the caption sits above the table, before it otherwise
+    j = t.find("\\begin{tabular}", i)
+    if j < 0 or j > t.find("\\end{table", i):
+        j = t.rindex("\\begin{tabular}", 0, i)
     body = t[j:t.index("\\end{tabular}", j)]
     body = body[body.index("\\midrule") + len("\\midrule"):]
     rows = [r.strip() for r in body.split("\\\\") if "&" in r]
@@ -98,6 +101,27 @@ def main():
             comp += [pa, pb, lo, hi, 100 * (pa - pb)]
         pr = pr[len(pr) - len(comp):] if pr else None
         compare(f"tab:unseen {m}", pr, comp, bad)
+    # Table tab:seen-unseen (main text): learned new, =L at s=5 and s=1 seen/unseen, half-landing level seen/unseen
+    rows = table("tab:seen-unseen")
+    S = [5, 2, 1, 0.5, 0.2, 0.1, 0.05, 0.02]
+
+    def half_land(z):
+        on = [float(np.mean(z[f"exact2net@{s:g}:d1"] / z[f"exact2net@{s:g}:d2"] < RATIO)) for s in S]
+        if on[0] >= 0.5:
+            return 5.0                                   # printed as "\ge5": lands from every swap level
+        for i in range(len(S) - 1):
+            if (on[i] - 0.5) * (on[i + 1] - 0.5) <= 0 and on[i] != on[i + 1]:
+                f = (0.5 - on[i]) / (on[i + 1] - on[i])
+                return float(math.exp(math.log(S[i]) + f * (math.log(S[i + 1]) - math.log(S[i]))))
+        return float("nan")
+    seen_dir = {"public": "e1_public_seen1000"}
+    order = ["sub500s0", "sub500s1", "sub2000", "sub1000", "public"]
+    for m, pr in zip(order, rows or [None] * len(order)):
+        a = np.load(SW / seen_dir.get(m, f"e2_{m}_seed0") / "swap_per_sample.npz")
+        b = np.load(SW / f"e1_{m}_unseen" / "swap_per_sample.npz")
+        comp = [float(np.mean(a["learned:d1"] / a["learned:d2"] >= RATIO)),
+                eqL(a, "5"), eqL(b, "5"), eqL(a, "1"), eqL(b, "1"), half_land(a), half_land(b)]
+        compare(f"tab:seen-unseen {m}", pr[len(pr) - len(comp):] if pr else None, comp, bad)
     # Table tab:null: per sigma, net / null medians for sub500 on/off, sub2000 on/off, public off
     rows = table("tab:null")
     Z = {m: np.load(NU / m / "null_per_sample.npz") for m in ("sub500", "sub500s1", "sub2000", "public")}
@@ -129,7 +153,7 @@ def main():
     if bad:
         print("\n".join(bad))
         sys.exit(1)
-    print("paperB_verify_swaprep: " + ("every cell of tab:swap-rep, tab:unseen and tab:null matches the saved runs" if TEX.exists() else "main.tex not present; computed cells printed above, caption checks passed"))
+    print("paperB_verify_swaprep: " + ("every cell of tab:swap-rep, tab:unseen, tab:seen-unseen and tab:null matches the saved runs" if TEX.exists() else "main.tex not present; computed cells printed above, caption checks passed"))
 
 
 if __name__ == "__main__":
