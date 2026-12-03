@@ -16,12 +16,12 @@ Writes into paper_mechanism/figures (names as in paper_mechanism/main.tex):
                        fields x1hat = m* + rho_t (z - m*); the rho_t profiles; the distance to the training point.
   fig_collapse.pdf     Figure 3 (fig:collapse; replaces fig_exp1_collapse, fig_cifar_collapse): EXP-1 variance
                        through training and CIFAR-10 completions through training. The label-smoothing panel
-                       (generated against the kernel reference Cov_h) moved to paper A with kernel tracking.
+                       (generated against the kernel reference Cov_h) is no longer drawn.
   fig_landing.pdf      Figure 5 (fig:landing; replaces fig_edm_clocks.pdf): rho along EDM trajectories by outcome
                        and model; the late contraction per sample; AUCs at sigma >= 0.585 only (below, the
                        nearest-neighbour baseline is bookkeeping: D_theta at sigma = 0.002 is the sample).
   fig_collapse_details.pdf  Appendix (fig:collapse-details): the EXP-1 and CIFAR-10 panels moved out of the main text
-                       (without the EXP-1 ratio to Cov_h, which moved to paper A).
+                       (without the EXP-1 ratio to Cov_h, which is no longer drawn).
 The appendix figures fig_heun, fig_image_training and fig_image_class are still drawn by make_paperB_figures.py, and
 fig_swap by make_swap_figure.py.
 
@@ -283,18 +283,20 @@ def fig_mechanism():
         a.grid(False); a.minorticks_off()
     panel_title(ax_d, "d", r"relative error")
     panel_title(ax_e, "e", "distance left")
-    ax_d.text(3e-3, 0.86, r"$1-\varrho_t\to0$", color=LEARNED, fontsize=6.5, ha="center", va="top")
+    # audit 2026-12-03: the label sat on the solid curve; now in the empty band between the two learned curves
+    ax_d.text(1.3e-3, 0.80, r"$1-\varrho_t\to0$", color=LEARNED, fontsize=6.5, ha="center", va="center")
     ax_d.text(1.2e-5, 0.56, r"$\varrho_t=0.6$", color=LEARNED, fontsize=6.5, ha="right", va="top")
     ax_d.text(1.2e-5, 0.05, r"exact, $\varrho_t=0$", color=EXACT, fontsize=6.5, ha="right", va="bottom")
     # which curve is which panel, at the right end of (e)
-    for key, tag in (("exact", "a"), ("rho06", "b"), ("late", "c")):
+    # named by their relative error, not by panel letters (audit 2026-12-03)
+    for key, tag in (("exact", "exact"), ("rho06", r"$\varrho_t=0.6$"), ("late", r"$\varrho_t\to1$")):
         ts, P = runs[key]
         end = P[-1]
         a_end = AT4[np.abs(end[:, None] - AT4[None]).argmin(1)]
         e_ = 1 - ts
         j = int(np.searchsorted(-e_, -1.2e-5))
         v = float(np.median(np.abs(P[j] - a_end)))
-        ax_e.annotate(f"({tag})", (e_[j], v), xytext=(3, 0), textcoords="offset points", fontsize=6.5,
+        ax_e.annotate(tag, (e_[j], v), xytext=(3, 0), textcoords="offset points", fontsize=6.5,
                       color=styles[key][0], ha="left", va="center", annotation_clip=False)
     save(fig, "fig_mechanism.pdf", dpi=300)
 
@@ -324,7 +326,7 @@ def fig_landing():
     ax = axes_in(fig, 0.4, yb, 1.66, hh)
     XL = (25, 0.0015)
     ax.axvspan(0.585, 0.002, ymax=1 / 1.22, color=FAINT, lw=0, zorder=0)
-    ax.text(np.sqrt(0.585 * 0.002), 1.04, r"late window of $C$", ha="center", va="bottom", fontsize=6.4,
+    ax.text(0.0017, 1.04, r"late window of $C$", ha="right", va="bottom", fontsize=6.4,
             color=GREY)
     series = ((rho_of(zs)[on_s], COPY, "-", True), (rho_of(zs)[~on_s], NEW, "-", True),
               (rho_of(z2)[on_2], COPY, (0, (4, 2)), False), (rho_of(z2)[~on_2], NEW, (0, (4, 2)), False),
@@ -341,8 +343,9 @@ def fig_landing():
     ax.grid(False); ax.minorticks_off()
     panel_title(ax, "a", "new images lose contraction first")
     hs = [Line2D([], [], color=GREY, lw=1.3, ls=ls) for ls in ("-", (0, (4, 2)), (0, (1, 1.3)))]
-    ax.legend(hs, ["500 images", "2000 images", "public"], loc="upper left",
-              handlelength=2.0, handletextpad=0.5, borderaxespad=0.2, labelspacing=0.2, bbox_to_anchor=(0.0, 0.84))
+    ax.legend(hs, ["500 images", "2000 images", "public"], loc="upper left",   # above the curves (audit)
+              handlelength=1.5, handletextpad=0.4, borderaxespad=0.1, labelspacing=0.12, bbox_to_anchor=(0.0, 1.0),
+              fontsize=6.3)
     k = 13                                            # sigma = 0.14: label the 500-image medians there
     med_on, med_off = np.median(rho_of(zs)[on_s][:, k]), np.median(rho_of(zs)[~on_s][:, k])
     ax.annotate("copies (on-atom)", (sg[k], med_on), xytext=(5, -1), textcoords="offset points", color=COPY,
@@ -393,7 +396,7 @@ def fig_landing():
     assert abs(curves["dD"][11] - 0.990) < 5e-4
     aC = auc(-late_contraction(z2)[~on_2], -late_contraction(z2)[on_2])
     assert abs(aC - 0.983) < 5e-4
-    axc.scatter([sg[11]], [aC], s=16, color=OI["purple"], zorder=5, lw=0)
+    axc.scatter([sg[11]], [aC], s=16, color=OI["black"], zorder=5, lw=0)   # C is not rho: black (audit)
     axc.set_xscale("log"); axc.set_xlim(100, 0.4); axc.set_ylim(0.45, 1.03)
     axc.set_xlabel(r"noise level $\sigma$"); axc.set_ylabel("AUC, off- vs on-atom")
     axc.grid(False); axc.minorticks_off()
@@ -402,7 +405,7 @@ def fig_landing():
     axc.text(2.5, 0.68, r"$\varrho$", color=OI["purple"], fontsize=7, ha="left", va="center")
     axc.text(13, 0.88, "distance\n" + r"of $D_\theta$", color=GREY, fontsize=6.2, ha="center", va="center",
              linespacing=0.9)
-    axc.annotate(r"$C$", (sg[11], aC), xytext=(-1, -6), textcoords="offset points", color=OI["purple"],
+    axc.annotate(r"$C$", (sg[11], aC), xytext=(-1, -6), textcoords="offset points", color=OI["black"],
                  fontsize=6.6, ha="center", va="top")
     panel_title(axc, "c", "detection")              # the 2000-image model is named in the caption
     save(fig, "fig_landing.pdf", dpi=300)
@@ -414,8 +417,8 @@ def fig_collapse():
     constant learning rate (solid) and cosine schedule (dashed); unconditional model (grey); references
     tr Sigma_post (exact posterior) and tr Xhat. (b) CIFAR-10 U-Net at h = 0, first instance: all six completions
     of one condition at four checkpoints (cells of results/exp3/exp3_cifar_ddpm_h0/figures/grid_it*.png) with the
-    training-time trace. The former panel (c), label smoothing against the kernel reference Cov_h, belongs to
-    paper A (kernel tracking) and is no longer drawn here."""
+    training-time trace. The former panel (c), label smoothing against the kernel reference Cov_h, is no
+    longer drawn here."""
     from scripts.figures.make_image_bandwidth_figure import cells
     from scripts.figures.make_paperB_figures import EXP1, EXP3, band, read_csv, seed_mean
     W, H = FULL_W, 2.5
@@ -446,10 +449,10 @@ def fig_collapse():
     ax.text(90, data * 1.12, "unconditional", fontsize=FS, color=GREY, va="bottom")
     ax.annotate(f"constant lr\n{tc[-1]:.2f}", (it_c[-1], tc[-1]), xytext=(-12, -15), textcoords="offset points",
                 fontsize=FS, color=LEARNED, ha="right", va="top", linespacing=0.95)
-    ax.annotate(f"cosine\n{ts_[-1]:.2f}", (it_s[-1], ts_[-1]), xytext=(4, 1), textcoords="offset points",
-                fontsize=FS, color=LEARNED, ha="left", va="center", linespacing=0.95)
+    ax.annotate(f"cosine {ts_[-1]:.2f}", (it_s[-1], ts_[-1]), xytext=(2, -6), textcoords="offset points",
+                fontsize=FS, color=LEARNED, ha="right", va="top", linespacing=0.95)   # was on panel (b) (audit)
     ax.set_xscale("log"); ax.set_yscale("log")
-    ax.set_xlim(60, 2.5e6); ax.set_ylim(0.07, 3.2)
+    ax.set_xlim(60, 2.5e6); ax.set_ylim(0.05, 3.2)
     ax.set_xlabel("training iteration"); ax.set_ylabel(r"generated $\mathrm{tr}\,\mathrm{Cov}$")
     ax.grid(False); ax.minorticks_off()
     panel_title(ax, "a", "EXP-1 collapses")
@@ -495,7 +498,7 @@ def fig_collapse_details():
     mean to the training atom x^i and to the posterior mean, and the relative velocity error to the collapsed
     field (*). (c) CIFAR-10 U-Net at h = 0: training-time trace of the
     three independently redrawn instances (results/exp3/exp3_cifar_ddpm_h0{,_seed1,_seed2}/raw/metrics.csv).
-    The EXP-1 ratio to the kernel reference Cov_h (former panel c) moved to paper A with kernel tracking."""
+    The EXP-1 ratio to the kernel reference Cov_h (former panel c) is no longer drawn."""
     from scripts.figures.make_paperB_figures import EXP1, EXP3, band, read_csv, seed_mean
     const = f"{EXP1}/exp1_cond_seed[0-4]/raw/metrics.csv"
     cosine = f"{EXP1}/exp1_ext_sched_seed[0-4]/raw/metrics.csv"

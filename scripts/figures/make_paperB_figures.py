@@ -644,7 +644,7 @@ def fig_heun():
     label(ax, 0.62, ((1 - 0.62) * (2 * 0.62 - 1) / 1.24), r"$\kappa$ on $D_k$", LEARNED, dx=0, dy=-4,
           va="top", fs=fs)
     label(ax, 0.29, (1 - 0.29) / 0.58, r"$\bar\kappa$ on $\tilde D_k$", ATOM, dx=4, dy=2, fs=fs)
-    ax.text(0.35, -0.75, "extrapolates\n" + r"($\kappa<0$)", ha="center", va="center", fontsize=fs,
+    ax.text(0.50, -0.78, "extrapolates\n" + r"($\kappa<0$)", ha="center", va="center", fontsize=fs,   # off the curve
             color=LEARNED, linespacing=1.0)
     ax.set_xlim(0.2, 0.95); ax.set_ylim(-1.0, 2.1)
     ax.set_xlabel(r"step ratio $r=\sigma_{k+1}/\sigma_k$"); ax.set_ylabel("weight in a Heun step")
@@ -655,8 +655,8 @@ def fig_heun():
     ax.plot(r, _rhocrit(r), color=ATOM, lw=lw)
     # the two regions are named where no measured curve runs: c_k >= 1 above the line on the left,
     # c_k < 1 in the empty corner under the plateau on the right
-    ax.text(0.215, 0.62, r"$c_k\geq1$", fontsize=fs, color=ATOM, ha="left")
-    ax.text(0.945, 0.62, "$c_k<1$", fontsize=fs, color=ATOM, ha="right", va="center")  # right of the 64-step curve
+    ax.text(0.215, 0.80, r"$c_k\geq1$", fontsize=fs, color=ATOM, ha="left")   # clear of the markers (audit)
+    ax.text(0.985, 0.40, "$c_k<1$", fontsize=fs, color=ATOM, ha="right", va="center")  # right of the 64-step curve (audit)
     for S, c in STEPS.items():
         z = np.load(R / f"n3_steps_20261117/s{S}/sub500/q_per_sample.npz")
         on = frac_q(z) < 1 / 3
@@ -770,7 +770,8 @@ def fig_image_class():
     # (a) trace against iteration
     hsty = {0.0: dict(lw=1.6, marker="o", ms=3.5, mec="white", mew=0.4),
             0.4: dict(lw=0.9, marker="s", ms=3.2, mfc="white", mec=LEARNED, mew=0.9)}
-    y_ax = 0.42
+    # (a) as tall as the (b) block (audit 2026-12-03: the full-height panel was sparse)
+    y_ax = ytop - (len(conds) - 1) * (s + g)
     ax = axes_in(fig, 0.48, y_ax, x0 - 0.62 - 0.48, ytop + s - y_ax)
     ax.axhline(pop, color=GREY, ls="--", lw=1.0)
     ax.text(7.0e4, pop * 1.03, f"within-class scatter {pop:.0f}", fontsize=fs, color=GREY, va="bottom",
@@ -778,10 +779,10 @@ def fig_image_class():
     for h, m in met.items():
         ax.plot(m["iter"], m["trace_cov_mean"], color=LEARNED, **hsty[h])
         # labelled at the first checkpoint, where the two curves are far apart (they meet at the last)
-        label(ax, m["iter"][0], m["trace_cov_mean"][0], f"$h={h:g}$", LEARNED, dx=6 if h == 0.4 else 0,
+        label(ax, m["iter"][0], m["trace_cov_mean"][0], f"h = {h:g}", LEARNED, dx=6 if h == 0.4 else 0,
               dy=0 if h == 0.4 else -6, va="center" if h == 0.4 else "top", fs=fs)
     ax.set_xscale("log"); ax.set_ylim(0, 1100)
-    ax.set_xlabel("training iteration"); ax.set_ylabel(r"$\mathrm{tr}\,\mathrm{Cov}$ of completions")
+    ax.set_xlabel("training iteration"); ax.set_ylabel("trace of covariance\nof completions", linespacing=0.95)
     panel_title(ax, "a", "variance stays high")
     # (b, c) grids at 60000
     for b, (h, run) in enumerate(runs.items()):
@@ -797,7 +798,7 @@ def fig_image_class():
                 fig.text((x0 - 0.08) / W, (y + s) / H, f"({'bc'[b]})", fontweight="bold", ha="right",
                          va="top", fontsize=plt.rcParams["axes.titlesize"])
                 fig.text((x0 - 0.08) / W, (y + s / 2 - (len(conds) - 1) * (s + g) / 2 - 0.05) / H,
-                         f"$h={h:g}$", ha="right", va="center", fontsize=fs, color="#222222", rotation=90)
+                         f"h = {h:g}", ha="right", va="center", fontsize=fs, color="#222222", rotation=90)
     yh = ytop + s + 0.04
     fig.text((xs[0] + s / 2) / W, yh / H, "observed", ha="center", va="bottom", fontsize=fs)
     fig.text((xs[1] + xs[len(comp)] + s) / 2 / W, yh / H, "six completions at iteration 60$\\,$000",

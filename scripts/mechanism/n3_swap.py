@@ -56,6 +56,7 @@ def run(a):
     rec = {r: {"d1": [], "d2": [], "nn": []} for r in runs}
     rec_x = {r: [] for r in runs if r != "learned"}   # distance of each endpoint to the learned endpoint
     labels = []
+    handover, endpoints = {}, {}   # optional records (--record-handover, --save-endpoints)
     proxy = {"D": [], "x": []}   # learned run: nearest reference image of D_theta(x_i) and of x_i, per step
     gen = torch.Generator(device="cpu").manual_seed(a.seed)
     t0 = time.time()
@@ -78,11 +79,25 @@ def run(a):
                                               pX.append(exact[c].nearest(x)[1][:, 0].cpu()))
                     xe = heun(dens[r], x0, sig, rec_fn)
                     proxy["D"].append(torch.stack(pD, 1)); proxy["x"].append(torch.stack(pX, 1))
+                elif a.record_handover and r.startswith("exact2net@"):
+                    # Hand-over state (panel 2026-12-03, S7): the state at the first step whose sigma is at or
+                    # below the swap level, i.e. the state the exact field hands to the network.
+                    sw = float(r.split("@")[1]); got = []
+                    def rec_h(i, x, D, sw=sw, got=got):  # noqa: E306
+                        if not got and float(sig[i]) <= sw:
+                            v_, i_ = exact[c].nearest(x)
+                            got.append((v_[:, 0].cpu(), v_[:, 1].cpu(), i_[:, 0].cpu(), float(sig[i])))
+                    xe = heun(dens[r], x0, sig, rec_h)
+                    ho = handover.setdefault(r, {"d1": [], "d2": [], "nn": [], "sigma": None})
+                    ho["d1"].append(got[0][0]); ho["d2"].append(got[0][1]); ho["nn"].append(got[0][2])
+                    ho["sigma"] = got[0][3]
                 else:
                     xe = heun(dens[r], x0, sig, lambda *_: None)
                 v, i = exact[c].nearest(xe)
                 rec[r]["d1"].append(v[:, 0].cpu()); rec[r]["d2"].append(v[:, 1].cpu()); rec[r]["nn"].append(i[:, 0].cpu())
                 ends[r] = xe
+                if a.save_endpoints:
+                    endpoints.setdefault(r, []).append(xe.float().cpu())
             for r in rec_x:
                 rec_x[r].append((ends[r] - ends["learned"]).norm(dim=1).cpu())
             labels.append(L.cpu())
@@ -96,7 +111,14 @@ def run(a):
         arr[f"{r}:dist_to_learned"] = torch.cat(rec_x[r]).numpy()
     arr["learned:proxyD_nn"] = torch.cat(proxy["D"]).numpy()   # (N, steps): nearest image of D_theta(x_i)
     arr["learned:proxyX_nn"] = torch.cat(proxy["x"]).numpy()   # (N, steps): nearest image of x_i
+    for r, ho in handover.items():
+        for k in ("d1", "d2", "nn"):
+            arr[f"{r}:handover_{k}"] = torch.cat(ho[k]).numpy()
+        arr[f"{r}:handover_sigma"] = np.array(ho["sigma"])
     np.savez_compressed(out / "swap_per_sample.npz", **arr)
+    if endpoints:   # large; kept out of the repository (see results/paperB_20261203/README.md)
+        np.savez_compressed(out / "endpoints.npz", **{r: torch.cat(v).numpy().astype(np.float16)
+                                                      for r, v in endpoints.items()})
     meta = {"network": "fake" if a.fake_net else a.network, "n_train": int(len(X)), "indices": a.indices,
             "data": a.data,
             "n_per_class": a.n_per_class, "steps": a.steps, "seed": a.seed, "swap_sigmas": swaps,
@@ -168,6 +190,9 @@ def main():
     ap.add_argument("--swap-sigmas", default="5,2,1,0.5,0.2,0.1,0.05,0.02",
                     help="swap levels s; the denoiser changes for sigma <= s")
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--record-handover", action="store_true",
+                    help="exact->net: record d1, d2, nearest image of the state handed to the network")
+    ap.add_argument("--save-endpoints", action="store_true", help="also write endpoints.npz (float16 endpoints)")
     ap.add_argument("--fake-net", action="store_true"); ap.add_argument("--fake-scale", type=float, default=0.05)
     ap.add_argument("--cpu", action="store_true"); ap.add_argument("--out"); ap.add_argument("--summarize", metavar="DIR")
     a = ap.parse_args()

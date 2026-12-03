@@ -1,22 +1,25 @@
-"""Figure fig:swap of paper B: the trained sampler chooses its image early and lands late.
+"""Figure fig:swap of paper B (appendix in the 9-page layouts): swaps of the public model, image by image.
 
-Two hybrids of the deterministic EDM sampler on CIFAR-10, 500 sources per model:
-  net->exact: trained denoiser for sigma > s, exact empirical denoiser below s;
-  exact->net: exact denoiser for sigma > s, trained denoiser below s.
+Two hybrids of the deterministic EDM sampler on CIFAR-10, 500 latents (seed 0):
+  net->exact: trained denoiser for sigma > s, exact field at and below s;
+  exact->net: exact field for sigma > s, trained denoiser at and below s.
+The exact field is built from 1000 training images per class (fold 0; seen) or from the CIFAR-10 test set
+(unseen), the reference density of Table tab:seen-unseen.
 
-(a) Image grid, public EDM model (trained on all 50000 CIFAR-10 training images). For a few sources,
-    the training image on which net->exact ends when the switch is at s (columns, s decreasing);
-    the first column is the exact field from the start, the last one the nearest training image of
-    the network's own endpoint. Frames: vermillion = same image as the network's own endpoint,
-    blue = same image as the exact field's endpoint. The indices stored in swap_per_sample.npz are
-    indices within the training images of the source's class, in torchvision order
-    (scripts/mechanism/n3_swap.py: Exact(X[lab == c])), and torchvision reads data_batch_1..5 in order, so
-    the image is X[Y == label][nn] with X, Y read here from the same python batches.
-(b) Curves against s: "choice" = fraction of net->exact endpoints whose nearest training image is
-    the network's own (=L); "landing" = fraction of exact->net endpoints on a training image
-    (1 - off-atom). Public model thick, 1000-image model thin.
+(a) Image grid, seen arm. For a few latents, the training image on which net->exact ends when the switch is at s
+    (columns, s decreasing); the first column is the exact field from the start, the last one the nearest training
+    image of the network's own endpoint. Frames: vermillion = the image nearest to the network's own sample,
+    blue = the exact field's endpoint, grey = neither. The indices stored in swap_per_sample.npz are indices
+    within the reference images of the latent's class (scripts/mechanism/n3_swap.py: Exact(X[lab == c]) after
+    X, lab = X[idx], lab[idx] with idx = public_seen1000_indices.npy), and torchvision reads data_batch_1..5 in
+    order, so the image is X[idx][Y[idx] == label][nn] with X, Y read here from the same python batches.
+(b) Readouts against s, seen (solid, filled) and unseen (dashed, hollow): =L = share of net->exact endpoints that
+    are the reference image nearest to the network's own sample; landing = share of exact->net endpoints on a
+    reference image (d1/d2 < 1/3).
 
-Reads results/n3_followup_20261111/{swap_summary.json, swap_public/swap_per_sample.npz}.
+Reads results/paperB_20261201/{e1_public_seen1000, e1_public_unseen}/swap_per_sample.npz (the runs of Table
+tab:seen-unseen; e1_public_seen1000 = results/paperB_20261203/public_fold0). Asserts that =L at s = 1, 5 equals
+tab:seen-unseen and the landing shares equal results/paperB_e6_20261203/bertrand_axis.json (quoted in the text).
 Usage: PYTHONPATH=. python scripts/figures/make_swap_figure.py [--cifar DIR]
 Writes paper_mechanism/figures/fig_swap.pdf, fig_swap.json and fig_swap_tiles.npz. Without the CIFAR-10
 folder the image tiles of panel (a) are read back from fig_swap_tiles.npz (saved by an earlier run).
@@ -32,8 +35,14 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from scripts.figures.figstyle import COLORS, FULL_W, lead_text, panel_title, style, use_paper_style
+from scripts.figures.figstyle_paperB import NEUTRAL_FRAME, assert_close, seen_kw, unseen_kw
 
-ROOT = Path("results/n3_followup_20261111")
+ROOT = Path("results/paperB_20261201")
+SEEN_RUN, UNSEEN_RUN = "e1_public_seen1000", "e1_public_unseen"
+SEEN_IDX = ROOT / "reference_sets" / "public_seen1000_indices.npy"
+BERTRAND = Path("results/paperB_e6_20261203/bertrand_axis.json")
+TAB_EQL = {"seen": {5: 0.384, 1: 0.900}, "unseen": {5: 0.396, 1: 0.896}}   # Table tab:seen-unseen, public row
+RATIO = 1.0 / 3.0
 OUT = Path("paper_mechanism/figures/fig_swap.pdf")
 TILES = OUT.with_name("fig_swap_tiles.npz")
 CIFAR_DEFAULT = Path("/mnt/data/khoitm8/datasets/cifar10/cifar-10-batches-py")
@@ -78,12 +87,15 @@ def main() -> None:
     ap.add_argument("--cifar", type=Path, default=CIFAR_DEFAULT)
     args = ap.parse_args()
     use_paper_style()
-    summ = {r["run"]: r for r in json.loads((ROOT / "swap_summary.json").read_text(encoding="utf-8"))}
-    z = np.load(ROOT / "swap_public" / "swap_per_sample.npz")
+    zs = {arm: np.load(ROOT / run / "swap_per_sample.npz") for arm, run in (("seen", SEEN_RUN),
+                                                                            ("unseen", UNSEEN_RUN))}
+    z = zs["seen"]
     rows = pick_sources(z)
     by_class, tiles = None, None
     try:
         X, Y = load_cifar(args.cifar)
+        idx = np.load(SEEN_IDX)
+        X, Y = X[idx], Y[idx]                                   # fold 0: 1000 training images per class
         by_class = {c: X[Y == c] for c in np.unique(Y)}
         assert all(z[k].max() < len(by_class[0]) for k in ("learned:nn", "exact:nn"))
     except OSError as err:
@@ -91,9 +103,9 @@ def main() -> None:
         print(f"CIFAR-10 not readable ({err}); using the saved tiles {TILES}")
         tiles = np.load(TILES)["tiles"]
 
-    fig = plt.figure(figsize=(FULL_W, 2.65))
+    fig = plt.figure(figsize=(FULL_W, 2.3))
     ncol = len(GRID_S) + 2
-    gl = fig.add_gridspec(len(rows), ncol, left=0.045, right=0.50, bottom=0.12, top=0.83,
+    gl = fig.add_gridspec(len(rows), ncol, left=0.045, right=0.50, bottom=0.29, top=0.81,
                           wspace=0.06, hspace=0.06)
     heads = ["exact\nonly"] + [rf"$s={s:g}$" for s in GRID_S] + ["network\nonly"]
     record = {"rows": []}
@@ -105,50 +117,45 @@ def main() -> None:
         for c, j in enumerate(idx):
             ax = fig.add_subplot(gl[r, c])
             ax.imshow(by_class[cls][j] if by_class is not None else tiles[r, c], interpolation="nearest")
-            frame(ax, LEARNED if j == L else (EXACT if j == E else "#bbbbbb"))
+            frame(ax, LEARNED if j == L else (EXACT if j == E else NEUTRAL_FRAME))
             if r == 0:
                 ax.set_title(heads[c], fontsize=7, pad=3, linespacing=1.0)
-    lead_text(fig, 0.045, 0.955, "a", r"image reached when the exact field takes over at $s$",
+    lead_text(fig, 0.045, 0.955, "a", r"training image reached, exact field from $s$ on",
               fontsize=8.5, va="center")
-    fig.text(0.272, 0.07, r"switch later ($s\downarrow$) $\rightarrow$", fontsize=7,
+    fig.text(0.272, 0.20, r"switch later ($s\downarrow$) $\rightarrow$", fontsize=7,
              ha="center", color="#444444")
     # The frame colours are explained in the caption (with grey, which this footer left out); at the 5.5 in
     # width the footer was wider than panel (a) and stuck out of the figure.
 
-    ax = fig.add_axes([0.60, 0.17, 0.38, 0.66])
-    for run, lw, alpha, tag in (("swap_public", 2.0, 1.0, "public model"), ("swap_sub1000", 1.1, 0.8, r"$1000$-image model")):
-        lv = summ[run]["levels"]
-        s = np.array([l["sigma"] for l in lv])
-        choice = [l["net2exact"]["nn_eq_learned"] for l in lv]
-        land = [1 - l["exact2net"]["off"] for l in lv]
-        ax.plot(s, choice, color=LEARNED, lw=lw, alpha=alpha, marker="o", ms=2.6)
-        ax.plot(s, land, color=EXACT, lw=lw, alpha=alpha, marker="s", ms=2.6)
-        ax.plot([], [], color="#444444", lw=lw, label=tag)     # line-width key, colour-neutral
-        record[run] = {"s": s.tolist(), "choice": choice, "landing": land}
-    sp = np.array(record["swap_public"]["s"])
+    ax = fig.add_axes([0.60, 0.215, 0.38, 0.62])
+    bert = json.loads(BERTRAND.read_text(encoding="utf-8"))["public"]
+    for arm, kwf in (("unseen", unseen_kw), ("seen", seen_kw)):
+        za = zs[arm]
+        s = np.asarray(za["swap_sigmas"], float)
+        eql = [float(np.mean(za[f"net2exact@{v:g}:nn"] == za["learned:nn"])) for v in s]
+        land = [float(np.mean(za[f"exact2net@{v:g}:d1"] / za[f"exact2net@{v:g}:d2"] < RATIO)) for v in s]
+        assert_close(f"fig:swap =L {arm} vs tab:seen-unseen", [eql[list(s).index(5.0)], eql[list(s).index(1.0)]],
+                     [TAB_EQL[arm][5], TAB_EQL[arm][1]])
+        assert_close(f"fig:swap landing {arm} vs bertrand_axis.json", land, [bert[arm][f"{v:g}"] for v in s], 1e-9)
+        ax.plot(s, eql, zorder=4, **kwf(marker="o", ms=2.8))
+        ax.plot(s, land, zorder=4, **kwf(marker="s", ms=2.8))
+        record[arm] = {"s": s.tolist(), "eqL": eql, "landing": land}
+    sp = np.array(record["seen"]["s"])
     lo, hi = sp.min() / 1.25, sp.max() * 1.25
-    ax.set_xscale("log"); ax.set_xlim(hi, lo); ax.set_ylim(-0.03, 1.22)
+    ax.set_xscale("log"); ax.set_xlim(hi, lo); ax.set_ylim(-0.03, 1.05)
     ax.set_yticks([0, 0.25, 0.5, 0.75, 1.0])
     ax.set_xticks([5, 2, 1, 0.5, 0.2, 0.1, 0.05, 0.02])
     ax.set_xticklabels(["5", "2", "1", "0.5", "0.2", "0.1", "0.05", "0.02"])
     ax.minorticks_off()
-    ax.set_xlabel("switch noise level $s$\n" + r"(sampling runs left $\to$ right)", linespacing=1.1)
-    ax.set_ylabel("fraction of samples")
-    # The two windows, named in a band above the data.
-    ax.axvspan(hi, 1.0, color=LEARNED, alpha=0.07, lw=0)
-    ax.axvspan(0.2, lo, color=EXACT, alpha=0.07, lw=0)
-    ax.text(np.sqrt(hi * 1.0), 1.13, "image chosen", color=LEARNED, fontsize=7.5,
-            ha="center", va="center")
-    ax.text(np.sqrt(0.2 * lo), 1.13, "landed", color=EXACT, fontsize=7.5,
-            ha="center", va="center")
-    # Direct labels, each in empty space next to its curve.
-    # (choice: net->exact ends on the network's own image; landing: exact->net ends on a
-    # training image; both spelled out in the caption.)
-    ax.text(4.6, 0.80, "choice", color=LEARNED, fontsize=7.5, ha="left", va="center")
-    ax.text(0.17, 0.30, "landing", color=EXACT, fontsize=7.5, ha="left", va="center")
-    ax.legend(loc="center right", bbox_to_anchor=(1.0, 0.62), frameon=False, handlelength=1.8,
-              borderaxespad=0.2)
-    panel_title(ax, "b", "chosen early, landed late")
+    ax.set_xlabel("swap level $s$\n" + r"(sampling runs left $\to$ right)", linespacing=1.1)
+    ax.set_ylabel("share of samples")
+    # Direct labels, each in empty space next to its curve (both readouts spelled out in the caption).
+    ax.text(3.2, 0.62, "$=$L", color="#222222", fontsize=7.5, ha="right", va="center")
+    ax.text(0.42, 0.30, "landing", color="#222222", fontsize=7.5, ha="left", va="center")
+    from matplotlib.lines import Line2D
+    ax.legend([Line2D([], [], **seen_kw()), Line2D([], [], **unseen_kw())], ["seen", "unseen"],
+              loc="lower right", frameon=False, handlelength=2.0, borderaxespad=0.2)
+    panel_title(ax, "b", "public model, seen and unseen")
     style(ax)
 
     OUT.parent.mkdir(parents=True, exist_ok=True)

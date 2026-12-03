@@ -40,8 +40,8 @@ except (ImportError, OSError):  # pragma: no cover  (OSError: a broken torch DLL
 from matplotlib.lines import Line2D
 from matplotlib.patches import Ellipse
 
-# Default output of the older figure scripts. Paper figures live in paper_theory/figures and
-# paper_mechanism/figures, written by the scripts that name those folders; FIGOUT=<dir> redirects.
+# Default output of the older figure scripts. Paper figures are written to the folders the
+# scripts name; FIGOUT=<dir> redirects.
 FIGDIR = Path(os.environ.get("FIGOUT", "figures_out"))
 # Several scripts savefig straight into FIGDIR, so it must exist once figstyle is imported.
 FIGDIR.mkdir(parents=True, exist_ok=True)

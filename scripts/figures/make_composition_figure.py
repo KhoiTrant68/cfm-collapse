@@ -32,7 +32,7 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 
-from figstyle import COLORS, FULL_W, OI, panel_title, style, use_paper_style
+from figstyle_paperA import B_RAMP, COLORS, FULL_W, INK, LW, OI, panel_title, style, use_paper_style
 
 SUMMARY = Path("results/theory_composition_20261019/summary.json")
 SCALING = Path("results/composition_threshold_scaling_20261107/summary.json")
@@ -40,7 +40,8 @@ OUT = Path("paper_theory/figures/fig_composition.pdf")
 WIDTH = 0.98 * FULL_W
 GREY = "#555555"
 BLEND = OI["vermillion"]
-B_COLORS = {1.0: OI["blue"], 2.0: OI["green"], 3.0: OI["purple"]}
+# B is ordered: a one-hue ramp, light to dark (figstyle_paperA.B_RAMP, validated with --ordinal)
+B_COLORS = {1.0: B_RAMP[0], 2.0: B_RAMP[1], 3.0: B_RAMP[2]}
 PREF = math.sqrt(2 / math.pi)
 
 
@@ -64,7 +65,7 @@ def main() -> None:
     use_paper_style()
     rows = load_rows()
     scal = json.loads(SCALING.read_text(encoding="utf-8"))["rows"]
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(WIDTH, 2.55), gridspec_kw={"width_ratios": [1.0, 1.0]})
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(WIDTH, 1.9), gridspec_kw={"width_ratios": [1.0, 1.0]})
 
     # (a) pitchfork of profiles
     r_lo, r_hi, s_max = 0.3, 12.0, 2.45
@@ -73,9 +74,9 @@ def main() -> None:
     ax1.axvspan(r_lo, r_hi, color="#f4f4f4", lw=0, zorder=0)                  # atoms
     ax1.fill_between(r, -su, su, color=BLEND, alpha=0.20, lw=0, zorder=1)     # midpoint
     ax1.plot([r_lo, 1.0], [0, 0], color=GREY, lw=1.3, ls=(0, (3, 2)), zorder=3)
-    ax1.plot([1.0, r_hi], [0, 0], color=BLEND, lw=1.8, zorder=4)
+    ax1.plot([1.0, r_hi], [0, 0], color=BLEND, lw=LW["data"], zorder=4)
     for sg in (1, -1):
-        ax1.plot(r, sg * su, color=COLORS["atom"], lw=1.1, ls=(0, (3, 2)), zorder=4)
+        ax1.plot(r, sg * su, color=COLORS["atom"], lw=LW["theory"], ls=(0, (3, 2)), zorder=4)
     ax1.axvline(1.0, color="#999999", lw=0.6, zorder=2)
     # numerically computed roots (all B; they coincide in s)
     for row in rows:
@@ -87,21 +88,21 @@ def main() -> None:
     # phase-line arrows: direction of ds/du
     kw = dict(arrowstyle="-|>", lw=0.7, color=GREY, mutation_scale=6, shrinkA=0, shrinkB=0)
     for y0, y1 in ((0.25, 0.85), (-0.25, -0.85), (1.45, 2.05), (-1.45, -2.05)):
-        ax1.annotate("", xy=(0.62, y1), xytext=(0.62, y0), arrowprops=kw, zorder=5)
+        ax1.annotate("", xy=(0.74, y1), xytext=(0.74, y0), arrowprops=kw, zorder=5)
     # phase-line arrows at w/w_c = 3, between the computed roots at 2 and 4.14 so they do not cross them
     r_ar = 3.0
     s3 = math.acosh(math.sqrt(r_ar))
     for y0, y1 in ((s3 - 0.12, 0.18), (-s3 + 0.12, -0.18), (s3 + 0.12, s3 + 0.62), (-s3 - 0.12, -s3 - 0.62)):
         ax1.annotate("", xy=(r_ar, y1), xytext=(r_ar, y0), arrowprops=kw, zorder=5)
     # region labels sit inside their regions, clear of the profile lines
-    ax1.text(0.40, 0.32, "tie repels", fontsize=6.5, color=GREY, ha="center", va="bottom")
-    ax1.text(7.2, 0.55, "tie attracts", fontsize=6.5, color=BLEND, ha="center", va="center")
-    ax1.text(7.2, -0.62, "ends at the\nmidpoint", fontsize=6.5, color=BLEND, ha="center", va="center",
+    ax1.text(0.40, 0.32, "tie\nrepels", fontsize=7, color=GREY, ha="center", va="bottom", linespacing=1.0)
+    ax1.text(7.2, 0.55, "tie attracts", fontsize=7, color=BLEND, ha="center", va="center")
+    ax1.text(7.2, -0.62, "ends at the\nmidpoint", fontsize=7, color=BLEND, ha="center", va="center",
              linespacing=1.0)
-    ax1.text(0.33, 2.3, "ends at atom $+1$", fontsize=6.5, color=GREY, ha="left", va="top")
-    ax1.text(0.33, -2.3, "ends at atom $-1$", fontsize=6.5, color=GREY, ha="left", va="bottom")
-    ax1.annotate(r"$\cosh \zeta_u=\sqrt{w/w_c}$", (8.0, math.acosh(math.sqrt(8.0))), xytext=(5.6, 2.25),
-                 textcoords="data", fontsize=6.5, ha="center", va="top",
+    ax1.text(0.33, 2.3, "ends at\natom $+1$", fontsize=7, color=GREY, ha="left", va="top")
+    ax1.text(0.33, -2.3, "ends at\natom $-1$", fontsize=7, color=GREY, ha="left", va="bottom")
+    ax1.annotate(r"$\cosh \zeta_u=\sqrt{w/w_c}$", (8.0, math.acosh(math.sqrt(8.0))), xytext=(4.4, 2.3),
+                 textcoords="data", fontsize=7, ha="center", va="top",
                  arrowprops=dict(arrowstyle="-", lw=0.5, color=COLORS["atom"], shrinkA=1, shrinkB=2))
     ax1.set_xscale("log")
     ax1.set_xlim(r_lo, r_hi); ax1.set_ylim(-s_max, s_max)
@@ -123,10 +124,12 @@ def main() -> None:
         if d > 0:
             pts.setdefault(Bv, {}).setdefault(round(d, 12), row["basin_probability"])
     x_line = np.geomspace(1e-4, 600, 50)
-    ax2.plot(x_line, x_line, color=COLORS["theory"], lw=1.1, ls=(0, (4, 2)), zorder=2)
-    ax2.text(450, 4e-4, "$y=x$, the near-threshold law\n"
-             r"$P_0\simeq\sqrt{2/\pi}\,(w/w_c-1)/\cosh B$", fontsize=6.5, ha="right", va="center",
+    ax2.plot(x_line, x_line, color=COLORS["theory"], lw=LW["theory"], ls=(0, (4, 2)), zorder=2)
+    ax2.text(450, 2.6e-4, "$y=x$, the near-threshold law\n"
+             r"$P_0\simeq\sqrt{2/\pi}\,(w/w_c-1)/\cosh B$", fontsize=7, ha="right", va="bottom",
              linespacing=1.3)
+    from matplotlib.lines import Line2D
+    handles = []
     marks = {1.0: dict(marker="o", ms=4.6, mfc="white", mew=0.8),       # distinct shapes, so that the
              2.0: dict(marker="s", ms=3.2, mfc="white", mew=0.8),       # coinciding series all show
              3.0: dict(marker="o", ms=1.9, mew=0.0)}
@@ -134,13 +137,17 @@ def main() -> None:
         d = np.array(sorted(pts[Bv]))
         P = np.array([pts[Bv][k] for k in d])
         y = P * math.cosh(Bv) / PREF
-        ax2.plot(d, y, "-", color=col, lw=1.1, zorder=3)
+        ax2.plot(d, y, "-", color=col, lw=1.2, zorder=3)
         ax2.plot(d, y, ls="none", color=col, mec=col, zorder=4 + Bv, **marks[Bv])
         sat = math.cosh(Bv) / PREF
         ax2.axhline(sat, color=col, lw=0.7, ls=(0, (1, 1.5)), zorder=1)
-        ax2.text(1.6e-4, sat * 1.12, rf"$B={Bv:g}$: $P_0=1$", fontsize=6.3, color=col, ha="left",
-                 va="bottom")
+        handles.append(Line2D([], [], color=col, lw=1.2, mec=col, label=rf"$B={Bv:g}$", **marks[Bv]))
         print(f"B={Bv:g}", [(float(a), round(float(b), 5)) for a, b in zip(d, P)])
+    # one legend for B (colour and marker), one label for the three dotted P_0 = 1 rules: at 2 in
+    # height three labels on the rules overlapped
+    ax2.legend(handles=handles, loc="upper left", bbox_to_anchor=(0.0, 0.68), fontsize=7,
+               handlelength=1.6, borderaxespad=0.3, labelspacing=0.25)
+    ax2.text(1.6e-4, 13.5, r"dotted: $P_0=1$", fontsize=7, color=INK, ha="left", va="bottom")
     ax2.set_xscale("log"); ax2.set_yscale("log")
     ax2.set_xlim(1.2e-4, 600); ax2.set_ylim(1.5e-4, 40)
     ax2.set_xlabel(r"distance to the threshold, $w/w_c-1$")

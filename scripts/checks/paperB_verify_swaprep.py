@@ -10,6 +10,7 @@ digit. Off-atom: d1/d2 >= 1/3.
 """
 from __future__ import annotations
 
+import json
 import math
 import pathlib
 import re
@@ -20,6 +21,7 @@ import numpy as np
 R = pathlib.Path("results")
 SW = R / "paperB_20261201"
 NU = R / "paperB_e4_20261201"
+E3 = R / "paperB_20261203"
 TEX = pathlib.Path("paper_mechanism/main.tex")
 RATIO = 1.0 / 3.0
 MODELS = [("public", "public"), ("sub1000", "$1000$, $0.5$\\,Mimg"), ("sub2000", "$2000$"),
@@ -114,14 +116,38 @@ def main():
                 f = (0.5 - on[i]) / (on[i + 1] - on[i])
                 return float(math.exp(math.log(S[i]) + f * (math.log(S[i + 1]) - math.log(S[i]))))
         return float("nan")
+    # 2026-12-03 layout: new | =L s=1 seen, unseen, diff [lo, hi] | =L s=5 seen, unseen, diff [lo, hi] | half land
+    # seen, unseen. Differences and paired intervals come from paperB_seen_unseen_stats.py (SEEN_UNSEEN_STATS.json).
     seen_dir = {"public": "e1_public_seen1000"}
     order = ["sub500s0", "sub500s1", "sub2000", "sub1000", "public"]
+    st = json.loads((E3 / "SEEN_UNSEEN_STATS.json").read_text(encoding="utf-8"))["models"]
     for m, pr in zip(order, rows or [None] * len(order)):
         a = np.load(SW / seen_dir.get(m, f"e2_{m}_seed0") / "swap_per_sample.npz")
         b = np.load(SW / f"e1_{m}_unseen" / "swap_per_sample.npz")
-        comp = [float(np.mean(a["learned:d1"] / a["learned:d2"] >= RATIO)),
-                eqL(a, "5"), eqL(b, "5"), eqL(a, "1"), eqL(b, "1"), half_land(a), half_land(b)]
+        e = {x["s"]: x for x in st[m]["eqL"]}
+        comp = [float(np.mean(a["learned:d1"] / a["learned:d2"] >= RATIO))]
+        for s in ("1", "5"):
+            comp += [eqL(a, s), eqL(b, s), e[float(s)]["diff"], *e[float(s)]["ci"]]
+            if abs(e[float(s)]["diff"] - (eqL(a, s) - eqL(b, s))) > 1e-9:
+                bad.append(f"tab:seen-unseen {m}: stats file disagrees with the runs at s={s}")
+        comp += [half_land(a), half_land(b)]
         compare(f"tab:seen-unseen {m}", pr[len(pr) - len(comp):] if pr else None, comp, bad)
+    # Table tab:public-checks (2026-12-03): =L s=1, =L s=5, half land per reference set; SSCD rows: half land only
+    rows = table("tab:public-checks")
+    if rows:
+        def trio(z):
+            return [eqL(z, "1"), eqL(z, "5"), half_land(z)]
+        E = lambda r: np.load(E3 / r / "swap_per_sample.npz")  # noqa: E731
+        folds = [trio(E(f"public_fold{k}")) for k in range(5)]
+        fr = []
+        for j in range(3):
+            fr += [min(f[j] for f in folds), max(f[j] for f in folds)]
+        fc = json.loads((E3 / "FEATURE_COPIES.json").read_text(encoding="utf-8"))["runs"]
+        expect = [trio(E("public_fold0")), trio(E("public_unseen")), fr, trio(E("public_dedup")),
+                  trio(np.load(SW / "e2_public_seed0" / "swap_per_sample.npz")),
+                  [fc["public|seen"]["f_half_land"][0]], [fc["public|unseen"]["f_half_land"][0]]]
+        for k, (pr, comp) in enumerate(zip(rows, expect)):
+            compare(f"tab:public-checks row {k + 1}", pr[len(pr) - len(comp):], comp, bad)
     # Table tab:null: per sigma, net / null medians for sub500 on/off, sub2000 on/off, public off
     rows = table("tab:null")
     Z = {m: np.load(NU / m / "null_per_sample.npz") for m in ("sub500", "sub500s1", "sub2000", "public")}

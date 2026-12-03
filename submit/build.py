@@ -281,10 +281,19 @@ RES_OMIT = {
                 "scripts/theory/learned_composition.py"),
                ("learned_composition_20261021/*/field_diagnostics.npz",
                 "field diagnostics of the same runs",
-                "scripts/theory/learned_composition.py")],
+                "scripts/theory/learned_composition.py"),
+               ("paperA_e7_20261203/offsupport_sscd/cifar2000_seed*.npz",
+                "the per-seed draws of 2000 CIFAR-10 training images as arrays (25 MB each)",
+                "scripts/experiments/paperA_e7_offsupport_sscd.py")],
     "supp_B": [("paperB_20261201/reference_sets/cifar10_test.npz",
                 "the 10,000 CIFAR-10 test images as an array (123 MB)",
-                "scripts/mechanism/prepare_e1.py")],
+                "scripts/mechanism/prepare_e1.py"),
+               ("paperB_20261203/reference_sets/cifar10_test_dedup.npz",
+                "the deduplicated CIFAR-10 test images as an array (118 MB)",
+                "scripts/mechanism/prepare_e3.py"),
+               ("paperB_20261203/*/endpoints.npz",
+                "float16 endpoints of the E3 swaps, input of the feature-space check (40 MB each)",
+                "scripts/mechanism/run_paperB_e3.sh")],
 }
 # B-only files kept out of A's supplement.
 SUPP_A_RENAME = {"paperB_verify_uncertainty.py": None}  # B-only checker; dropped from A

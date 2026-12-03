@@ -32,7 +32,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.lines import Line2D
 
-from figstyle import COLORS, FULL_W, OI, panel_title, use_paper_style
+from figstyle_paperA import COLORS, FULL_W, INK, OI, panel_title, use_paper_style
 
 LC1, LC2 = Path("results/learned_composition_20261021"), Path("results/learned_composition_2d_20261021")
 AB1, AB2 = Path("results/composition_ablation_20261105"), Path("results/composition_ablation_2d_20261105")
@@ -100,10 +100,14 @@ def main() -> None:
                 if r not in ex[cfg]:
                     continue
                 x, v = ex[cfg][r], np.asarray(L[r])
-                ax.plot([x] * len(v), v, ls="none", marker=mk, ms=ms * 0.45, color=LEARNED, alpha=0.35,
-                        mew=0, zorder=2)
-                ax.errorbar([x], [v.mean()], yerr=[v.std()], fmt=mk, ms=ms, color=LEARNED, mfc="white",
-                            mew=0.9, elinewidth=0.8, capsize=1.6, zorder=3)
+                # seeds: visible at print size (alpha 0.55, about 3 pt); the mean +- SD bar is clipped
+                # to [0, 1], the range of a fraction (the caption says so)
+                ax.plot([x] * len(v), v, ls="none", marker=mk, ms=max(3.0, ms * 0.75), color=LEARNED,
+                        alpha=0.55, mew=0, zorder=2)
+                m, sd = v.mean(), v.std()
+                lo, hi = max(m - sd, 0.0), min(m + sd, 1.0)
+                ax.errorbar([x], [m], yerr=[[m - lo], [hi - m]], fmt=mk, ms=ms, color=LEARNED,
+                            mfc="white", mew=0.9, elinewidth=0.8, capsize=1.6, zorder=3)
                 dev.append(abs(v.mean() - x))
             print(variant, cfg, {r: (round(ex[cfg][r], 3), round(float(np.mean(L[r])), 3),
                                      round(float(np.std(L[r])), 3)) for r in sorted(L) if r in ex[cfg]})
@@ -111,7 +115,7 @@ def main() -> None:
         print(f"  {variant}: mean |learned - exact| over {len(dev)} points = {mad:.4f}")
         # the caption defines the number (mean |learned - exact|); the short form stays clear of the diagonal
         ax.text(0.04, 0.96, f"mean deviation\n{mad:.3f}",
-                transform=ax.transAxes, ha="left", va="top", fontsize=6.3, color=GREY, linespacing=1.25)
+                transform=ax.transAxes, ha="left", va="top", fontsize=7, color=GREY, linespacing=1.25)
         ax.set_xlim(-0.04, 1.04); ax.set_ylim(-0.04, 1.04); ax.set_aspect("equal")
         ax.set_xticks([0, 0.5, 1]); ax.set_yticks([0, 0.5, 1])
         ax.set_xticklabels(["0", "0.5", "1"])
@@ -128,11 +132,11 @@ def main() -> None:
         axes.append(ax)
 
     # label the diagonal beside it (below the line, in the empty half), not on top of it
-    axes[0].text(0.64, 0.56, "learned = exact", rotation=45, rotation_mode="anchor", fontsize=6.3,
-                 color=EXACT, ha="left", va="top", transform=axes[0].transData)
-    axes[0].legend(handles=[Line2D([], [], ls="none", marker=mk, ms=ms, color=LEARNED, mfc="white",
+    axes[0].text(0.64, 0.56, "learned = exact", rotation=45, rotation_mode="anchor", fontsize=7,
+                 color=INK, ha="left", va="top", transform=axes[0].transData)
+    axes[1].legend(handles=[Line2D([], [], ls="none", marker=mk, ms=ms, color=LEARNED, mfc="white",
                                    mew=0.9, label=lab) for _, lab, mk, ms in CONFIGS],
-                   loc="lower right", bbox_to_anchor=(1.04, 0.07), fontsize=6.3, handletextpad=0.3,
+                   loc="lower right", bbox_to_anchor=(1.07, 0.02), fontsize=7, handletextpad=0.2,
                    borderaxespad=0.2, labelspacing=0.35, frameon=False)
     fig.text((left + 2 * side + 1.5 * gap) / W, 0.012, "exact probability that the composite ends at the "
              "midpoint", ha="center", va="bottom", fontsize=8)
@@ -142,7 +146,7 @@ def main() -> None:
         xb = (left + k1 * (side + gap) + side) / W
         y = (bottom + side + 0.27) / H
         fig.add_artist(Line2D([xa, xb], [y, y], color=color, lw=0.8))
-        fig.text((xa + xb) / 2, y + 0.012, text, ha="center", va="bottom", fontsize=7.5, color=color)
+        fig.text((xa + xb) / 2, y + 0.012, text, ha="center", va="bottom", fontsize=7.5, color=INK)
     header(0, 1, r"plain input $(x,t,y)$: midpoint nearly empty", COLORS["atom"])
     header(2, 3, r"rescaled input $\operatorname{asinh}(tx/\varepsilon^2)$: near exact", LEARNED)
 

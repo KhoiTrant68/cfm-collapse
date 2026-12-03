@@ -1,0 +1,94 @@
+# Response to Reviewer Comments
+
+## Manuscript Information
+- **Title**: Copying or Just Converging? A Held-Out Test for Memorisation in Diffusion Samplers (was: Chosen Early, Landed Late: When Trained Diffusion Models Copy Their Training Images)
+- **Manuscript ID**: paper B (anonymised NeurIPS build; panel `paperB-2026-12-03-neurips`)
+- **Revision Date**: 2026-12-03 (`paper_mechanism/main.tex`, `refs.bib`, `neurips_checklist.tex`; not committed)
+- **Target**: NeurIPS 2027 (author decision of 2026-12-03). The NeurIPS 2026 style file is kept until the 2027 one exists.
+
+Locations are LaTeX labels and section names of the NeurIPS build (`submit/pdf/B_neurips.pdf`, main text pages 1-8). New computations: `results/paperB_20261203/` (E3 runs on GPU 6, `scripts/mechanism/run_paperB_e3.sh`), `SEEN_UNSEEN_STATS.md`, `HANDOVER.md`, `FEATURE_COPIES.md`. No theorem or proof was changed; in the 9-page layout Sections 3-4 (setting, Theorem `thm:relerr`, Theorem `thm:transfer`) were moved unchanged to Appendix A.
+
+## Summary of Changes
+
+The paper is reframed around its one transferable contribution, the held-out (seen/unseen) test for swap readouts. Title, abstract, introduction, contributions and conclusion now lead with the test; the public-model equality is presented as the expected null (predicted by Kadkhodaie et al. 2024 and Zhang et al. 2024) and the subset/2000-image models as the informative results. Every seen-minus-unseen difference now carries a paired bootstrap interval; the pre-stated readings and their failure are stated in the main text; and new GPU runs check the public null against five disjoint seen folds, a deduplicated test set, the hand-over state and a copy-detection feature space. The theorem moved to the appendix in the 9-page layout and is no longer a main-text contribution.
+
+### New experiments (GPU 6, 15 runs, latent seed 0, 500 samples each)
+| Item | Run | Result |
+|---|---|---|
+| R9 | public model, four more disjoint 1000-per-class seen folds | =L s=1: 0.862–0.922, s=5: 0.364–0.402, half land 0.56–0.60; unseen (0.896, 0.396, 0.56) inside or at the edge |
+| S6 | public model, test set minus 407 images nearest the training set (pixel-space approximation of ciFAIR) | =L 0.902 / 0.402, half land 0.57; differences vs original unseen ≤ 0.02 |
+| S7 | all models, hand-over state recorded (n3_swap.py `--record-handover`) | hand-over d1/d2 almost equal for seen/unseen (public 0.862 vs 0.865 at s=1); at equal hand-over the 500/2000 models land on training images (1.00) and not on unseen (≤0.01); public lands equally (0.76 vs 0.76) |
+| R13 | public and 2000-image models, endpoints embedded with SSCD | public: feature copies 11.4% vs 9.2%, half land 1.44 vs 1.31; 2000: 82% vs 3.8%, lands from every level vs 0.29 |
+| check | rerun of the stored seen arm | reproduces every stored value exactly |
+
+## Required revisions
+
+**R1 — venue/cycle and prior vs concurrent work.** Venue is now NeurIPS 2027 (author). All 2026 works are treated as prior work; no "concurrent" wording remains. The footer stays the NeurIPS 2026 style until the 2027 style file is released. *Location*: response only; related work unchanged in classification wording.
+
+**R2 — control as primary contribution; public equality as expected outcome.** Done. Contributions (Section 1): (i) the held-out test, (ii) where the training set matters (subset models), (iii) "an expected null, checked". New related-work paragraph "Which images a model saw" states that the public result is predicted by Kadkhodaie et al. 2024 / Zhang et al. 2024; Section 5.2 paragraph "The public model: an expected null".
+
+**R3 — bite on prior work.** Done (first branch, new runs E6): the model exchange of Dodson et al. is re-run with the held-out test (copies 92.2% against training images, ≤0.2% against unseen: their reading is confirmed), and the hybrid sampler is read on the time axis of Bertrand et al. (public model: 58% copies at t=0.67 against both training and unseen images, so the apparent loss of generalisation there is a property of the exact field, not memorisation; 2000-image model: 86% at t=0.17 against training images, 0 against unseen). Section 5.2 paragraph "Two published protocols under the test", contributions text, related work; details in Appendix app:swap-rep.
+
+**R4 — title and abstract.** Retitled (author's choice: "Copying or Just Converging? A Held-Out Test for Memorisation in Diffusion Samplers"). The abstract names the dataset, model, sampler, both training recipes and the scope.
+
+**R5 — Theorem 4.1.** Moved: in the 9-page layout a short "Setting: the exact field and the swap" section replaces Sections 3-4; the setting, Theorem `thm:relerr` and Theorem `thm:transfer` are in Appendix A ("Setting…", "When a learned trajectory lands…") with statements and proofs unchanged. The theorem is no longer a listed contribution; the one remaining sentence says no experiment tests it. The TMLR layout keeps the old structure.
+
+**R6 — recipe confound.** Done: abstract ("The two groups differ in training recipe as well as in size, so we attribute the contrast to neither alone"), introduction, Section 5.1 (recipes named), Section 5.2 (the undertrained 1000-image model is not used as evidence; the scaling sentence is "an observation on four subset models and two training runs at 500 images, not a scaling law"), limitations. Not done: a recipe-matched training run (listed as the main missing experiment).
+
+**R7 — paired differences, intervals, equivalence.** Done: Table `tab:seen-unseen` now gives seen, unseen and Δ with a paired bootstrap 95% interval (4000 resamples over latents) at s=1 and s=5; Appendix `app:swap-rep` gives the intervals at every level and criterion. The sameness wording is replaced by "no difference detected at a resolution of about 7 points" / "within ±0.08"; we state that no equivalence margin was fixed in advance.
+
+**R8 — pre-stated readings.** Done: Section 5.2 states the two pre-stated readings and that neither held; Table `tab:seen-unseen` puts the pre-stated column (=L at s=1) first and marks s=5 and landing with † as exploratory; limitations repeat it.
+
+**R9 — seen-arm subsample variance, reference density.** Done with new runs (above): Table `tab:public-checks` rows 1-5; the main text compares arms only at equal density and labels the 5000-per-class numbers.
+
+**R10 — per-run values.** Done: Appendix `app:swap-rep` "Per-run values" (two latent seeds per model, two 500-image training runs; subset and training seeds are the same number and cannot be separated); limitations give the run-to-run spread next to the resolution. Not done: a second 2000-image training run.
+
+**R11 — disjoint-training-set evidence.** Done: new related-work paragraph (9-page layout) and the full related work cite Kadkhodaie et al. 2024, Zhang et al. 2024, Sclocchi et al. 2025 and Wang & Vastola 2024 (all verified on arXiv).
+
+**R12 — audit recommendation.** Done: broader impact now says held-out comparison is the membership-inference baseline (Carlini et al. 2022), states what the swaps add (the noise level at which the training set starts to matter), that only a training-set holder can run them, and offers the nearest-image distance as a hypothesis, not a recommendation.
+
+**R13 — privacy scope.** Done, with the optional feature-space rerun (SSCD; Table `tab:public-checks` rows 6-7, Appendix `app:swap-rep`). Broader impact limits the reading to near-exact copies in pixel space plus one feature space, and names partial/structural replication as unmeasured.
+
+## Suggested revisions
+
+| Item | Status | What changed |
+|---|---|---|
+| S1 | done | Figure `fig:posterior` now in the 9-page main text (Section 5.2); limitations refer only to content of the main text or name its appendix |
+| S2 | done | Section 5.2 "What =L reads": state readout within 0.04 of =L on every model and both reference sets; public values in Appendix `app:swap-rep` |
+| S3 | done | Appendix `app:swap-rep` "Paired differences, criteria and conventions": four criteria × two conventions, seen/unseen log-ratio intervals |
+| S4 | done differently (author decision) | Papers A and B are now independent: B no longer cites the companion, the "Overlap with the companion submission" paragraph is removed, the three background facts are cited to their original sources (Baptista et al.; Wan et al.), and the no-atom lemma is stated and proved in B's own appendix (apx:no-atom). The B supplement no longer contains `verify_paper_numbers.py` (which reads both papers) or comments naming paper A |
+| S5 | partly | Q16 wording made explicit; Q8 stays [No] because training wall-clock times are not recorded |
+| S6 | done | Deduplicated unseen set (pixel-space approximation of ciFAIR, 407 images removed; ciFAIR files not loaded) |
+| S7 | done | Hand-over recorded and analysed, and the fixed-handed-state control run (E6): from the same handed state the 2000-image model lands 1.000 on its training images and 0.006 on test images, the public model 0.476 and 0.328 (Section 5.2 "Landing and the hand-over") |
+| S8 | done | Contribution (ii) restricts the 2000-image clause to landing |
+| S9 | partly | The four checkpoints (0.8 GB) exceed the supplement limit; reproducibility statement and checklist Q5 now say they will be released with the paper — **author must confirm** |
+| S10 | done | "=L, agreement with the nearest reference image, not a choice"; Figure `fig:swap` caption reworded (the figure's panel label "Choice" is unchanged) |
+| S11 | done | Appendix (parameterisation null): the rise to one follows from consistency at a bounded distance, not from c_skip alone |
+| S12 | done | Section 3 moved to the appendix in the 9-page layout; the short setting says the class field is the unconditional field of the class's images |
+| S13 | done | Theorem in the appendix; the protocol box keeps the coordinate statement |
+| S14 | done | "A readout that is the same for both sets, to the resolution of the comparison, does not reveal a dependence on the training set" |
+| S15 | done | Sclocchi et al. 2025, Wang & Vastola 2024 added |
+| S16 | done | Broader impact names guidance, latent models, duplication and partial copies as untested |
+| S17 | done | Per-record MI on the 2000-image model (E6): one-step loss attack AUC 1.000 at σ≤1 (TPR 1.000 at FPR 0.1%); at σ=5 a full sampler run raises TPR@1%FPR from 0.46 to 0.64 (AUC 0.84); broader impact now cites these numbers |
+| S18 | done | Broader impact: only a training-set holder can run the swaps; k-NN approximation not tested |
+| S19 | done | Checklist item 10 aligned with the broader impact |
+
+## Answers to seat questions (short)
+- **EIC Q1 (venue/cycle)**: NeurIPS 2027.
+- **EIC Q2 / Domain Q1 (what changes for prior work)**: no claim that prior conclusions change; see R3.
+- **Methodology Q1 (equivalence)**: no margin was pre-specified; we report intervals and a resolution (R7).
+- **Methodology Q2 (fold variance)**: five folds run (R9).
+- **Methodology Q3 (hand-over)**: recorded (S7).
+- **Perspective Q1 (what the swap adds to MI)**: the noise level at which the training set matters (R12).
+- **Perspective Q2 (feature space)**: SSCD check (R13).
+- Remaining questions are answered by the corresponding R/S rows.
+
+## Not done (needs new training or an author decision)
+1. Recipe-matched public-scale model (R6) and a second 2000-image training run (R10).
+2. (done in E6: Dodson exchange, Bertrand axis, fixed hand-over, per-record MI.)
+4. Release of the subset checkpoints (S9): text says "will be released with the paper"; please confirm or revert.
+
+## Gates (2026-12-03)
+- Builds: B_neurips 56 pp (main text ends p. 8), B_iclr 50 pp, B_tmlr 51 pp; no `??`.
+- supp_B 70 MB (large E3 arrays omitted with regeneration notes in build.py).
+- `paperB_verify_swaprep.py` passes (new checks for `tab:seen-unseen` and `tab:public-checks`); `paperB_verify_swap` 215/215; notation lint clean; `verify_paper_numbers.py` 882 passed / 8 failed (same 8 as before the revision).

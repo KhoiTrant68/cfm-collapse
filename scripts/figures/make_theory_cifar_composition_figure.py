@@ -13,7 +13,7 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 
-from figstyle import COLORS, FULL_W, lead_text, panel_title, style, use_paper_style
+from figstyle_paperA import COLORS, FULL_W, INK, lead_text, panel_title, style, use_paper_style
 
 RESULTS = Path("results/cifar_composition_replay")
 IMAGES = RESULTS / "selected_images.npz"
@@ -39,7 +39,7 @@ def main() -> None:
             midpoint = (first + second) / 2
             for row, im in enumerate((first, midpoint, second)):
                 ax = fig.add_subplot(grid[row, col])
-                ax.imshow(im, interpolation="nearest")
+                ax.imshow(im, interpolation="none")      # native 32 x 32 pixels, no resampling
                 ax.set_xticks([])
                 ax.set_yticks([])
                 for spine in ax.spines.values():
@@ -47,14 +47,17 @@ def main() -> None:
                     spine.set_color(COLORS["generated"])
                     spine.set_linewidth(1.0)
                 if col == 0:
-                    label = (r"Image $a_i$", r"Midpoint $z$", r"Image $a_j$")[row]
+                    label = (r"image $a_i$", r"midpoint $z$", r"image $a_j$")[row]
                     ax.text(-0.18, 0.5, label, transform=ax.transAxes, ha="right", va="center")
                 if row == 2:
                     ax.text(0.5, -0.16, f"{curves[pair]['10.0']:.1%}", transform=ax.transAxes,
                             ha="center", va="top", fontsize=7)
                     if col == 0:
-                        ax.text(-0.18, -0.16, r"At $10w_c$", transform=ax.transAxes,
+                        ax.text(-0.18, -0.16, r"at $10w_c$", transform=ax.transAxes,
                                 ha="right", va="top", fontsize=7)
+                if row == 0:                             # column number, repeated at the line ends of (b)
+                    ax.text(0.5, 1.06, f"{col + 1}", transform=ax.transAxes, ha="center", va="bottom",
+                            fontsize=7, color=INK)
 
     ax = fig.add_axes([0.112, 0.105, 0.855, 0.30])
     ratios = sorted(curves[pairs[0]], key=float)
@@ -65,17 +68,26 @@ def main() -> None:
     for segment in (slice(None, split), slice(split, None)):
         for j, row in enumerate(values):
             ax.plot(xs[segment], row[segment], color="#888888", lw=0.85, marker=".", ms=3.4,
-                    label="Individual pair" if segment.start is None and j == 0 else None)
+                    label="individual pair (column number)" if segment.start is None and j == 0 else None)
         ax.plot(xs[segment], values.mean(axis=0)[segment], color=COLORS["generated"], lw=1.6,
-                marker="o", ms=3.5, zorder=3, label="Mean of eight pairs" if segment.start is None else None)
+                marker="o", ms=3.5, zorder=3, label="mean of eight pairs" if segment.start is None else None)
     ax.axvline(split - 0.5, color="#444444", ls="--", lw=0.8)
     ax.text(split - 0.43, 0.94, r"$w=w_c$", ha="left", va="top", fontsize=7)
     ax.set_xticks(xs, [f"{float(r):g}" for r in ratios])
-    ax.set_xlim(-0.16, len(xs) - 0.84)
+    ax.set_xlim(-0.16, len(xs) - 0.5)
     ax.set_ylim(-0.045, 1.035)
     ax.set_yticks([0, 0.25, 0.5, 0.75, 1], ["0", "0.25", "0.5", "0.75", "1"])
-    ax.set_xlabel(r"Sampled guidance strength, $w/w_c$")
-    ax.set_ylabel("Midpoint fraction")
+    # each grey line is labelled at its right end with its column number in (a)
+    ends = sorted(((row[-1], j + 1) for j, row in enumerate(values)), reverse=True)
+    placed: list[float] = []
+    for yv, num in ends:
+        yl = yv if not placed or placed[-1] - yv >= 0.075 else placed[-1] - 0.075
+        placed.append(yl)
+        ax.annotate(f"{num}", (xs[-1], yv), xytext=(xs[-1] + 0.22, yl), textcoords="data",
+                    fontsize=7, color="#555555", ha="left", va="center",
+                    arrowprops=dict(arrowstyle="-", lw=0.4, color="#aaaaaa", shrinkA=0, shrinkB=1))
+    ax.set_xlabel(r"sampled guidance strength $w/w_c$ (categorical axis)")
+    ax.set_ylabel("midpoint fraction")
     ax.legend(loc="upper left")
     panel_title(ax, "b", "Fraction of 512 shared sources reaching the midpoint", fontsize=fs_title)
     style(ax)

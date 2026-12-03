@@ -26,7 +26,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.lines import Line2D
 
-from scripts.figures.figstyle import COLORS, FULL_W, panel_title, style, use_paper_style
+from scripts.figures.figstyle_paperA import COLORS, FULL_W, LW, panel_title, style, use_paper_style
 
 P7 = Path("results/exp1/_theory/raw/p7_kernel.csv")
 CIFAR = Path("results/exp3/_rerun")
@@ -80,32 +80,34 @@ def main() -> None:
 
     # (a) ratio per bandwidth: seeds as dots, mean and SD on top, the exact-field value as a rule
     x = np.arange(len(hs))
-    ax.axhline(1.0, color=EXACT, ls="--", lw=0.9, zorder=1)   # labelled in the legend, not over the dots
+    ax.axhline(1.0, color=EXACT, ls="--", lw=LW["theory"], zorder=1)   # labelled in the legend, not over the dots
     jitter = np.linspace(-0.12, 0.12, 5)
     for xi, h in zip(x, hs):
         ax.scatter(xi + jitter[: len(p7[h]["ratio"])] - 0.16, p7[h]["ratio"], s=9, color=LEARNED,
                    alpha=0.45, lw=0, zorder=2)
     ax.errorbar(x + 0.12, mean, yerr=sd, marker="o", ms=4, ls="none", capsize=2.5, elinewidth=1.0,
                 color=LEARNED, mec="white", mew=0.6, zorder=3)
-    for j, (xi, n) in enumerate(zip(x, neff)):
-        ax.text(xi, 2.12, (rf"$n_{{\rm eff}}={n:.1f}$" if j == 0 else f"{n:.1f}"), ha="center", va="top",
-                fontsize=6.5, color=GREY)
+    # one row header, then the values over their columns (the first label used to cross the spine)
+    ax.text(0.015, 2.12, r"$n_{\rm eff}$:", transform=ax.get_yaxis_transform(), ha="left", va="top",
+            fontsize=7, color=GREY)
+    for xi, n in zip(x, neff):
+        ax.text(xi + 0.08, 2.12, f"{n:.1f}", ha="center", va="top", fontsize=7, color=GREY)
     ax.set_xticks(x, [f"{h:g}" for h in hs])
-    ax.set_xlim(-0.55, len(hs) - 0.45)
+    ax.set_xlim(-0.9, len(hs) - 0.45)              # room for the n_eff row header
     ax.set_ylim(0.8, 2.15)
-    ax.set_xlabel("label bandwidth $h$")
+    ax.set_xlabel("label bandwidth $h$ (categorical axis)")
     ax.set_ylabel(r"generated / reference variance")
     ax.legend(handles=[Line2D([], [], marker="o", ls="none", color=LEARNED, alpha=0.45, ms=3.5, mew=0,
                               label="one seed"),
                        Line2D([], [], marker="o", ls="-", color=LEARNED, ms=4, mec="white", mew=0.6,
                               label="mean $\\pm$ SD, 5 seeds"),
-                       Line2D([], [], ls="--", color=EXACT, lw=0.9, label="exact field: 1")],
-              loc="upper right", bbox_to_anchor=(1.0, 0.86), fontsize=6.5, borderaxespad=0.2)
+                       Line2D([], [], ls="--", color=EXACT, lw=LW["theory"], label="exact field: 1")],
+              loc="upper right", bbox_to_anchor=(1.13, 0.86), fontsize=7, borderaxespad=0.2)
     panel_title(ax, "a", r"Linear-Gaussian, $d=2$: ratio to $\mathrm{tr\,Cov}_h$")
 
     # (b) CIFAR-10, h = 4: per-condition parity on log axes, one OLS line per retrained draw
     lo, hi = 2e-1, 2e3
-    bx.plot([lo, hi], [lo, hi], color=EXACT, ls="--", lw=0.9, zorder=1)   # labelled in the legend
+    bx.plot([lo, hi], [lo, hi], color=EXACT, ls="--", lw=LW["theory"], zorder=1)   # labelled in the legend
     slopes = []
     for j, mk in enumerate(MARKERS):
         path = CIFAR / f"reeval_exp3_cifar_heff_h4_s{j}" / "reeval.json"
@@ -118,8 +120,9 @@ def main() -> None:
         lx, ly = np.log10(ref[ok]), np.log10(meas[ok])
         sl, ic = ols(lx, ly)
         slopes.append(sl)
-        bx.scatter(ref[ok], meas[ok], s=9, marker=mk, facecolor="none", edgecolor=LEARNED, lw=0.6,
-                   alpha=0.75, zorder=3)
+        # the 48 conditions recede in grey; the three fits carry the message
+        bx.scatter(ref[ok], meas[ok], s=9, marker=mk, facecolor="none", edgecolor="#8a8a8a", lw=0.6,
+                   alpha=0.5, zorder=3)
         xx = np.array([lx.min(), lx.max()])
         bx.plot(10 ** xx, 10 ** (ic + sl * xx), color=LEARNED, lw=1.2, zorder=4,
                 ls=("-", (0, (4, 1.5)), (0, (1, 1)))[j])
@@ -133,10 +136,10 @@ def main() -> None:
     bx.legend(handles=[Line2D([], [], marker=mk, ls=ls, color=LEARNED, mfc="none", ms=4, lw=1.2,
                               label=f"draw {j + 1}: slope {sl:.2f}")
                        for j, (mk, ls, sl) in enumerate(zip(MARKERS, ("-", (0, (4, 1.5)), (0, (1, 1))), slopes))]
-                      + [Line2D([], [], ls="--", color=EXACT, lw=0.9, label="exact field: slope 1")],
-              loc="center left", bbox_to_anchor=(1.02, 0.5), fontsize=6.5, borderaxespad=0.0,
+                      + [Line2D([], [], ls="--", color=EXACT, lw=LW["theory"], label="exact field: slope 1")],
+              loc="center left", bbox_to_anchor=(1.02, 0.5), fontsize=7, borderaxespad=0.0,
               handlelength=2.4,
-              title="three retrained networks,\n48 conditions each", title_fontsize=6.5)
+              title="three retrained networks,\n48 conditions each (grey)", title_fontsize=7)
     panel_title(bx, "b", r"CIFAR-10 inpainting, $h=4$")
 
     for a in (ax, bx):
