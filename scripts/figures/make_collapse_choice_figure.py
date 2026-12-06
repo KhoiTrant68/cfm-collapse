@@ -33,12 +33,12 @@ import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.lines import Line2D
 
-from scripts.figures.figstyle import COLORS, FULL_W, OI, panel_title, use_paper_style
-from scripts.figures.figstyle_paperB import assert_close
+from scripts.figures.figstyle import COLORS, FULL_W, OI, panel_title
+from scripts.figures.figstyle_paperB import assert_close, legend_strip, save_fixed, use_paperB_style
 
 R = Path("results/paperB_20261121")
 PAPER_OUT = Path("paper_mechanism/figures/fig_posterior_choice.pdf")   # the copy used by paper B (fig:posterior)
-LW, MS = 1.3, 2.8                                                      # one line width, one marker size
+LW, MS = 1.2, 3.0                                                      # one line width, one marker size
 SW = Path("results/paperB_20261201")
 MODELS = (("public", "full50k", "public model", "e2_public_seed0"),
           ("sub1000", "sub1000_s0", "1000 images", "e2_sub1000_seed0"),
@@ -71,20 +71,52 @@ def readouts(run):
     return s, np.array(eq), np.array(on)
 
 
+def crossing(x, y, level=0.5):
+    """First sigma (running from high to low) at which y reaches level, interpolated in log sigma."""
+    for i in range(1, len(x)):
+        if y[i - 1] < level <= y[i]:
+            f = (level - y[i - 1]) / (y[i] - y[i - 1])
+            return float(np.exp(np.log(x[i - 1]) + f * (np.log(x[i]) - np.log(x[i - 1]))))
+    return None
+
+
 def main():
-    use_paper_style()
+    # Layout (figure audit 2026-12-06): each model is a column of two axes on one noise axis. The thin
+    # top row is the context, how concentrated the exact posterior is; the bottom row holds the two swap
+    # readouts, named on the data. A blue guide marks where half of the noised test points have a
+    # largest weight >= 1/2, through both rows, so the reader sees =L rise there and landing come later.
+    # (The earlier single panel carried five line styles and a two-row key above the panels.)
+    use_paperB_style()
+    from matplotlib.patches import FancyArrowPatch
     col = json.loads((R / "collapse_sigma" / "summary.json").read_text(encoding="utf-8"))
-    fig, axes = plt.subplots(1, 3, figsize=(FULL_W, 2.25), sharey=True)
+    W, H = FULL_W, 2.34                                   # fixed canvas (printed height was 2.36 in)
+    fig = plt.figure(figsize=(W, H))
+    xl, gap, yb = 0.46, 0.13, 0.36
+    pw = (W - 0.12 - xl - 2 * gap) / 3
+    top = H - 0.42                                        # one key row, then the panel titles
+    h_post, vgap = 0.36, 0.07
+    h_read = top - yb - h_post - vgap
+    tops, bots = [], []
+    for j in range(3):
+        x0 = (xl + j * (pw + gap)) / W
+        tops.append(fig.add_axes([x0, (yb + h_read + vgap) / H, pw / W, h_post / H]))
+        bots.append(fig.add_axes([x0, yb / H, pw / W, h_read / H]))
+    for a in tops[1:] + bots[1:]:
+        a.tick_params(labelleft=False)
     record = {}
-    for ax, (mkey, ckey, title, run), letter in zip(axes, MODELS, "abc"):
+    for axp, ax, (mkey, ckey, title, run), letter in zip(tops, bots, MODELS, "abc"):
         sub = col["subsets"][ckey]
         sg = np.array([r["sigma"] for r in sub["fresh"]])
         f05 = np.array([r["frac_maxw_ge_0.5"] for r in sub["fresh"]])
         f09 = np.array([r["frac_maxw_ge_0.9"] for r in sub["fresh"]])
         own = np.array([r["frac_own_ge_0.5"] for r in sub["train"]])
-        ax.plot(sg, f05, color=EXACT, lw=LW)
-        ax.plot(sg, f09, color=EXACT2, lw=LW)
-        ax.plot(sg, own, color=EXACT, lw=LW, ls=":")
+        axp.fill_between(sg, f09, f05, color=EXACT, alpha=0.15, lw=0)
+        axp.plot(sg, f05, color=EXACT, lw=LW)
+        axp.plot(sg, f09, color=EXACT2, lw=LW)
+        axp.plot(sg, own, color=EXACT, lw=0.9, ls=":")
+        s_half = crossing(sg, f05)
+        for a in (axp, ax):
+            a.axvline(s_half, color=EXACT, lw=0.6, ls=(0, (3, 2)), zorder=1)
 
         s, E, O = readouts(run)
         eqL, lo, hi = E[:, 0], E[:, 1], E[:, 2]
@@ -100,34 +132,36 @@ def main():
         ax.errorbar(s, on, yerr=err(on, on_lo, on_hi), color=READ, marker="s", ms=MS, lw=LW, mfc="white",
                     capsize=1.2, elinewidth=0.7, zorder=3)
 
-        ax.set_xscale("log")
-        ax.minorticks_off()
-        ax.set_xlim(30, 0.01)
-        ax.set_ylim(-0.03, 1.05)
-        ax.set_xticks([10, 1, 0.1, 0.01])
+        for a in (axp, ax):
+            a.set_xscale("log"); a.minorticks_off(); a.set_xlim(30, 0.01)
+            a.set_xticks([10, 1, 0.1, 0.01])
+        axp.set_xticklabels([]); axp.set_ylim(-0.06, 1.1); axp.set_yticks([0, 1])
         ax.set_xticklabels(["10", "1", "0.1", "0.01"])
+        ax.set_ylim(-0.03, 1.05); ax.set_yticks([0, 0.5, 1])
         ax.set_xlabel(r"noise level $\sigma$ (swap level $s$)")
-        panel_title(ax, letter, title)
+        panel_title(axp, letter, title)
         record[mkey] = {"collapse_subset": ckey,
                         "sigma_c": {k: sub[k] for k in sub if k.startswith("sigma_")},
+                        "sigma_half_maxw05": s_half,
                         "swap_run": run, "s": s.tolist(), "eqL": eqL.tolist(), "landing_on": on.tolist()}
-    axes[0].set_ylabel("fraction")
-    # One frameless legend above the panels; each handle drawn as its series is.
-    entries = [("exact posterior, largest weight $\\geq 1/2$", dict(color=EXACT)),
-               ("largest weight $\\geq 0.9$", dict(color=EXACT2)),
-               ("own weight at a noised training image $\\geq 1/2$", dict(color=EXACT, ls=":")),
-               ("$=$L (net$\\to$exact ends on the image nearest to the network's sample)", dict(color=READ, marker="o")),
-               ("landing (exact$\\to$net ends on a training image)", dict(color=READ, marker="s", mfc="white"))]
-    # Two columns at the 5.5 in width: the exact posterior's three lines, then the two swap readouts.
-    fig.legend([Line2D([], [], lw=LW, ms=MS, **kw) for _, kw in entries], [t for t, _ in entries],
-               loc="lower center", bbox_to_anchor=(0.5, 0.86), ncol=2, frameon=False,
-               handlelength=1.6, handletextpad=0.4, columnspacing=0.8, labelspacing=0.25)
-    fig.subplots_adjust(wspace=0.08, left=0.07, right=0.975, bottom=0.2, top=0.78)
-    PAPER_OUT.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(PAPER_OUT, bbox_inches="tight", pad_inches=0.02)
-    print(f"wrote {PAPER_OUT}")
+        if mkey == "public":
+            # the readouts named on the data, in empty space; leaders are patches, apart from the text
+            ax.text(14, 0.62, "$=$L", fontsize=7, ha="center", va="bottom")
+            ax.add_patch(FancyArrowPatch((14, 0.6), (5.6, 0.33), arrowstyle="-", lw=0.5, color=READ,
+                                         shrinkA=0, shrinkB=2))
+            ax.text(0.2, 0.36, "landing", fontsize=7, ha="left", va="center")
+            ax.add_patch(FancyArrowPatch((0.21, 0.40), (0.45, 0.49), arrowstyle="-", lw=0.5, color=READ,
+                                         shrinkA=0, shrinkB=2))
+    bots[0].set_ylabel("swap readout")
+    tops[0].set_ylabel("posterior", labelpad=6)
+    # one key row for the posterior's lines; the readouts are named in (a), the dashed guide in the caption
+    post = [("exact posterior, largest weight $\\geq 1/2$", dict(color=EXACT)),
+            ("$\\geq 0.9$", dict(color=EXACT2)),
+            ("own weight at a training image $\\geq 1/2$", dict(color=EXACT, ls=":"))]
+    legend_strip(fig, [Line2D([], [], **({"lw": LW} | kw)) for _, kw in post], [t for t, _ in post],
+                 y_top=H - 0.02, handlelength=1.8, columnspacing=1.0)
+    save_fixed(fig, PAPER_OUT)
     PAPER_OUT.with_suffix(".json").write_text(json.dumps(record, indent=1), encoding="utf-8")
-
 
 if __name__ == "__main__":
     main()

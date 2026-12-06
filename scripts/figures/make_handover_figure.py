@@ -26,21 +26,22 @@ import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.lines import Line2D
 
-from scripts.figures.figstyle import FULL_W, lead_text, use_paper_style
-from scripts.figures.figstyle_paperB import SEEN, UNSEEN, ZERO, assert_close, seen_kw, swap_axis, unseen_kw
+from scripts.figures.figstyle import FULL_W, lead_text
+from scripts.figures.figstyle_paperB import (LABEL_FS, TEXT_FS, TITLE_FS, ZERO, assert_close, legend_strip, save_fixed,
+                                             seen_kw, swap_axis, unseen_kw, use_paperB_style)
 
 HO = Path("results/paperB_20261203/HANDOVER.json")
 FIX = Path("results/paperB_e6_20261203/handover.json")
 DOD = Path("results/paperB_e6_20261203/dodson.json")
 OUT = Path("paper_mechanism/figures/fig_handover.pdf")
 BIN_LABELS = ["<.5", ".5\u2013.7", ".7\u2013.8", ".8\u2013.9", "\u2265.9"]
-PANELS = (("sub500s0", "1", "500 images, $s=1$"), ("sub2000", "1", "2000 images, $s=1$"),
-          ("public", "0.5", "public, $s=0.5$"))
+PANELS = (("sub500s0", "1", "500 images\n$s=1$"), ("sub2000", "1", "2000 images\n$s=1$"),
+          ("public", "0.5", "public\n$s=0.5$"))
 MIN_N = 5
 
 
 def main():
-    use_paper_style()
+    use_paperB_style()
     ho, fix, dod = (json.loads(p.read_text(encoding="utf-8")) for p in (HO, FIX, DOD))
     rec = {"a": {}, "b": fix, "c": dod}
 
@@ -64,13 +65,17 @@ def main():
                             dod["sub500 alone"]["seen"]], [0.004, 0.922, 0.962])
     assert max(v["unseen"] for k, v in dod.items() if "outside" in k) <= 0.002
 
-    fig = plt.figure(figsize=(FULL_W, 1.78))
-    bot, top = 0.30, 0.78
-    ga = fig.add_gridspec(1, 3, wspace=0.14, left=0.065, right=0.53, bottom=bot, top=top)
-    # (a) by hand-over bin
+    W, H = FULL_W, 1.9                                   # fixed canvas (printed height was 1.92 in)
+    fig = plt.figure(figsize=(W, H))
+    y_key = H - 0.02                                     # the key, then one baseline for the panel titles
+    y_title = H - 0.36
+    bot = 0.33
+    top_bc = y_title - 0.07                              # axes tops of (b) and (c)
+    top_a = top_bc                                       # same axes top everywhere; (a)'s model names sit above
+    # (a) by hand-over bin: one point per bin, at the bin centre; the ticks mark the bin edges
+    xa, wa, ga_ = 0.4, 0.7, 0.08
     for j, (m, s, title) in enumerate(PANELS):
-        ax = fig.add_subplot(ga[0, j])
-        x = np.arange(5)
+        ax = fig.add_axes([(xa + j * (wa + ga_)) / W, bot / H, wa / W, (top_a - 0.27 - bot) / H])
         for arm, kw in (("unseen", unseen_kw(marker="s")), ("seen", seen_kw(marker="s"))):
             bins = ho["models"][m][s][arm]["bins"]
             xs = [i for i, (n, p) in enumerate(bins) if n and n >= MIN_N]
@@ -79,19 +84,21 @@ def main():
             rec["a"][f"{m}|{s}|{arm}"] = {"bins": [BIN_LABELS[i] for i in xs], "lands": ys,
                                            "n": [bins[i][0] for i in xs]}
         ax.set_xlim(-0.5, 4.5); ax.set_ylim(-0.05, 1.05)
-        ax.set_xticks(x); ax.set_xticklabels(BIN_LABELS, rotation=50, fontsize=6.3)
+        ax.set_xticks([0.5, 1.5, 2.5, 3.5]); ax.set_xticklabels([".5", ".7", ".8", ".9"])
         ax.set_yticks([0, 0.5, 1])
         if j == 0:
             ax.set_ylabel("lands")
         else:
             ax.set_yticklabels([])
-        ax.set_title(title, fontsize=7, pad=2)
-        ax.tick_params(length=2, width=0.7, pad=1.5)
-    fig.text((0.065 + 0.53) / 2, 0.045, "hand-over $d_1/d_2$", ha="center", va="bottom", fontsize=7.5)
-    lead_text(fig, 0.065, 0.93, "a", "landing by hand-over state", fontsize=8.5, va="center")
+        ax.set_title(title, fontsize=TEXT_FS, pad=2.5, linespacing=1.0)
+        ax.tick_params(length=2, width=0.6, pad=1.5)
+    fig.text((xa + (3 * wa + 2 * ga_) / 2) / W, 0.03 / H, "hand-over $d_1/d_2$ (bin edges)", ha="center",
+             va="bottom", fontsize=LABEL_FS)
+    lead_text(fig, 0.02 / W, y_title / H, "a", "landing by hand-over state", fontsize=TITLE_FS, va="baseline")
 
     # (b) fixed hand-over
-    ax = fig.add_subplot(fig.add_gridspec(1, 1, left=0.59, right=0.755, bottom=bot, top=top)[0, 0])
+    xb, wb = 3.0, 0.82
+    ax = fig.add_axes([xb / W, bot / H, wb / W, (top_bc - 0.27 - bot) / H])
     ss = [1.0, 0.5, 0.2]
     for key, kwf in ((testk, unseen_kw), (seenk, seen_kw)):
         for net, mk in (("public", "o"), ("sub2000", "s")):
@@ -100,39 +107,39 @@ def main():
     ax.set_ylim(-0.05, 1.05); ax.set_yticks([0, 0.5, 1])
     ax.set_ylabel("lands", labelpad=1)
     ax.xaxis.labelpad = 1
-    ax.tick_params(length=2, width=0.7)
-    lead_text(fig, 0.565, 0.93, "b", "fixed hand-over", fontsize=8.5, va="center")
+    ax.tick_params(length=2, width=0.6)
+    lead_text(fig, (xb - 0.32) / W, y_title / H, "b", "fixed hand-over", fontsize=TITLE_FS, va="baseline")
 
-    # (c) Dodson et al.
-    ax = fig.add_subplot(fig.add_gridspec(1, 1, left=0.795, right=0.995, bottom=bot, top=top)[0, 0])
-    rows = [("sub500 alone", "500-image net alone"), ("public alone", "public net alone"),
+    # (c) Dodson et al.: a dot plot, one row per sampler, named on the left
+    xc, wc = 4.72, 0.7
+    ax = fig.add_axes([xc / W, bot / H, wc / W, (top_bc - 0.27 - bot) / H])
+    rows = [("sub500 alone", "500 net alone"), ("public alone", "public net alone"),
             ("sub500 outside, public inside", "500 out, public in"),
             ("public outside, sub500 inside", "public out, 500 in")]
     for k, (key, lab) in enumerate(rows):
         y = len(rows) - 1 - k
         ax.plot([dod[key]["unseen"]], [y], zorder=3,
-                **{q: v for q, v in unseen_kw(marker="o", ms=3.6).items() if q != "ls"}, ls="none")
-        ax.plot([dod[key]["seen"]], [y], zorder=4, **{q: v for q, v in seen_kw(marker="o").items() if q != "ls"},
-                ls="none")
-        ax.text(0.5, y + 0.16, lab, ha="center", va="bottom", fontsize=6.2, color="#333333")
+                **{q: v for q, v in unseen_kw(marker="o", ms=3.4).items() if q != "ls"}, ls="none")
+        ax.plot([dod[key]["seen"]], [y], zorder=4, **{q: v for q, v in seen_kw(marker="o", ms=3.4).items()
+                                                       if q != "ls"}, ls="none")
+        ax.axhline(y, color="#ededed", lw=0.5, zorder=0)
     ax.axvline(0, color=ZERO, lw=0.5, zorder=0)
-    ax.set_yticks([])
+    ax.set_yticks(range(len(rows))); ax.set_yticklabels([lab for _, lab in rows][::-1])
+    ax.tick_params(axis="y", length=0, pad=3)
     ax.spines["left"].set_visible(False)
-    ax.set_ylim(-0.3, len(rows) - 0.25)
-    ax.set_xlim(-0.06, 1.06); ax.set_xticks([0, 0.5, 1]); ax.set_xticklabels(["0", "0.5", "1"])
+    ax.set_ylim(-0.5, len(rows) - 0.5)
+    ax.set_xlim(-0.08, 1.08); ax.set_xticks([0, 0.5, 1]); ax.set_xticklabels(["0", "0.5", "1"])
     ax.set_xlabel("copies")
     ax.xaxis.labelpad = 1
-    ax.tick_params(length=2, width=0.7)
-    lead_text(fig, 0.785, 0.93, "c", "model exchange", fontsize=8.5, va="center")
+    ax.tick_params(axis="x", length=2, width=0.6)
+    lead_text(fig, (xc - 0.86) / W, y_title / H, "c", "model exchange", fontsize=TITLE_FS, va="baseline")
 
-    fig.legend([Line2D([], [], **seen_kw()), Line2D([], [], **unseen_kw()),
-                Line2D([], [], color="#444444", marker="s", ls="none", ms=3.2),
-                Line2D([], [], color="#444444", marker="o", ls="none", ms=3.2)],
-               ["seen (training images)", "unseen (held-out images)", "(b) 2000-image net", "(b) public net"],
-               loc="lower center", bbox_to_anchor=(0.53, 0.97), ncol=4, frameon=False, fontsize=6.8,
-               handlelength=2.0, columnspacing=1.0, handletextpad=0.4)
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(OUT, bbox_inches="tight", pad_inches=0.02)
+    legend_strip(fig, [Line2D([], [], **seen_kw()), Line2D([], [], **unseen_kw()),
+                       Line2D([], [], color="#444444", marker="s", ls="none", ms=3.2),
+                       Line2D([], [], color="#444444", marker="o", ls="none", ms=3.2)],
+                 ["seen (training images)", "unseen (held-out images)", "(b) 2000-image net", "(b) public net"],
+                 y_top=y_key, handlelength=2.0, columnspacing=1.2)
+    save_fixed(fig, OUT)
     OUT.with_suffix(".json").write_text(json.dumps(rec, indent=1), encoding="utf-8")
     print("wrote", OUT)
 

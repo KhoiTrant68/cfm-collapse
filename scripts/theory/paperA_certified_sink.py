@@ -1,4 +1,4 @@
-"""Certified sink test for Theorem 5.4(a) on the configurations of Table 7 (paper A, item S5).
+"""Certified sink test for Theorem 5.4(a) on the configurations of Table 7 (panel item S5).
 
 All Table 7 configurations have every atom on the unit sphere around z = 0 (S = A), so the
 blown-up profile equation is exact (no off-tie remainder):  dx/dtau = M(beta x) - x  for all t,

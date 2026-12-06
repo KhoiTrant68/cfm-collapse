@@ -41,11 +41,12 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.colors import to_rgb
+from matplotlib.patches import FancyArrowPatch
 from matplotlib.patheffects import withStroke
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from figstyle_paperA import (ATOM_FILL, BLEND, FULL_W, GREY, INK, assert_inside_canvas,  # noqa: E402
-                             lead_text, use_paper_style)
+                             TITLE_PT, lead_text, use_paper_style)
 
 ROOT = Path("results/theory_basin_map_20261121")
 IMAGES = Path("results/cifar_composition_replay/selected_images.npz")
@@ -93,31 +94,49 @@ def draw_map(ax, cls, g, A, show_blends: bool) -> None:
         s.set_visible(True); s.set_color("#999999"); s.set_linewidth(0.6)
 
 
+def _label_ink(col) -> str:
+    """Ink or white, whichever has the higher contrast on the segment colour (WCAG luminance)."""
+    lum = lambda c: 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]          # noqa: E731
+    lin = [v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in col]
+    L = lum(lin)
+    return "white" if (1.05 / (L + 0.05)) >= (L + 0.05) / (0.0102 + 0.05) else INK
+
+
 def draw_law(ax, mc) -> None:
-    """Stacked bar of the endpoint law: a_1, a_2, a_3, edge midpoints (hatched), centre."""
-    segs = [(mc["atom0"]["p"], CLASS_RGB[0], "a"), (mc["atom1"]["p"], CLASS_RGB[1], "a"),
-            (mc["atom2"]["p"], CLASS_RGB[2], "a"), (mc["edges"]["p"], CLASS_RGB[4], "e"),
-            (mc["centre"]["p"], CLASS_RGB[3], "c")]
+    """Stacked bar of the endpoint law: a_1, a_2, a_3, edge midpoints (hatched), centre.
+
+    Each percentage sits inside its own segment (gid figcheck-ok: a label deliberately inside its
+    bar), in ink or white by contrast; on the hatched segment it gets a solid patch of the segment
+    colour so the hatching does not run through the digits. Segments narrower than a label are
+    named in one grey line under the bar.
+    """
+    segs = [(mc["atom0"]["p"], CLASS_RGB[0], "a", 1), (mc["atom1"]["p"], CLASS_RGB[1], "a", 2),
+            (mc["atom2"]["p"], CLASS_RGB[2], "a", 3), (mc["edges"]["p"], CLASS_RGB[4], "e", 0),
+            (mc["centre"]["p"], CLASS_RGB[3], "c", 0)]
     x = 0.0
     small = []
-    for p, col, kind in segs:
+    for p, col, kind, j in segs:
         if p <= 0:
             continue
         with plt.rc_context({"hatch.color": "white", "hatch.linewidth": 0.6}):
             ax.barh(0, p, left=x, height=1.0, color=col, edgecolor="white", linewidth=0.8,
                     hatch=HATCH if kind == "e" else None)
-        # a label needs about 0.13 of the bar at 7 pt; narrower segments go to the footnote
-        txt = (f"{100 * p:.1f}%" if p > 0.995 else f"{100 * p:.0f}%") if p >= 0.13 else None
-        if txt:
-            ax.text(x + p / 2, 0, txt, ha="center", va="center", fontsize=7, color="white",
-                    path_effects=[withStroke(linewidth=2.2, foreground=col)])
-        else:
-            small.append(p)
+        # inside the bar: the blends (the point of the figure) and a dominant atom; the other atoms
+        # are named in one grey line under the bar
+        inside = p >= 0.13 and (kind != "a" or p >= 0.5)
+        if inside:
+            txt = f"{100 * p:.1f}%" if p > 0.995 else f"{100 * p:.0f}%"
+            box = dict(boxstyle="square,pad=0.08", fc=col, ec="none") if kind == "e" else None
+            ax.text(x + p / 2, 0, txt, ha="center", va="center", fontsize=7, color=_label_ink(col),
+                    bbox=box, gid="figcheck-ok")
+        elif kind == "a":
+            small.append((j, p))
         x += p
     if small:
-        pct = [f"{100 * q:.0f}%" if q >= 0.0095 else f"{100 * q:.1f}%" for q in small]
+        names = ", ".join(rf"$a_{j}$" for j, _ in small)
+        pct = [f"{100 * q:.0f}%" if q >= 0.0095 else f"{100 * q:.1f}%" for _, q in small]
         val = f"{pct[0]} each" if len(set(pct)) == 1 else ", ".join(pct)
-        ax.text(1.0, -0.62, rf"$a_2$, $a_3$: {val}", ha="right", va="top", fontsize=7, color=GREY)
+        ax.text(1.0, -0.62, f"{names}: {val}", ha="right", va="top", fontsize=7, color=GREY)
     ax.set_xlim(0, 1); ax.set_ylim(-0.5, 0.5)
     ax.axis("off")
 
@@ -143,7 +162,7 @@ def main() -> None:
         xk = x0 + k * (side + gap)
         ax = inch(xk, y0, side, side)
         draw_map(ax, z[tag], g, A, show_blends=(tag.startswith("conj")))
-        lead_text(fig, xk / W, y_title / H, "abc"[k], name, fontsize=8.5)
+        lead_text(fig, xk / W, y_title / H, "abc"[k], name, fontsize=TITLE_PT)
         text(xk, y_formula, formula, ha="left", va="bottom", fontsize=7.0, color=INK)
         offs = ((0.0, 0.24, "center"), (-0.15, -0.08, "right"), (0.15, -0.08, "left"))
         for j, (dx, dy, ha) in enumerate(offs):                    # name the training points
@@ -154,19 +173,20 @@ def main() -> None:
         axes.append(ax)
         print(tag, {k2: round(v["p"], 4) for k2, v in mc.items() if isinstance(v, dict)})
 
+    # Names of the marks sit in the corners of the maps, outside the outer source circle (radius 2),
+    # one line each, with a thin leader (a patch, drawn apart from the text) to the mark they name.
+    def name(ax, text, xy_text, ha, start, target):
+        ax.text(*xy_text, text, fontsize=7, color=INK, ha=ha, va="center", path_effects=HALO,
+                zorder=7)
+        ax.add_patch(FancyArrowPatch(start, target, arrowstyle="-", lw=0.5, color=INK,
+                                     shrinkA=0, shrinkB=3.5, zorder=6))
     a = axes[0]
     a.text(np.cos(-0.80) * 2.02, np.sin(-0.80) * 2.02, r"$\pi_0$", fontsize=7.5, color=INK,
            ha="left", va="top", path_effects=HALO)
-    a.annotate("training\natom", A[1], xytext=(-2.35, 0.75), textcoords="data", fontsize=7,
-               color=INK, ha="left", va="bottom", linespacing=1.0, path_effects=HALO,
-               arrowprops=dict(arrowstyle="-", lw=0.5, color=INK, shrinkA=1, shrinkB=4))
+    name(a, "training atom", (-2.38, -2.27), "left", (-1.6, -2.1), A[1])
     c = axes[2]
-    c.annotate("centre", (0, 0), xytext=(0.55, 1.95), textcoords="data", fontsize=7, color=INK,
-               ha="left", va="center", path_effects=HALO,
-               arrowprops=dict(arrowstyle="-", lw=0.6, color=INK, shrinkA=1, shrinkB=3))
-    c.annotate("edge\nmidpoint", (A[0] + A[1]) / 2, xytext=(-2.4, 1.85), textcoords="data",
-               fontsize=7, color=INK, ha="left", va="center", linespacing=1.0, path_effects=HALO,
-               arrowprops=dict(arrowstyle="-", lw=0.6, color=INK, shrinkA=1, shrinkB=3))
+    name(c, "centre", (2.38, 2.27), "right", (1.55, 2.1), (0.0, 0.0))
+    name(c, "edge midpoint", (-2.38, 2.27), "left", (-1.25, 2.1), (A[0] + A[1]) / 2)
 
     # (d) the same kind of endpoint on CIFAR-10, native pixels
     xd, ts, tg = x0 + 3 * (side + gap) + 0.06, 0.42, 0.06
@@ -184,7 +204,7 @@ def main() -> None:
         if i == 1:
             ax.text(1.08, 0.22, r"$\frac{1}{2}(a_i\!+\!a_j)$", transform=ax.transAxes, ha="left",
                     va="center", fontsize=7, color=INK)
-    lead_text(fig, xd / W, y_title / H, "d", "CIFAR-10", fontsize=8.5)
+    lead_text(fig, xd / W, y_title / H, "d", "CIFAR-10", fontsize=TITLE_PT)
     text(xd, y_formula, r"$d=3072$", ha="left", va="bottom", fontsize=7.0, color=INK)
 
     # group headers: what the number of fields does to the endpoints (text in ink, rule in the role colour)

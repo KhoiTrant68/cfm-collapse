@@ -1,4 +1,4 @@
-"""Numerical checks for the hard-conditioning conjunction (paper A, item R5).
+"""Numerical checks for the hard-conditioning conjunction (panel item R5).
 
 Theorem H1 (identifying labels): the field (1+w) sum_k lam_k v_{e_{i_k}} - w v_{p_u} sends EVERY
 source to x*_w = prox_{w g}((1+w) z), z = sum_k lam_k a_{i_k}, g(x) = max_j (<x,a_j> - |a_j|^2/2),

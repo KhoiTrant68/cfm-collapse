@@ -132,6 +132,22 @@ def main():
                 bad.append(f"tab:seen-unseen {m}: stats file disagrees with the runs at s={s}")
         comp += [half_land(a), half_land(b)]
         compare(f"tab:seen-unseen {m}", pr[len(pr) - len(comp):] if pr else None, comp, bad)
+    # 2026-12-04 rows (E5, run_paperB_e5_swaps.sh): the second 2000-image training run and a 50000-image model trained
+    # with the subset recipe; intervals from results/paperB_e5_20261204/E5_STATS.json.
+    E5 = R / "paperB_e5_20261204"
+    st5 = json.loads((E5 / "E5_STATS.json").read_text(encoding="utf-8"))
+    extra = rows[len(order):] if rows else [None, None]
+    for (m, sa, sb), pr in zip((("sub2000_s1", "sub2000s1_seen", "sub2000s1_unseen"),
+                                ("sub50000_s0", "sub50000_seen", "sub50000_unseen")), extra):
+        a = np.load(E5 / sa / "swap_per_sample.npz"); b = np.load(E5 / sb / "swap_per_sample.npz")
+        comp = [float(np.mean(a["learned:d1"] / a["learned:d2"] >= RATIO))]
+        for s in ("1", "5"):
+            seen_, unseen_, diff_, ci_ = st5[m]["eqL"][s]
+            if abs(diff_ - (eqL(a, s) - eqL(b, s))) > 1e-9:
+                bad.append(f"tab:seen-unseen {m}: E5 stats disagree with the runs at s={s}")
+            comp += [eqL(a, s), eqL(b, s), diff_, *ci_]
+        comp += [half_land(a), half_land(b)]
+        compare(f"tab:seen-unseen {m}", pr[len(pr) - len(comp):] if pr else None, comp, bad)
     # Table tab:public-checks (2026-12-03): =L s=1, =L s=5, half land per reference set; SSCD rows: half land only
     rows = table("tab:public-checks")
     if rows:

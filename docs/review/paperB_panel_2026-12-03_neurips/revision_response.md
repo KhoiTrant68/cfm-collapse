@@ -6,7 +6,28 @@
 - **Revision Date**: 2026-12-03 (`paper_mechanism/main.tex`, `refs.bib`, `neurips_checklist.tex`; not committed)
 - **Target**: NeurIPS 2027 (author decision of 2026-12-03). The NeurIPS 2026 style file is kept until the 2027 one exists.
 
-Locations are LaTeX labels and section names of the NeurIPS build (`submit/pdf/B_neurips.pdf`, main text pages 1-8). New computations: `results/paperB_20261203/` (E3 runs on GPU 6, `scripts/mechanism/run_paperB_e3.sh`), `SEEN_UNSEEN_STATS.md`, `HANDOVER.md`, `FEATURE_COPIES.md`. No theorem or proof was changed; in the 9-page layout Sections 3-4 (setting, Theorem `thm:relerr`, Theorem `thm:transfer`) were moved unchanged to Appendix A.
+Locations are LaTeX labels and section names of the NeurIPS build (`submit/pdf/B_neurips.pdf`, 60 pages; main text pages 1-9, Conclusion in Section 6, the held-out test in Section 4.2).
+
+## Round-2 changes (re-review of 2026-12-05)
+
+The legacy re-review (`docs/review/paperB_rereview_2026-12-05_neurips/verification_review_report.md`) returned Major Revision on R1 alone, with partial items R7, R9, R10, R13 and three minor regressions. Changes made in response:
+
+| Item | Change |
+|---|---|
+| R1 | Section 2 (hybrid samplers and membership inference): "All works cited here, including the 2026 preprints, appeared before this submission and are treated as prior work"; Sesmat et al. now has a sentence (membership signals along the flow-matching path, against which the swaps add a noise level along the sampler's own trajectory). The footer still reads NeurIPS 2026 because the 2027 style file is not released. |
+| R7 | Table 1 caption: no equivalence margin was fixed, so the intervals are read as the resolution. Section 4.2 gives the paired =L gaps at s = 2 and 0.5 for the subset models; Appendix `app:swap-rep` gives them for all seven models. |
+| R9 | Section 4.2, fixed hand-over: the two reference sets differ in density (200 against 1000 per class), so only the comparison between networks at the same set is controlled. |
+| R10 | Table 1 caption: subset and training seed 1 for the second 2000-image model, training seed 0 for the 50000-image model. |
+| R13 | New `paperB_feature_copies_paired.py` (`results/paperB_rr_20261205/`): paired intervals for the SSCD readouts. On the public model a small seen-higher difference remains in feature space (landing at s = 1 0.808 vs 0.708, +0.100 [0.052, 0.148]; half-landing ratio 1.10 [1.05, 1.15]), against +0.93 and a ratio of at least 17 for the 2000-image model. The abstract, contributions, Section 4.2, Table `tab:public-checks`, limitations, conclusion and broader impact now say "no difference in pixel space" and report this feature-space difference; the limitations note that the SSCD threshold is applied to upsampled 32×32 images. |
+| NEW-1 | "trained after the first round" removed from the Table 1 caption. |
+| NEW-2 | Range corrected to σ ≈ 0.14 to 0.23 (abstract, conclusion). |
+| NEW-3 | Contribution 2 reworded: paired intervals with every number, two training runs for the 500- and 2000-image models, the second latent seed in the appendix. |
+| NEW-4 | Section 4.1: "50.1% of 1000 samples"; Table 1 "New" is the share among the 500 swap latents. |
+| S9 | Reproducibility statement and checklist Q5: six checkpoints, 1.3 GB. **Release still needs author confirmation.** |
+| S11 | Section 4.3 (9-page layout): "as the null field c_skip x alone does". |
+| S18 | Broader impact: approximate nearest-neighbour search not tested. |
+
+Not changed: S1 (Figure `fig:posterior` is in the appendix in every layout; the row below is corrected), S4 (independence of the two papers is the author's decision; see the note below), S5 (Q8 stays [No]), S2/S3/S14 (consider). New computations: `results/paperB_20261203/` (E3 runs on GPU 6, `scripts/mechanism/run_paperB_e3.sh`), `SEEN_UNSEEN_STATS.md`, `HANDOVER.md`, `FEATURE_COPIES.md`. No theorem or proof was changed; in the 9-page layout Sections 3-4 (setting, Theorem `thm:relerr`, Theorem `thm:transfer`) were moved unchanged to Appendix A.
 
 ## Summary of Changes
 
@@ -33,7 +54,7 @@ The paper is reframed around its one transferable contribution, the held-out (se
 
 **R5 — Theorem 4.1.** Moved: in the 9-page layout a short "Setting: the exact field and the swap" section replaces Sections 3-4; the setting, Theorem `thm:relerr` and Theorem `thm:transfer` are in Appendix A ("Setting…", "When a learned trajectory lands…") with statements and proofs unchanged. The theorem is no longer a listed contribution; the one remaining sentence says no experiment tests it. The TMLR layout keeps the old structure.
 
-**R6 — recipe confound.** Done: abstract ("The two groups differ in training recipe as well as in size, so we attribute the contrast to neither alone"), introduction, Section 5.1 (recipes named), Section 5.2 (the undertrained 1000-image model is not used as evidence; the scaling sentence is "an observation on four subset models and two training runs at 500 images, not a scaling law"), limitations. Not done: a recipe-matched training run (listed as the main missing experiment).
+**R6 — recipe confound.** Done with a new model (E5): the same architecture trained with the subset recipe (10 Mimg, no augmentation) on all 50000 images behaves like the public model (all samples new; =L gap at s=5 +0.024 [−0.034, 0.084]; half land 0.53 vs 0.54). On these models the contrast follows training-set size, not training length or augmentation (abstract, Section 5.2, Table 1 bottom row, limitations). One run per recipe and no sizes between 2000 and 50000: stated as such.
 
 **R7 — paired differences, intervals, equivalence.** Done: Table `tab:seen-unseen` now gives seen, unseen and Δ with a paired bootstrap 95% interval (4000 resamples over latents) at s=1 and s=5; Appendix `app:swap-rep` gives the intervals at every level and criterion. The sameness wording is replaced by "no difference detected at a resolution of about 7 points" / "within ±0.08"; we state that no equivalence margin was fixed in advance.
 
@@ -41,7 +62,7 @@ The paper is reframed around its one transferable contribution, the held-out (se
 
 **R9 — seen-arm subsample variance, reference density.** Done with new runs (above): Table `tab:public-checks` rows 1-5; the main text compares arms only at equal density and labels the 5000-per-class numbers.
 
-**R10 — per-run values.** Done: Appendix `app:swap-rep` "Per-run values" (two latent seeds per model, two 500-image training runs; subset and training seeds are the same number and cannot be separated); limitations give the run-to-run spread next to the resolution. Not done: a second 2000-image training run.
+**R10 — per-run values.** Done: Appendix app:swap-rep "Per-run values", and a second 2000-image training run (E5, another subset and seed) reproduces the first (new 0.468 vs 0.472; =L gap at s=5 +0.266 vs +0.264; lands on training images from every level vs unseen from s=0.22 vs 0.23; Table 1 bottom rows).
 
 **R11 — disjoint-training-set evidence.** Done: new related-work paragraph (9-page layout) and the full related work cite Kadkhodaie et al. 2024, Zhang et al. 2024, Sclocchi et al. 2025 and Wang & Vastola 2024 (all verified on arXiv).
 
@@ -53,7 +74,7 @@ The paper is reframed around its one transferable contribution, the held-out (se
 
 | Item | Status | What changed |
 |---|---|---|
-| S1 | done | Figure `fig:posterior` now in the 9-page main text (Section 5.2); limitations refer only to content of the main text or name its appendix |
+| S1 | not done | Correction (round 2): Figure `fig:posterior` is in the appendix in every layout, not in the main text; the limitations still mention appendix experiments (EXP-1, d ≤ 10, inpainting) |
 | S2 | done | Section 5.2 "What =L reads": state readout within 0.04 of =L on every model and both reference sets; public values in Appendix `app:swap-rep` |
 | S3 | done | Appendix `app:swap-rep` "Paired differences, criteria and conventions": four criteria × two conventions, seen/unseen log-ratio intervals |
 | S4 | done differently (author decision) | Papers A and B are now independent: B no longer cites the companion, the "Overlap with the companion submission" paragraph is removed, the three background facts are cited to their original sources (Baptista et al.; Wan et al.), and the no-atom lemma is stated and proved in B's own appendix (apx:no-atom). The B supplement no longer contains `verify_paper_numbers.py` (which reads both papers) or comments naming paper A |
@@ -62,15 +83,15 @@ The paper is reframed around its one transferable contribution, the held-out (se
 | S7 | done | Hand-over recorded and analysed, and the fixed-handed-state control run (E6): from the same handed state the 2000-image model lands 1.000 on its training images and 0.006 on test images, the public model 0.476 and 0.328 (Section 5.2 "Landing and the hand-over") |
 | S8 | done | Contribution (ii) restricts the 2000-image clause to landing |
 | S9 | partly | The four checkpoints (0.8 GB) exceed the supplement limit; reproducibility statement and checklist Q5 now say they will be released with the paper — **author must confirm** |
-| S10 | done | "=L, agreement with the nearest reference image, not a choice"; Figure `fig:swap` caption reworded (the figure's panel label "Choice" is unchanged) |
+| S10 | done | "=L, agreement with the nearest reference image, not a choice"; Figure `fig:swap` caption reworded, and its panel label reads "=L" |
 | S11 | done | Appendix (parameterisation null): the rise to one follows from consistency at a bounded distance, not from c_skip alone |
 | S12 | done | Section 3 moved to the appendix in the 9-page layout; the short setting says the class field is the unconditional field of the class's images |
 | S13 | done | Theorem in the appendix; the protocol box keeps the coordinate statement |
-| S14 | done | "A readout that is the same for both sets, to the resolution of the comparison, does not reveal a dependence on the training set" |
+| S14 | partly | The quoted sentence ("A readout that is the same for both sets, to the resolution of the comparison, does not reveal a dependence on the training set") is in the full-length layout only; the 9-page layout states the resolution in Section 4.2 and the limitations. No reconciliation with published membership-inference signals |
 | S15 | done | Sclocchi et al. 2025, Wang & Vastola 2024 added |
 | S16 | done | Broader impact names guidance, latent models, duplication and partial copies as untested |
 | S17 | done | Per-record MI on the 2000-image model (E6): one-step loss attack AUC 1.000 at σ≤1 (TPR 1.000 at FPR 0.1%); at σ=5 a full sampler run raises TPR@1%FPR from 0.46 to 0.64 (AUC 0.84); broader impact now cites these numbers |
-| S18 | done | Broader impact: only a training-set holder can run the swaps; k-NN approximation not tested |
+| S18 | done (round 2) | Broader impact: only a training-set holder can run the swaps; the k-NN approximation sentence was added in round 2 |
 | S19 | done | Checklist item 10 aligned with the broader impact |
 
 ## Answers to seat questions (short)
@@ -84,9 +105,14 @@ The paper is reframed around its one transferable contribution, the held-out (se
 - Remaining questions are answered by the corresponding R/S rows.
 
 ## Not done (needs new training or an author decision)
-1. Recipe-matched public-scale model (R6) and a second 2000-image training run (R10).
+1. (done in E5: recipe-matched 50000-image model; second 2000-image run.)
 2. (done in E6: Dodson exchange, Bertrand axis, fixed hand-over, per-record MI.)
 4. Release of the subset checkpoints (S9): text says "will be released with the paper"; please confirm or revert.
+
+## Gates (2026-12-05, round 2)
+- Builds: B_neurips 60 pp (Conclusion and References start on p. 9), B_iclr 54 pp (Conclusion p. 9), B_tmlr 55 pp; no `??`.
+- supp_B 71.1 MB, includes `paperB_feature_copies_paired.py` and `results/paperB_rr_20261205/`.
+- `verify_paper_numbers.py` 950 passed / 0 failed (stale strings updated; new checks for the SSCD paired readouts and the s = 2, 0.5 differences); `paperB_verify_swaprep.py` passes; notation lint clean.
 
 ## Gates (2026-12-03)
 - Builds: B_neurips 56 pp (main text ends p. 8), B_iclr 50 pp, B_tmlr 51 pp; no `??`.

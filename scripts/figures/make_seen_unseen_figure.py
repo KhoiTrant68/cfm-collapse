@@ -35,9 +35,9 @@ import numpy as np
 from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 
-from scripts.figures.figstyle import FULL_W, use_paper_style
-from scripts.figures.figstyle_paperB import (BAND, DIFF, LW, SWAP_LEVELS, ZERO, assert_close, seen_kw, swap_axis,
-                                             unseen_kw)
+from scripts.figures.figstyle import FULL_W
+from scripts.figures.figstyle_paperB import (BAND, DIFF, LABEL_FS, LW, SWAP_LEVELS, ZERO, assert_close, legend_strip,
+                                             save_fixed, seen_kw, swap_axis, unseen_kw, use_paperB_style)
 from scripts.mechanism.paperB_seen_unseen_stats import RATIO, eqL, load
 
 STATS = Path("results/paperB_20261203/SEEN_UNSEEN_STATS.json")
@@ -102,10 +102,22 @@ def model_values(m, stats, rng):
 
 
 def draw(models, values, fname, height):
+    """Fixed canvas FULL_W x height (no tight bbox), inch layout: the key on top, one column per model, the rows
+    =L, its difference, landing, its difference; one x label under the grid."""
     nc = len(models)
-    fig = plt.figure(figsize=(FULL_W, height))
-    gs = fig.add_gridspec(4, nc, height_ratios=[1.0, 0.62, 1.0, 0.62], hspace=0.16, wspace=0.12,
-                          left=0.085, right=0.995, bottom=0.115, top=0.86)
+    W, H = FULL_W, height
+    fig = plt.figure(figsize=(W, H))
+    xl, xr, wg = 0.55, 0.06, 0.1                       # left margin (row labels), right margin, column gap
+    pw = (W - xl - xr - (nc - 1) * wg) / nc
+    ytop, ybot = H - 0.37, 0.33                        # under the key and the column heads; above the x label
+    ratios, gaps = [1.0, 0.62, 1.0, 0.62], [0.05, 0.12, 0.05]
+    unit = (ytop - ybot - sum(gaps)) / sum(ratios)
+    row_y, y = [], ytop
+    for r, hr in enumerate(ratios):
+        y -= hr * unit
+        row_y.append((y, hr * unit))
+        if r < 3:
+            y -= gaps[r]
     rows = [("eqL", False), ("eqL", True), ("land", False), ("land", True)]
     ylab = ["$=$L", "seen $-$\nunseen", "landing", "seen $-$\nunseen"]
     ylim = [(0.2, 1.04), (-0.14, 0.62), (-0.04, 1.04), (-0.14, 1.1)]
@@ -114,20 +126,21 @@ def draw(models, values, fname, height):
         v = values[m]
         s = np.array(v["s"])
         for r, (key, is_diff) in enumerate(rows):
-            ax = fig.add_subplot(gs[r, c])
+            y0, hh = row_y[r]
+            ax = fig.add_axes([(xl + c * (pw + wg)) / W, y0 / H, pw / W, hh / H])
             d = v[key]
             if is_diff:
-                ax.axhline(0, color=ZERO, lw=0.6, zorder=1)
+                ax.axhline(0, color=ZERO, lw=0.5, zorder=1)
                 ax.fill_between(s, d["lo"], d["hi"], color=BAND, lw=0, zorder=2)
                 mk = "o" if key == "eqL" else "s"
-                ax.plot(s, d["diff"], color=DIFF, lw=LW, marker=mk, ms=2.4, zorder=3)
+                ax.plot(s, d["diff"], color=DIFF, lw=LW, marker=mk, ms=3.0, zorder=3)
             else:
                 mk = "o" if key == "eqL" else "s"
                 ax.plot(s, d["unseen"], zorder=3, **unseen_kw(marker=mk))
                 ax.plot(s, d["seen"], zorder=4, **seen_kw(marker=mk))
             swap_axis(ax, label=False)
             if key == "land" and not is_diff:
-                ax.axhline(0.5, color="#e3e3e3", lw=0.6, zorder=0)   # half-landing reference
+                ax.axhline(0.5, color="#e3e3e3", lw=0.5, zorder=0)   # half-landing reference
             ax.set_ylim(*ylim[r])
             ax.set_yticks(yt[r])
             if c == 0:
@@ -137,24 +150,22 @@ def draw(models, values, fname, height):
             if r < 3:
                 ax.set_xticklabels([])
             if r == 0:
-                ax.set_title(TITLE[m], fontsize=7.5, pad=3)
+                ax.set_title(TITLE[m], fontsize=LABEL_FS, pad=3)
     for ax in fig.axes:
-        ax.tick_params(length=2.2, width=0.7)
-    fig.text(0.54, 0.012, r"swap level $s$ (sampling runs left to right)", ha="center", va="center", fontsize=8)
+        ax.tick_params(length=2.2, width=0.6)
+    fig.text((xl + (W - xl - xr) / 2) / W, 0.03 / H, r"swap level $s$ (sampling runs left to right)",
+             ha="center", va="bottom", fontsize=LABEL_FS)
     handles = [Line2D([], [], **seen_kw()), Line2D([], [], **unseen_kw()),
-               (Patch(color=BAND, lw=0), Line2D([], [], color=DIFF, lw=LW, marker="o", ms=2.4))]
-    labels = ["seen (exact field from the training images)", "unseen (from as many held-out images)",
+               (Patch(color=BAND, lw=0), Line2D([], [], color=DIFF, lw=LW, marker="o", ms=3.0))]
+    labels = ["seen (exact field from the training images)", "unseen (held-out images)",
               "seen $-$ unseen, paired 95% band"]
-    fig.legend(handles, labels, loc="lower center", bbox_to_anchor=(0.54, 0.905), ncol=3, frameon=False,
-               handlelength=2.2, handletextpad=0.4, columnspacing=0.9)
-    OUT.mkdir(parents=True, exist_ok=True)
-    fig.savefig(OUT / fname, bbox_inches="tight", pad_inches=0.02)
-    plt.close(fig)
-    print("wrote", OUT / fname)
+    legend_strip(fig, handles, labels, y_top=H - 0.02, x_center=W / 2, handlelength=2.0,
+                 columnspacing=0.8)
+    save_fixed(fig, OUT / fname)
 
 
 def main():
-    use_paper_style()
+    use_paperB_style()
     stats = json.loads(STATS.read_text(encoding="utf-8"))
     bert = json.loads(BERTRAND.read_text(encoding="utf-8"))
     rng = np.random.default_rng(SEED)
@@ -164,8 +175,8 @@ def main():
         for arm in ("seen", "unseen"):
             want = [bert[m][arm][f"{s:g}"] for s in values[m]["s"]]
             assert_close(f"{m} landing {arm} vs bertrand_axis.json", values[m]["land"][arm], want, 1e-9)
-    draw(["sub500s0", "sub500s1", "sub2000", "public"], values, "fig_seen_unseen.pdf", 3.0)
-    draw(order, values, "fig_seen_unseen_all.pdf", 3.0)
+    draw(["sub500s0", "sub500s1", "sub2000", "public"], values, "fig_seen_unseen.pdf", 2.72)
+    draw(order, values, "fig_seen_unseen_all.pdf", 2.72)
     (OUT / "fig_seen_unseen.json").write_text(json.dumps(values, indent=1), encoding="utf-8")
 
 

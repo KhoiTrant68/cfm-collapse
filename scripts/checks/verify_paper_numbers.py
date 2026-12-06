@@ -820,7 +820,7 @@ check("held-out excess risk data-prediction t>=0.999 (1e-7)", 9.4, round(1e7 * f
 check("data-prediction threshold ratio near t=1", 0.87, float(_md_row("| cfm_x_s | ŵ_c(t)/w_c")[-1]), 1e-9)
 _tol = [l for l in _md if l.startswith("Largest fraction of sources whose class")][0]
 check("tolerance class disagreement, original two-atom runs (%)", 1.07, round(100 * float(_tol.rstrip(".").split()[-1]), 2), 1e-9)
-for s in (r"$0.401\pm0.006$ against $0.406$", r"$0.143\pm0.004$", r"($0.014\pm0.009$ at $w=w_c$",
+for s in (r"$2w_c$ & $0.406$ & $0.000\pm0.000$ & $0.294\pm0.152$ & $0.083\pm0.166$ & $0.401\pm0.006$", r"$0.143\pm0.004$", r"($0.014\pm0.009$ at $w=w_c$",
           r"$1.4\times10^{-7}$ against", r"$9.4\times10^{-7}$", r"is $0.67$, against $0.0024$",
           r"about $0.87\,w_c$"):
     in_tex(s)
@@ -877,7 +877,7 @@ for _col, (_m, _s, _scale) in zip(range(1, 6), ((1.46, 0.29, 1), (127, 40, 1), (
 _K = [_pm(_b[c])[0] for c in (3, 4, 5)]
 check("EXP-B K exponent 1e-2..1e-3", 1.8, round(np.log10(_K[1] / _K[0]), 1), 1e-9)
 check("EXP-B K exponent 1e-3..1e-4", 2.0, round(np.log10(_K[2] / _K[1]), 1), 1e-9)
-in_tex(r"growing like $(1-t)^{-2}$ over the last two decades")
+in_tex(r"growing like $\eps^{-2}$ over the last two decades")
 check("EXP-B |Z_T - Y_T|", 0.636, _pm(_b[6])[0], 1e-9)
 check("EXP-B B_T", 0.637, _pm(_b[7])[0], 1e-9)
 check("EXP-B B_T sd", 0.31, _pm(_b[7])[1], 1e-9)
@@ -906,6 +906,8 @@ for _h, _mu, _sd in ((4, 0.168, 0.012), (6, 0.276, 0.008)):
     _f = [r["off_frac"] for r in _g(_h)]
     check(f"S10 h={_h} off-atom mean", _mu, round(_st.mean(_f), 3), 1e-9)
     check(f"S10 h={_h} off-atom sd", _sd, round(_st.stdev(_f), 3), 1e-9)
+for _h, _psd in ((4, 0.010), (6, 0.006)):  # population SDs quoted next to the sample SDs (App. C)
+    check(f"S10 h={_h} off-atom population sd", _psd, round(_st.pstdev([r["off_frac"] for r in _g(_h)]), 3), 1e-9)
 check("S10 h=0 off-atom", 0.0, _g(0)[0]["off_frac"], 0)
 check("S10 exact off-atom", 0.0, max(r["exact_off_frac"] for r in _s10.values()), 0)
 check("S10 exact final error <= 0.006", 1.0, float(max(r["exact_e_final_max"] for r in _s10.values()) <= 0.006), 0)
@@ -939,8 +941,8 @@ for _f in sorted(pathlib.Path("results/s10_cifar_transfer_20261108").glob("*/per
     _e = _z["e_learned"][:, -1].astype(np.float64)
     _rd = max(_rd, float(np.max(np.abs(_z[f"learned_d1_{_k}"].astype(np.float64) - _e) / _e)))
 check("S10 final error = d1 within 0.2%", 1.0, float(_rd <= 0.002), 0)
-for s in (r"$0.168$ of their samples at", r"$0.276$ at $h=6$ off the training images",
-          r"deviations $0.012$ and $0.008$", r"at most $0.006$", r"$6.2$--$7.1$", r"$2.5$--$2.9$",
+for s in (r"leaves $0.168$ of the samples at $h=4$ and $0.276$ at $h=6$ off" + "\n" + r"the training images",
+          r"three seeds, $0.012$ and $0.008$; the population values are $0.010$ and $0.006$", r"at most $0.006$", r"$6.2$--$7.1$", r"$2.5$--$2.9$",
           r"AUC $0.985$ at $h=4$ and", r"median $1.08$ at $h=0$", r"within $0.2\%$ for every sample",
           r"$7.2$--$8.0$ against", r"AUC $0.97$ and $0.95$ at $h=4$ and $6$ by" + "\n" + r"$t\approx0.53$"):
     in_tex(s)
@@ -1241,7 +1243,7 @@ for _s in ("0.106 [0.056, 0.159]", "0.017 [-0.009, 0.043]", "-0.013 [-0.027, 0.0
     good = _s in _rob
     print(f"  {'OK ' if good else 'BAD'} in ROBUSTNESS.md: {_s!r}")
     ok, fail = ok + good, fail + (not good)
-for _s in (r"$41$ of $1000$ samples" + "\n" + r"($4.1\%$)", r"$0.796$ against $0.689$", r"$[0.056,0.159]$",
+for _s in (r"$41$ of $1000$ samples ($4.1\%$)", r"$500$ images & $19.4$ & $0.796$ & $0.689$", r"$[0.056,0.159]$",
            r"$[-0.099,-0.049]$", r"\label{sec:edm}", r"\label{tab:edm-steps}"):
     in_tex(_s)
 
@@ -1287,7 +1289,7 @@ _r0 = _s0["sigma"][1:] / _s0["sigma"][:-1]
 _rk0 = np.maximum(_s0["err"][:, :-1] / _s0["n1"][:, :-1], _s0["errt"][:, :-1] / _s0["nt1"][:, :-1])
 _ck0 = _r0 + np.abs((1 - _r0) * (2 * _r0 - 1) / (2 * _r0)) * _rk0 + (1 - _r0) / (2 * _r0) * _rk0 * (_r0 + (1 - _r0) * _rk0)
 check("sub500 s0: every on-atom certified at steps 0..12", 1.0, float((_ck0[_on0][:, :13] < 1).all()), 0)
-for _s in (r"\label{tab:edm-models}", r"$1.75$", r"$[0.977,0.988]$", r"($0.983$ against $0.985$)", r"$[0.055,0.115]$"):
+for _s in (r"\label{tab:edm-models}", r"$1.75$", r"$[0.977,0.988]$", r"gives $0.983$ with either" + "\n" + r"anchor, against $0.990$ for that distance at $\sigma=0.585$", r"$[0.055,0.115]$"):
     in_tex(_s)
 
 print("\nsanity: the image-scale numbers and floats the main text quotes")
@@ -1295,6 +1297,49 @@ for s in (r"\label{sec:cifarddpm}", r"\label{tab:cifar-kernel}", r"\label{tab:ex
           r"\label{tab:p7kernel}", r"$179.1$", r"$0.431$", r"$48/48$",
           r"$0.481$ $(0.039)$", r"values are $0.037$, $0.049$ and $0.058$", r"$-0.156$"):
     in_tex(s)
+
+print("\nB re-review 2026-12-05: paired SSCD readouts and the s=2, 0.5 =L differences")
+_fp = json.loads(pathlib.Path("results/paperB_rr_20261205/FEATURE_COPIES_PAIRED.json").read_text())["models"]
+_fl = {f"{e['s']:g}": e for e in _fp["public"]["f_land"]}
+for _s, _d, _lo, _hi in (("5", 0.042, 0.004, 0.078), ("2", 0.042, -0.002, 0.084), ("1", 0.100, 0.052, 0.148)):
+    check(f"SSCD public f-land diff s={_s}", _d, round(_fl[_s]["diff"], 3), 1e-9)
+    check(f"SSCD public f-land CI lo s={_s}", _lo, round(_fl[_s]["ci"][0], 3), 1e-9)
+    check(f"SSCD public f-land CI hi s={_s}", _hi, round(_fl[_s]["ci"][1], 3), 1e-9)
+check("SSCD public f-land s=1 seen", 0.808, _fl["1"]["seen"], 1e-9)
+check("SSCD public f-land s=1 unseen", 0.708, _fl["1"]["unseen"], 1e-9)
+check("SSCD public |diff| <= 0.02 from s=0.5", 1.0, float(max(abs(_fl[k]["diff"]) for k in ("0.5", "0.2", "0.1", "0.05", "0.02")) <= 0.02 + 1e-9), 0)
+_h = _fp["public"]["half_f_land"]
+check("SSCD public half f-land ratio", 1.10, round(_h["ratio"], 2), 1e-9)
+check("SSCD public ratio CI lo", 1.05, round(_h["ratio_ci"][0], 2), 1e-9)
+check("SSCD public ratio CI hi", 1.15, round(_h["ratio_ci"][1], 2), 1e-9)
+check("SSCD public learned copy diff", 0.022, round(_fp["public"]["learned_copy"]["diff"], 3), 1e-9)
+check("SSCD public learned copy CI lo", -0.002, round(_fp["public"]["learned_copy"]["ci"][0], 3), 1e-9)
+check("SSCD public learned copy CI hi", 0.046, round(_fp["public"]["learned_copy"]["ci"][1], 3), 1e-9)
+_f2 = {f"{e['s']:g}": e for e in _fp["sub2000"]["f_land"]}
+check("SSCD sub2000 f-land diff s>=1 min", 0.91, round(min(_f2[k]["diff"] for k in ("5", "2", "1")), 2), 1e-9)
+check("SSCD sub2000 f-land diff s>=1 max", 0.94, round(max(_f2[k]["diff"] for k in ("5", "2", "1")), 2), 1e-9)
+check("SSCD sub2000 f-land diff s=1 (abstract +0.93)", 0.93, round(_f2["1"]["diff"], 2), 1e-9)
+check("SSCD sub2000 half ratio >= 17", 1.0, float(_fp["sub2000"]["half_f_land"]["ratio_ci"][0] >= 16.5), 0)
+_su = json.loads(pathlib.Path("results/paperB_20261203/SEEN_UNSEEN_STATS.json").read_text())["models"]
+_e5 = json.loads(pathlib.Path("results/paperB_e5_20261204/E5_STATS.json").read_text())
+_r3 = lambda v: round(v + 1e-12, 3)
+for _m, _s, _d, _lo, _hi in (("sub500s0", 2.0, 0.338, 0.294, 0.382), ("sub500s0", 0.5, 0.050, 0.032, 0.072),
+                             ("sub500s1", 2.0, 0.346, 0.302, 0.390), ("sub500s1", 0.5, 0.058, 0.038, 0.080),
+                             ("sub2000", 2.0, 0.250, 0.190, 0.310), ("sub2000", 0.5, 0.058, 0.030, 0.088)):
+    _e = [x for x in _su[_m]["eqL"] if x["s"] == _s][0]
+    check(f"=L diff {_m} s={_s:g}", _d, _r3(_e["diff"]), 1e-9)
+    check(f"=L CI {_m} s={_s:g} lo", _lo, _r3(_e["ci"][0]), 1e-9)
+    check(f"=L CI {_m} s={_s:g} hi", _hi, _r3(_e["ci"][1]), 1e-9)
+for _m, _s, _d, _lo, _hi in (("sub2000_s1", "2", 0.236, 0.178, 0.292), ("sub2000_s1", "0.5", 0.032, 0.004, 0.060),
+                             ("sub50000_s0", "2", 0.024, -0.034, 0.086), ("sub50000_s0", "0.5", -0.008, -0.030, 0.014)):
+    _e = _e5[_m]["eqL"][_s]
+    check(f"E5 =L diff {_m} s={_s}", _d, _r3(_e[2]), 1e-9)
+    check(f"E5 =L CI {_m} s={_s} lo", _lo, _r3(_e[3][0]), 1e-9)
+    check(f"E5 =L CI {_m} s={_s} hi", _hi, _r3(_e[3][1]), 1e-9)
+for _s in (r"$+0.10$ at $\sigma=1$, against $+0.93$ for the $2000$-image model", r"$0.708$ against unseen images ($+0.100$,", r"$+0.100$ $[0.052,0.148]$) and equal within $0.02$",
+           r"(ratio $1.10$, $[1.05,1.15]$)", r"$+0.34$ and $+0.05$ on the first $500$-image model",
+           r"$+0.25$ and $+0.06$ on the $2000$-image model", r"$\sigma\approx0.14$ to $0.23$"):
+    in_tex(_s)
 
 print(f"\n{ok} checks passed, {fail} failed")
 raise SystemExit(1 if fail else 0)

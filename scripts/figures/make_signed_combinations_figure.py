@@ -40,8 +40,10 @@ import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.colors import LinearSegmentedColormap
 
-from scripts.figures.figstyle_paperA import (BLEND_RAMP, COLORS, FULL_W, INK, OI, lead_text, panel_title,
-                                            style, use_paper_style)
+from matplotlib.patches import FancyArrowPatch
+
+from scripts.figures.figstyle_paperA import (BLEND_RAMP, COLORS, FULL_W, INK, OI, TITLE_PT, lead_text,
+                                            panel_title, style, use_paper_style)
 
 ROOT = Path("results/theory_signed_combinations_20261121")
 PROB = Path("results/theory_signed_probability_20261121")
@@ -158,22 +160,22 @@ def main() -> None:
     axn.set_xlim(0, 1); axg.set_xlim(-2.6, 2.6); axp.set_xlim(0, 1.45)
     for kind, yy, r in ylines:
         if kind == "g":
-            axn.text(0.0, yy, r, ha="left", va="center", fontsize=6.6, color=GREY, style="italic")
+            axn.text(0.0, yy, r, ha="left", va="center", fontsize=7, color=GREY, style="italic")
             for a, x0, x1 in ((axn, 0.0, 1.0), (axg, -2.6, 2.6), (axp, 0.0, 1.45)):
                 a.plot([x0, x1], [yy + 0.48, yy + 0.48], color="#d0d0d0", lw=0.5, clip_on=False)
             continue
-        axn.text(0.03, yy, r["name"], ha="left", va="center", fontsize=6.9)
+        axn.text(0.03, yy, r["name"], ha="left", va="center", fontsize=7)
         draw_glyph(axg, yy + 0.20, r["bars"], h=0.42)
         if r["p"] is None:                            # a proved zero: "0" in ink, the result in grey
             axp.text(0.0, yy, "0", ha="left", va="center", fontsize=7, color=INK)
-            axp.text(0.1, yy, f"({r['cite']})", ha="left", va="center", fontsize=7, color=GREY)
+            axp.text(0.13, yy, f"({r['cite']})", ha="left", va="center", fontsize=7, color=GREY)
         else:
             axp.barh(yy, r["p"], height=0.58, color=BLEND, lw=0)
             axp.text(r["p"] + 0.04, yy, f"{r['p']:.3f}", ha="left", va="center", fontsize=7,
                      color=INK)
     yh = -1.15
     yt = yh - 1.1                                     # panel title one line above the column headers
-    lead_text(axn, 0.0, yt, "a", r"Recipes at a tie of $a$ and $b$", fontsize=8.5, clip_on=False)
+    lead_text(axn, 0.0, yt, "a", r"Recipes at a tie of $a$ and $b$", fontsize=TITLE_PT, clip_on=False)
     axg.text(0.0, yh, "fields at the tie", ha="center", va="bottom", fontsize=7, clip_on=False)
     # "favours" above, the two directions below it: on one line they overlap at 7 pt
     axg.text(0.0, ny - 0.15, "favours", ha="center", va="top", fontsize=7, color=GREY)
@@ -186,9 +188,11 @@ def main() -> None:
     z = np.load(PROB / f"probability_B{Bm:g}.npz")
     cs, P = z["cs"], z["P"]
     pm = np.load(ROOT / "phase_map.npz")
-    side = 1.40                                       # what is left of 5.5 in beside panel (a)
-    xb = W - side - 0.48
-    yb_ = 0.62                                        # raised so that the square sits under its title
+    side = 1.42                                       # what is left of 5.5 in beside panel (a)
+    xb = W - side - 0.53
+    # the square hangs from the title line of (a), at the title pad of every other panel
+    y_title = top + (-0.6 - (-1.15 - 1.1)) * (top - bot) / (ny + 0.2)  # baseline of the (a) title
+    yb_ = y_title - 0.075 - side
     axb = ax_of(xb, yb_, side, side)
     cmap = LinearSegmentedColormap.from_list("blend", BLEND_RAMP, N=256)   # shared with fig:phase
     d = (cs[1] - cs[0]) / 2
@@ -206,30 +210,32 @@ def main() -> None:
     wc = 1 / math.sinh(Bm) ** 2
     cw = (1 + wc) / 2
     axb.plot([cw], [cw], "o", ms=3.4, color=COLORS["theory"], zorder=6)
-    axb.annotate(r"$w=w_c$", (cw, cw), xytext=(1.7, 0.35), textcoords="data", fontsize=7,
-                 ha="left", va="center",
-                 arrowprops=dict(arrowstyle="-", lw=0.5, color=COLORS["theory"], shrinkA=1, shrinkB=2))
+    # labels in the empty (white, P = 0) part of the map, each with a thin leader drawn as a patch
+    def leader(a, b, color=INK):
+        axb.add_patch(FancyArrowPatch(a, b, arrowstyle="-", lw=0.5, color=color, shrinkA=0,
+                                      shrinkB=2.5, zorder=6))
+    axb.text(1.45, 0.42, r"$w=w_c$", fontsize=7, ha="left", va="center", color=INK)
+    leader((1.42, 0.45), (cw, cw))
+    # the direction of the dashed line: an arrowhead with w beside it, inside the dark region
     axb.annotate("", xy=(3.75, 3.75), xytext=(3.15, 3.15), arrowprops=dict(arrowstyle="-|>", lw=0.6,
                  color=INK, mutation_scale=6, shrinkA=0, shrinkB=0), zorder=6)
-    axb.text(3.3, 2.95, r"$w$ grows", fontsize=7, ha="center", va="center", color="white", rotation=45,
-             rotation_mode="anchor", zorder=6)
+    axb.text(3.22, 3.62, r"$w$", fontsize=7.5, ha="center", va="center", color="white", zorder=6)
     cj = [r for r in S["basins"] if r["name"] == "conjunction_equal_B1_w2wc"][0]
     cp0, cm0 = cj["c"][0], cj["c"][2]
     axb.plot([cp0], [cm0], marker="*", ms=9.0, color="white", mec="#222222", mew=0.6, zorder=7)
-    axb.annotate(f"{cj['midpoint_probability']:.3f}", (cp0, cm0), xytext=(-0.55, 1.75),
-                 textcoords="data", fontsize=7, color=INK, ha="center", va="center",
-                 arrowprops=dict(arrowstyle="-", lw=0.5, color=INK, shrinkA=1, shrinkB=3))
-    axb.text(-0.85, 3.85, "no blend:\nan endpoint\nis a training\natom a.s.", fontsize=7, color=GREY,
-             ha="left", va="top", linespacing=1.05)
+    axb.text(0.55, 2.35, f"{cj['midpoint_probability']:.3f}", fontsize=7, color=INK, ha="center",
+             va="center")
+    leader((0.7, 2.22), (cp0, cm0))
+    axb.text(3.92, -0.45, "no blend: Pr = 0", fontsize=7, color=GREY, ha="right",
+             va="center")
     axb.set_xlim(cs[0], cs[-1]); axb.set_ylim(cs[0], cs[-1]); axb.set_aspect("equal")
     axb.set_xticks(range(-1, 5)); axb.set_yticks(range(-1, 5))
     axb.set_xlabel(r"$c_+$, condition favouring $a$")
     axb.set_ylabel(r"$c_-$, condition favouring $b$", labelpad=1)
     axb.grid(False)
     style(axb)
-    y_title = top + (-0.6 - yt) * (top - bot) / (ny + 0.2)            # baseline of the (a) title
-    lead_text(fig, (xb - 0.36) / W, y_title / H, "b", rf"Three fields, $B={Bm:g}$", fontsize=8.5)
-    cax = ax_of(xb + side + 0.08, yb_, 0.07, side)
+    lead_text(fig, (xb - 0.36) / W, y_title / H, "b", rf"Three fields, $B={Bm:g}$", fontsize=TITLE_PT)
+    cax = ax_of(xb + side + 0.10, yb_, 0.07, side)
     cb = fig.colorbar(mesh, cax=cax, ticks=[0, 0.5, 1])
     cb.ax.tick_params(labelsize=7, length=2, width=0.5)
     cb.outline.set_linewidth(0.5)

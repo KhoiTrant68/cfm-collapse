@@ -34,8 +34,9 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 
-from scripts.figures.figstyle import COLORS, FULL_W, lead_text, panel_title, style, use_paper_style
-from scripts.figures.figstyle_paperB import NEUTRAL_FRAME, assert_close, seen_kw, unseen_kw
+from scripts.figures.figstyle import COLORS, FULL_W, lead_text, panel_title, style
+from scripts.figures.figstyle_paperB import (NEUTRAL_FRAME, TEXT_FS, TITLE_FS, assert_close, legend_strip, save_fixed,
+                                             seen_kw, unseen_kw, use_paperB_style)
 
 ROOT = Path("results/paperB_20261201")
 SEEN_RUN, UNSEEN_RUN = "e1_public_seen1000", "e1_public_unseen"
@@ -76,7 +77,7 @@ def pick_sources(z, k: int = 3) -> list[int]:
     return out
 
 
-def frame(ax, color, lw=1.6):
+def frame(ax, color, lw=1.4):
     ax.set_xticks([]); ax.set_yticks([]); ax.grid(False)
     for s in ax.spines.values():
         s.set_visible(True); s.set_color(color); s.set_linewidth(lw)
@@ -86,7 +87,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--cifar", type=Path, default=CIFAR_DEFAULT)
     args = ap.parse_args()
-    use_paper_style()
+    use_paperB_style()
     zs = {arm: np.load(ROOT / run / "swap_per_sample.npz") for arm, run in (("seen", SEEN_RUN),
                                                                             ("unseen", UNSEEN_RUN))}
     z = zs["seen"]
@@ -103,10 +104,15 @@ def main() -> None:
         print(f"CIFAR-10 not readable ({err}); using the saved tiles {TILES}")
         tiles = np.load(TILES)["tiles"]
 
-    fig = plt.figure(figsize=(FULL_W, 2.3))
+    W, H = FULL_W, 2.38                                 # fixed canvas (printed height was 2.40 in)
+    fig = plt.figure(figsize=(W, H))
     ncol = len(GRID_S) + 2
-    gl = fig.add_gridspec(len(rows), ncol, left=0.045, right=0.50, bottom=0.29, top=0.81,
-                          wspace=0.06, hspace=0.06)
+    ts, tg = 0.38, 0.03                                  # tile and gap (inches)
+    y_title = H - 0.36                                   # baseline of both panel titles, under the key of (b)
+    tile_top = y_title - 0.31                            # room for the two-line column heads
+    gl = fig.add_gridspec(len(rows), ncol, left=0.04 / W, right=(0.04 + ncol * ts + (ncol - 1) * tg) / W,
+                          top=tile_top / H, bottom=(tile_top - len(rows) * ts - (len(rows) - 1) * tg) / H,
+                          wspace=tg / ts, hspace=tg / ts)
     heads = ["exact\nonly"] + [rf"$s={s:g}$" for s in GRID_S] + ["network\nonly"]
     record = {"rows": []}
     for r, i in enumerate(rows):
@@ -119,15 +125,18 @@ def main() -> None:
             ax.imshow(by_class[cls][j] if by_class is not None else tiles[r, c], interpolation="nearest")
             frame(ax, LEARNED if j == L else (EXACT if j == E else NEUTRAL_FRAME))
             if r == 0:
-                ax.set_title(heads[c], fontsize=7, pad=3, linespacing=1.0)
-    lead_text(fig, 0.045, 0.955, "a", r"training image reached, exact field from $s$ on",
-              fontsize=8.5, va="center")
-    fig.text(0.272, 0.20, r"switch later ($s\downarrow$) $\rightarrow$", fontsize=7,
-             ha="center", color="#444444")
+                ax.set_title(heads[c], fontsize=TEXT_FS, pad=2.5, linespacing=1.0)
+    lead_text(fig, 0.04 / W, y_title / H, "a", r"training image reached, exact field from $s$ on",
+              fontsize=TITLE_FS, va="baseline")
+    y_grid_bot = tile_top - len(rows) * ts - (len(rows) - 1) * tg
+    fig.text((0.04 + (ncol * ts + (ncol - 1) * tg) / 2) / W, (y_grid_bot - 0.06) / H,
+             r"switch later ($s\downarrow$) $\rightarrow$", fontsize=TEXT_FS, ha="center", va="top",
+             color="#444444")
     # The frame colours are explained in the caption (with grey, which this footer left out); at the 5.5 in
     # width the footer was wider than panel (a) and stuck out of the figure.
 
-    ax = fig.add_axes([0.60, 0.215, 0.38, 0.62])
+    xb, yb_ = 3.52, 0.5
+    ax = fig.add_axes([xb / W, yb_ / H, (W - 0.06 - xb) / W, (y_title - 0.06 - yb_) / H])
     bert = json.loads(BERTRAND.read_text(encoding="utf-8"))["public"]
     for arm, kwf in (("unseen", unseen_kw), ("seen", seen_kw)):
         za = zs[arm]
@@ -137,8 +146,8 @@ def main() -> None:
         assert_close(f"fig:swap =L {arm} vs tab:seen-unseen", [eql[list(s).index(5.0)], eql[list(s).index(1.0)]],
                      [TAB_EQL[arm][5], TAB_EQL[arm][1]])
         assert_close(f"fig:swap landing {arm} vs bertrand_axis.json", land, [bert[arm][f"{v:g}"] for v in s], 1e-9)
-        ax.plot(s, eql, zorder=4, **kwf(marker="o", ms=2.8))
-        ax.plot(s, land, zorder=4, **kwf(marker="s", ms=2.8))
+        ax.plot(s, eql, zorder=4, **kwf(marker="o", ms=3.2))
+        ax.plot(s, land, zorder=4, **kwf(marker="s", ms=3.2))
         record[arm] = {"s": s.tolist(), "eqL": eql, "landing": land}
     sp = np.array(record["seen"]["s"])
     lo, hi = sp.min() / 1.25, sp.max() * 1.25
@@ -150,16 +159,17 @@ def main() -> None:
     ax.set_xlabel("swap level $s$\n" + r"(sampling runs left $\to$ right)", linespacing=1.1)
     ax.set_ylabel("share of samples")
     # Direct labels, each in empty space next to its curve (both readouts spelled out in the caption).
-    ax.text(3.2, 0.62, "$=$L", color="#222222", fontsize=7.5, ha="right", va="center")
-    ax.text(0.42, 0.30, "landing", color="#222222", fontsize=7.5, ha="left", va="center")
+    ax.text(3.0, 0.66, "$=$L", color="#222222", fontsize=TEXT_FS, ha="right", va="center")
+    ax.text(0.42, 0.30, "landing", color="#222222", fontsize=TEXT_FS, ha="left", va="center")
     from matplotlib.lines import Line2D
-    ax.legend([Line2D([], [], **seen_kw()), Line2D([], [], **unseen_kw())], ["seen", "unseen"],
-              loc="lower right", frameon=False, handlelength=2.0, borderaxespad=0.2)
+    # seen/unseen key above panel (b), outside its data area (it used to sit in the lower right corner)
+    legend_strip(fig, [Line2D([], [], **seen_kw(ms=3.2)), Line2D([], [], **unseen_kw(ms=3.2))],
+                 ["seen (training images)", "unseen (test images)"], y_top=H - 0.03,
+                 x_center=W - 1.3)
     panel_title(ax, "b", "public model, seen and unseen")
     style(ax)
 
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(OUT, bbox_inches="tight", pad_inches=0.02)
+    save_fixed(fig, OUT)
     if by_class is not None:                                     # keep the tiles for machines without CIFAR-10
         ims = [[by_class[int(z["label"][i])][j] for j in rec["index_in_class"]]
                for i, rec in zip(rows, record["rows"])]

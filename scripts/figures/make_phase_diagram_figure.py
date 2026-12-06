@@ -89,7 +89,7 @@ def draw() -> None:
     import matplotlib.pyplot as plt
     from matplotlib.colors import LinearSegmentedColormap
 
-    from figstyle_paperA import (BLEND_RAMP, GREY, INK, LW, assert_inside_canvas, style,
+    from figstyle_paperA import (BLEND_RAMP, GREY, INK, LW, TITLE_PT, assert_inside_canvas, style,
                                  use_paper_style)
     use_paper_style()
     z = np.load(CACHE)
@@ -98,7 +98,7 @@ def draw() -> None:
     fig = plt.figure(figsize=(W_IN, H_IN))
     ax = fig.add_axes((0.45 / W_IN, 0.40 / H_IN, 2.25 / W_IN, 1.72 / H_IN))
     sx = fig.add_axes((2.76 / W_IN, 0.40 / H_IN, 0.13 / W_IN, 1.72 / H_IN))
-    cax = fig.add_axes((3.16 / W_IN, 0.40 / H_IN, 0.07 / W_IN, 1.72 / H_IN))
+    cax = fig.add_axes((3.03 / W_IN, 0.40 / H_IN, 0.07 / W_IN, 1.72 / H_IN))
     cmap = LinearSegmentedColormap.from_list("blend", BLEND_RAMP, N=256)
     dw, dB = (logw[1] - logw[0]) / 2, (Bs[1] - Bs[0]) / 2
     xe = 10 ** np.concatenate([logw - dw, [logw[-1] + dw]])
@@ -115,18 +115,20 @@ def draw() -> None:
     ax.set_xticks([1e-3, 1e-2, 1e-1, 1, 10, 100])
     ax.set_xlabel(r"guidance strength $w$")
     ax.set_ylabel(r"label separation $B=u_0\ell/h^2$")
-    ax.text(1.4e-3, 0.3, "tie repels:\n" r"$P_0=0$", fontsize=7, color=GREY, ha="left", va="bottom",
-            linespacing=1.1)
+    # labels in the white region (P_0 = 0, below the threshold), leaders drawn as patches
+    from matplotlib.patches import FancyArrowPatch
+    ax.text(1.3e-3, 0.36, r"tie repels: $P_0=0$", fontsize=7, color=GREY, ha="left", va="center")
     ax.text(12, 3.55, "tie attracts:\n" r"$P_0>0$", fontsize=7, color="white", ha="center",
             va="center", linespacing=1.1)
-    ax.annotate("threshold\n" r"$w_c=1/\sinh^2B$", (1 / math.sinh(1.45) ** 2, 1.45), xytext=(1.4e-3, 1.45),
-                textcoords="data", fontsize=7, color=INK, ha="left", va="center", linespacing=1.1,
-                arrowprops=dict(arrowstyle="-", lw=0.5, color=INK, shrinkA=1, shrinkB=1))
-    ax.annotate(r"$4e^{-2B}$ (dashed)", (4 * math.exp(-2 * 0.55), 0.55), xytext=(0.012, 0.98),
-                textcoords="data", fontsize=7, color=INK, ha="left", va="center",
-                arrowprops=dict(arrowstyle="-", lw=0.5, color=INK, shrinkA=1, shrinkB=1))
+    ax.text(1.3e-3, 1.42, "threshold\n" r"$w_c=1/\sinh^2B$", fontsize=7, color=INK, ha="left",
+            va="center", linespacing=1.1)
+    ax.add_patch(FancyArrowPatch((4.2e-2, 1.42), (1 / math.sinh(1.42) ** 2, 1.42), arrowstyle="-",
+                                 lw=0.5, color=INK, shrinkA=0, shrinkB=1.5, zorder=5))
+    ax.text(1.3e-3, 0.86, r"$4e^{-2B}$ (dashed)", fontsize=7, color=INK, ha="left", va="center")
+    ax.add_patch(FancyArrowPatch((5.0e-2, 0.86), (4 * math.exp(-2 * 0.62), 0.62), arrowstyle="-",
+                                 lw=0.5, color=INK, shrinkA=0, shrinkB=1.5, zorder=5))
     fig.text(0.45 / W_IN, (0.40 + 1.72 + 0.07) / H_IN, "conjunction, "
-             r"$(1+w)\,\frac{1}{2}(v_++v_-)-w\,v^\star_{\mathrm{unc}}$", fontsize=7.5, ha="left",
+             r"$(1+w)\,\frac{1}{2}(v_++v_-)-w\,v^\star_{\mathrm{unc}}$", fontsize=TITLE_PT, ha="left",
              va="bottom", color=INK)
     style(ax)
     # strip: guidance on one field, P_0 = 0 for every w and B (a theorem, not a computation)

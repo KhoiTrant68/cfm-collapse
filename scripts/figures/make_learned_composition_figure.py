@@ -32,7 +32,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.lines import Line2D
 
-from figstyle_paperA import COLORS, FULL_W, INK, OI, panel_title, use_paper_style
+from figstyle_paperA import COLORS, FULL_W, INK, LW, OI, assert_inside_canvas, panel_title, use_paper_style
 
 LC1, LC2 = Path("results/learned_composition_20261021"), Path("results/learned_composition_2d_20261021")
 AB1, AB2 = Path("results/composition_ablation_20261105"), Path("results/composition_ablation_2d_20261105")
@@ -87,12 +87,12 @@ def main() -> None:
     use_paper_style()
     W, H = WIDTH, 2.05
     fig = plt.figure(figsize=(W, H))
-    left, gap, side, bottom = 0.42, 0.10, 1.18, 0.42    # four squares across 5.5 in
+    left, gap, side, bottom = 0.44, 0.14, 1.10, 0.53    # four squares across 5.5 in; key and x label below
     axes = []
     ex = {c: exact(c) for c, *_ in CONFIGS}
     for k, (variant, name, sub) in enumerate(PANELS):
         ax = fig.add_axes(((left + k * (side + gap)) / W, bottom / H, side / W, side / H))
-        ax.plot([0, 1], [0, 1], color=EXACT, lw=1.1, zorder=1)
+        ax.plot([0, 1], [0, 1], color=EXACT, lw=LW["theory"], zorder=1)
         dev = []
         for cfg, lab, mk, ms in CONFIGS:
             L = learned(variant, cfg)
@@ -131,15 +131,16 @@ def main() -> None:
         ax.tick_params(length=2.5, width=0.6)
         axes.append(ax)
 
-    # label the diagonal beside it (below the line, in the empty half), not on top of it
-    axes[0].text(0.64, 0.56, "learned = exact", rotation=45, rotation_mode="anchor", fontsize=7,
-                 color=INK, ha="left", va="top", transform=axes[0].transData)
-    axes[1].legend(handles=[Line2D([], [], ls="none", marker=mk, ms=ms, color=LEARNED, mfc="white",
-                                   mew=0.9, label=lab) for _, lab, mk, ms in CONFIGS],
-                   loc="lower right", bbox_to_anchor=(1.07, 0.02), fontsize=7, handletextpad=0.2,
-                   borderaxespad=0.2, labelspacing=0.35, frameon=False)
-    fig.text((left + 2 * side + 1.5 * gap) / W, 0.012, "exact probability that the composite ends at the "
-             "midpoint", ha="center", va="bottom", fontsize=8)
+    # one key under the panels, outside every data area: the diagonal and the three configurations
+    key = [Line2D([], [], color=EXACT, lw=LW["theory"], label="learned = exact")]
+    key += [Line2D([], [], ls="none", marker=mk, ms=ms, color=LEARNED, mfc="white", mew=0.9, label=lab)
+            for _, lab, mk, ms in CONFIGS]
+    key += [Line2D([], [], ls="none", marker="o", ms=3.0, color=LEARNED, alpha=0.55, mew=0,
+                   label="one seed")]
+    xc = (left + 2 * side + 1.5 * gap) / W
+    fig.legend(handles=key, loc="lower center", bbox_to_anchor=(xc, 0.0), ncol=len(key), fontsize=7,
+               handlelength=1.6, handletextpad=0.4, columnspacing=1.3, borderaxespad=0.1, frameon=False)
+    fig.text(xc, 0.195 / H, "exact midpoint probability", ha="center", va="bottom", fontsize=8)
 
     def header(k0, k1, text, color):
         xa = (left + k0 * (side + gap)) / W
@@ -150,6 +151,7 @@ def main() -> None:
     header(0, 1, r"plain input $(x,t,y)$: midpoint nearly empty", COLORS["atom"])
     header(2, 3, r"rescaled input $\operatorname{asinh}(tx/\varepsilon^2)$: near exact", LEARNED)
 
+    assert_inside_canvas(fig)
     OUT.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(OUT, pad_inches=0.0)
     plt.close(fig)

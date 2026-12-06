@@ -59,11 +59,10 @@ STEPS = {18: "#222222", 36: OI["green"], 64: OI["purple"]}
 
 
 # --------------------------------------------------------------------------- helpers
-def save(fig, name: str, pad: float = 0.015, **kw) -> None:
-    OUT.mkdir(parents=True, exist_ok=True)
-    fig.savefig(OUT / name, bbox_inches="tight", pad_inches=pad, **kw)
-    plt.close(fig)
-    print(f"  wrote {OUT / name}")
+def save(fig, name: str, pad: float = 0.015, dpi: int = 300, **kw) -> None:
+    """Fixed canvas, no tight bbox (redraw of 2026-12-05): the figure prints at its drawn size."""
+    from scripts.figures.figstyle_paperB import save_fixed
+    save_fixed(fig, OUT / name, dpi=dpi)
 
 
 def axes_in(fig, x, y, w, h, **kw):
@@ -628,15 +627,18 @@ def fig_clocks():
 
 # --------------------------------------------------------------------------- Heun
 def fig_heun():
-    fig, axes = plt.subplots(1, 3, figsize=(FULL_W, 2.05))
+    W, H = FULL_W, 1.86                                    # fixed canvas (printed height was 1.88 in)
+    fig = plt.figure(figsize=(W, H))
+    yb = 0.34
+    top = H - 0.4                                          # the key of (b, c), then the panel titles
+    pw, lefts = 1.33, (0.42, 2.25, 4.1)
+    axes = [axes_in(fig, x, yb, pw, top - yb) for x in lefts]
     r = np.linspace(0.2, 0.95, 400)
     kap, th = (1 - r) * (2 * r - 1) / (2 * r), (1 - r) / (2 * r)
-    # Round-2 restyle: figstyle panel titles, one line width (1.4) and one marker size (3 pt) in all
-    # three panels, no text on top of a curve, the zero line of (a) as a reference rule.
-    fs, lw, ms = 7.0, 1.4, 3.0
+    fs, lw, ms = 7.0, 1.2, 3.0
     ax = axes[0]
     ax.axvspan(0.2, 0.5, color=LEARNED, alpha=0.07, lw=0)
-    ax.axhline(0, color=GREY, lw=0.6, zorder=1)
+    ax.axhline(0, color=GREY, lw=0.5, zorder=1)
     for y, c, lab in ((r, GREY, r"$r$ on $x_k$"), (kap, LEARNED, r"$\kappa$ on $D_k$"),
                       (th, ATOM, r"$\bar\kappa$ on $\tilde D_k$")):
         ax.plot(r, y, color=c, lw=lw)
@@ -644,9 +646,10 @@ def fig_heun():
     label(ax, 0.62, ((1 - 0.62) * (2 * 0.62 - 1) / 1.24), r"$\kappa$ on $D_k$", LEARNED, dx=0, dy=-4,
           va="top", fs=fs)
     label(ax, 0.29, (1 - 0.29) / 0.58, r"$\bar\kappa$ on $\tilde D_k$", ATOM, dx=4, dy=2, fs=fs)
-    ax.text(0.50, -0.78, "extrapolates\n" + r"($\kappa<0$)", ha="center", va="center", fontsize=fs,   # off the curve
+    ax.text(0.40, 1.88, "extrapolates\n" + r"($\kappa<0$)", ha="center", va="center", fontsize=fs,   # off the curve
             color=LEARNED, linespacing=1.0)
-    ax.set_xlim(0.2, 0.95); ax.set_ylim(-1.0, 2.1)
+    ax.set_xlim(0.2, 0.95); ax.set_ylim(-1.0, 2.2); ax.set_yticks([-1, 0, 1, 2])
+    ax.set_xticks([0.25, 0.5, 0.75])
     ax.set_xlabel(r"step ratio $r=\sigma_{k+1}/\sigma_k$"); ax.set_ylabel("weight in a Heun step")
     panel_title(ax, "a", "short steps extrapolate")
 
@@ -654,9 +657,9 @@ def fig_heun():
     ax.fill_between(r, 0, _rhocrit(r), color=GREY, alpha=0.10, lw=0)
     ax.plot(r, _rhocrit(r), color=ATOM, lw=lw)
     # the two regions are named where no measured curve runs: c_k >= 1 above the line on the left,
-    # c_k < 1 in the empty corner under the plateau on the right
-    ax.text(0.215, 0.80, r"$c_k\geq1$", fontsize=fs, color=ATOM, ha="left")   # clear of the markers (audit)
-    ax.text(0.985, 0.40, "$c_k<1$", fontsize=fs, color=ATOM, ha="right", va="center")  # right of the 64-step curve (audit)
+    # c_k < 1 inside the shaded region on the right
+    ax.text(0.207, 0.70, r"$c_k\geq1$", fontsize=fs, color=ATOM, ha="left", va="center")
+    ax.text(0.94, 0.45, "$c_k<1$", fontsize=fs, color=ATOM, ha="right", va="center")
     for S, c in STEPS.items():
         z = np.load(R / f"n3_steps_20261117/s{S}/sub500/q_per_sample.npz")
         on = frac_q(z) < 1 / 3
@@ -664,38 +667,44 @@ def fig_heun():
         rt = np.median((z["errt"][:, :-1] / z["nt1"][:, :-1])[on], axis=0)
         ax.plot(rk, rt, color=c, lw=0.6, alpha=0.6)
         ax.plot(rk, rt, ls="none", marker="o", ms=ms, color=c, zorder=3, mec="white", mew=0.3)
-        j = int(np.argmax(rt))                      # label each schedule above its first, highest point
-        y_lab = 1.10 if S == max(STEPS) else 1.035  # stagger the last label so neighbours never touch
-        # only the last label says "steps": at the 5.5 in width three "N steps" labels overlap
-        ax.text(rk[j] + 0.005, y_lab, f"{S} steps" if S == max(STEPS) else f"{S}", color=c, fontsize=fs,
-                ha="left", va="bottom")
-    ax.set_xlim(0.2, 0.95); ax.set_ylim(0, 1.16)
-    ax.set_yticks([0, 0.2, 0.4, 0.6, 0.8, 1.0])
+    ax.set_xlim(0.2, 0.95); ax.set_ylim(0, 1.08)
+    ax.set_xticks([0.25, 0.5, 0.75])
+    ax.set_yticks([0, 0.5, 1.0])
     ax.set_xlabel(r"step ratio $r_k$"); ax.set_ylabel(r"$\varrho$ at the predictor (median)")
     panel_title(ax, "b", r"contracts below $\varrho_{\rm crit}(r)$")
 
     ax = axes[2]
+    # (c) as the share that FAILS, c_k >= 1, on a log scale (figure audit 2026-12-06): on the share
+    # that certifies, 36 and 64 steps both sat on the 100% line and hid each other; failures of one
+    # to four samples out of about 960 now show, with 0 on a floor row below the log axis.
     ends = {}
+    sty = {18: "-", 36: (0, (4, 2)), 64: (0, (1, 1.2))}
+    FLOOR = 0.03
     for S, c in STEPS.items():
         z = np.load(R / f"n3_steps_20261117/s{S}/sub500/q_per_sample.npz")
         on = frac_q(z) < 1 / 3; sg = z["sigma"]; rk = sg[1:] / sg[:-1]
         rho = np.maximum(z["err"][:, :-1] / z["n1"][:, :-1], z["errt"][:, :-1] / z["nt1"][:, :-1])
         ka, th_ = np.abs((1 - rk) * (2 * rk - 1) / (2 * rk)), (1 - rk) / (2 * rk)
         ck = rk + ka * rho + th_ * rho * (rk + (1 - rk) * rho)
-        v = 100 * (ck[on] < 1).mean(0)
-        ax.semilogx(sg[:-1], v, color=c, lw=lw, marker="o" if S == 18 else None, ms=ms, mec="white", mew=0.3,
-                    ls="-" if S == 18 else ("--" if S == 36 else ":"))
+        v = 100 * (ck[on] >= 1).mean(0)
+        vp = np.where(v > 0, v, FLOOR)
+        ax.plot(sg[:-1], vp, color=c, lw=lw, ls=sty[S])
+        # markers only where some sample fails; the floor row is the line alone
+        ax.plot(sg[:-1][v > 0], v[v > 0], ls="none", color=c, marker="o", ms=ms, mec="white", mew=0.3)
         ends[S] = (sg[:-1], v)
-    s18, v18 = ends[18]
-    ax.text(0.5, 106, "36 and 64 steps", color=STEPS[36], fontsize=fs, ha="center", va="bottom")
-    # "18 steps" in the empty area left of (before) the drop, clear of the line
-    k = int(np.argmin(v18 > 50))
-    ax.text(s18[k] * 3.0, 40, "18 steps", color=STEPS[18], fontsize=fs, ha="right", va="center")
-    ax.set_xlim(100, 0.0015); ax.set_ylim(-4, 118)
-    ax.set_yticks([0, 25, 50, 75, 100])
-    ax.set_xlabel(r"noise level $\sigma_k$"); ax.set_ylabel(r"samples with $c_k<1$ (%)")  # on-atom: caption
-    panel_title(ax, "c", "more steps certify every step")
-    fig.tight_layout(w_pad=1.0)
+    ax.set_xscale("log"); ax.set_yscale("log")
+    ax.set_xlim(100, 0.0015); ax.set_ylim(0.02, 180)
+    ax.set_xticks([100, 1, 0.01]); ax.set_xticklabels(["100", "1", "0.01"]); ax.minorticks_off()
+    ax.set_yticks([FLOOR, 0.1, 1, 10, 100]); ax.set_yticklabels(["0", "0.1", "1", "10", "100"])
+    ax.axhspan(0.02, 0.05, color="0.93", lw=0, zorder=0)
+    ax.set_xlabel(r"noise level $\sigma_k$"); ax.set_ylabel(r"samples with $c_k\geq1$ (%)")  # on-atom: caption
+    panel_title(ax, "c", "more steps certify")
+    # One key for the step counts of (b) and (c), above the two panels (the direct labels sat on the data).
+    hs = [Line2D([], [], color=STEPS[S], lw=lw, ls=sty[S], marker="o", ms=ms, mec="white", mew=0.3)
+          for S in STEPS]
+    from scripts.figures.figstyle_paperB import legend_strip
+    legend_strip(fig, hs, [f"{S} steps" for S in STEPS], y_top=H - 0.02,
+                 x_center=(lefts[1] + lefts[2] + pw) / 2, handlelength=2.4, columnspacing=1.8)
     save(fig, "fig_heun.pdf")
 
 
@@ -736,9 +745,9 @@ def fig_image_training():
             imgs = [row[0]] + [row[c] for c in comp] + [row[7]]
             for j, (xx, im) in enumerate(zip(xs, imgs)):
                 fr = LIGHT if j == 0 else (ATOM if j == len(imgs) - 1 else LEARNED)
-                tile(axes_in(fig, xx, y, s, s), im, fr, 0.7)
+                tile(axes_in(fig, xx, y, s, s), im, fr, 1.0)
             fig.text((x0 - 0.06) / W, (y + s / 2) / H, f"{it:,}".replace(",", r"$\,$") + "\n"
-                     + rf"tr ${tr[it]:.3g}$", ha="right", va="center", fontsize=fs, linespacing=1.0)
+                     + f"tr {tr[it]:.3g}", ha="right", va="center", fontsize=fs, linespacing=1.0)
     save(fig, "fig_image_training.pdf", dpi=300)
 
 
@@ -757,7 +766,7 @@ def fig_image_class():
     # and labelled where no curve runs. Panel (a) spans the height of the grids, and the grids end at the
     # printed width, so nothing is rescaled when the figure is set at \textwidth.
     W = FULL_W
-    s, g, gx, gb = 0.36, 0.022, 0.05, 0.1
+    s, g, gx, gb = 0.345, 0.02, 0.05, 0.1         # fits the printed height of 3.35 in
     fs = 7.0
     hd = 0.3                                    # header row above the grids
     H = hd + 2 * len(conds) * (s + g) - g + gb + 0.04
@@ -772,14 +781,14 @@ def fig_image_class():
             0.4: dict(lw=0.9, marker="s", ms=3.2, mfc="white", mec=LEARNED, mew=0.9)}
     # (a) as tall as the (b) block (audit 2026-12-03: the full-height panel was sparse)
     y_ax = ytop - (len(conds) - 1) * (s + g)
-    ax = axes_in(fig, 0.48, y_ax, x0 - 0.62 - 0.48, ytop + s - y_ax)
+    ax = axes_in(fig, 0.6, y_ax, x0 - 0.52 - 0.6, ytop + s - y_ax)
     ax.axhline(pop, color=GREY, ls="--", lw=1.0)
-    ax.text(7.0e4, pop * 1.03, f"within-class scatter {pop:.0f}", fontsize=fs, color=GREY, va="bottom",
-            ha="right")
+    ax.annotate(f"within-class scatter {pop:.0f}", (7.0e4, pop), xytext=(0, 2.5), textcoords="offset points",
+                fontsize=fs, color=GREY, va="bottom", ha="right")
     for h, m in met.items():
         ax.plot(m["iter"], m["trace_cov_mean"], color=LEARNED, **hsty[h])
         # labelled at the first checkpoint, where the two curves are far apart (they meet at the last)
-        label(ax, m["iter"][0], m["trace_cov_mean"][0], f"h = {h:g}", LEARNED, dx=6 if h == 0.4 else 0,
+        label(ax, m["iter"][0], m["trace_cov_mean"][0], f"$h={h:g}$", LEARNED, dx=6 if h == 0.4 else 0,
               dy=0 if h == 0.4 else -6, va="center" if h == 0.4 else "top", fs=fs)
     ax.set_xscale("log"); ax.set_ylim(0, 1100)
     ax.set_xlabel("training iteration"); ax.set_ylabel("trace of covariance\nof completions", linespacing=0.95)
@@ -793,12 +802,12 @@ def fig_image_class():
             imgs = [row[0]] + [row[c] for c in comp] + [row[7]]
             for j, (xx, im) in enumerate(zip(xs, imgs)):
                 fr = LIGHT if j == 0 else (ATOM if j == len(imgs) - 1 else LEARNED)
-                tile(axes_in(fig, xx, y, s, s), im, fr, 0.7)
+                tile(axes_in(fig, xx, y, s, s), im, fr, 1.0)
             if r == 0:
                 fig.text((x0 - 0.08) / W, (y + s) / H, f"({'bc'[b]})", fontweight="bold", ha="right",
                          va="top", fontsize=plt.rcParams["axes.titlesize"])
                 fig.text((x0 - 0.08) / W, (y + s / 2 - (len(conds) - 1) * (s + g) / 2 - 0.05) / H,
-                         f"h = {h:g}", ha="right", va="center", fontsize=fs, color="#222222", rotation=90)
+                         f"$h={h:g}$", ha="right", va="center", fontsize=fs, color="#222222", rotation=90)
     yh = ytop + s + 0.04
     fig.text((xs[0] + s / 2) / W, yh / H, "observed", ha="center", va="bottom", fontsize=fs)
     fig.text((xs[1] + xs[len(comp)] + s) / 2 / W, yh / H, "six completions at iteration 60$\\,$000",
@@ -817,7 +826,8 @@ ALL = {"intuition": fig_intuition, "unrolled": fig_unrolled_learned, "landscape"
 CURRENT = ("heun", "image_training", "image_class")
 
 if __name__ == "__main__":
-    use_paper_style()
+    from scripts.figures.figstyle_paperB import use_paperB_style
+    use_paperB_style()
     for name in (sys.argv[1:] or CURRENT):
         if name not in CURRENT and "FIGOUT" not in os.environ:
             OUT = Path("figures_out")

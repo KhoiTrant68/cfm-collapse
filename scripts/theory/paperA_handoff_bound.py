@@ -1,4 +1,4 @@
-"""Post-handoff error bound for the CIFAR-10 guided label averages (paper A, item S6 / R1-Q3).
+"""Post-handoff error bound for the CIFAR-10 guided label averages (panel item S6 / R1-Q3).
 
 For every archived pair handoff (the six groups replayed by replay_cifar_composition.py) this
 script integrates, from the stored handoff state (tau_h, q_h), the reduced profile variable

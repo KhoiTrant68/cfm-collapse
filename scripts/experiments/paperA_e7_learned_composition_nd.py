@@ -1,4 +1,4 @@
-"""Learned guided label averaging in d dimensions (paper A, Table tab:learned-composition-nd; panel item S3).
+"""Learned guided label averaging in d dimensions (Table tab:learned-composition-nd; panel item S3).
 
 RECONSTRUCTION. The script that wrote results/learned_composition_nd_20261125 is not in the repository
 (main.tex TODO "R7 runs"). This file rebuilds it from scripts/theory/learned_composition.py (1-D) and

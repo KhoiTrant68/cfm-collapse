@@ -27,7 +27,13 @@ scripts import `figstyle` as a sibling, so run them as files.
 ## Paper figures and their scripts
 
 Each figure the papers include is written by exactly one script (`bash scripts/figures/build_all.sh`
-redraws all of them; CPU only, a few minutes).
+redraws all of them; CPU only, a few minutes). With `FIGCHECK=1` it also runs `figcheck.py` on each
+script: text that overlaps other text, a legend or label on plotted data, or text off the canvas
+fails the build; then `pdf_textcheck.py` checks the finished PDFs (word boxes from
+`pdftotext -bbox-layout` against each other and against a text-free Ghostscript rendering), which
+also covers the TikZ figures; run it with `--figures-only` on a built paper
+(`submit/pdf/*.pdf`) to check every figure as printed, in the host class's fonts. Figures are drawn at a fixed width (5.5 in, the phase diagram 3.6 in) without a
+tight bounding box, so they print at the size they are drawn.
 
 | Paper | Figure (`<paper>/figures/`) | Script (`scripts/figures/`) |
 |---|---|---|

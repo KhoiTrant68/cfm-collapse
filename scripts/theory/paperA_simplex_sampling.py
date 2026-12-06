@@ -1,4 +1,4 @@
-"""Larger samples for the simplex rows of Table 7 at 1.1 and 2 w_c (paper A, item S5).
+"""Larger samples for the simplex rows of Table 7 at 1.1 and 2 w_c (panel item S5).
 
 Same protocol as spectral_criterion_check.py (RK4 to t = 1/2, then RK45 rtol 1e-8 in the fast
 time), with independent chunks of 2048 Gaussian sources (seeds 20261203 + k). A source is counted

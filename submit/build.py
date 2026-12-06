@@ -9,6 +9,7 @@ Targets (each written to submit/<name>/, PDF copied to submit/pdf/<name>.pdf):
   B_tmlr     paper B, anonymous, full-length TMLR layout (the former B_neurips)
   A_iclr, B_iclr  papers A and B, anonymous, in the ICLR 2027 layout (iclr2027_conference.sty);
              replace the .sty/.bst with the ICLR 2028 files when they are released
+  A_icml     paper A, anonymous, ICML 2027 layout (icml2027.sty/.bst, two columns, 8-page main body)
   supp_A, supp_B  anonymised code supplements (zip): the scripts each paper names, the
              results/ folders they read (no checkpoints or logs) and a README to run them
 
@@ -34,9 +35,9 @@ PDF_DIR = OUT / "pdf"
 
 PAPER_FILES = ["main.tex", "math_commands.tex", "refs.bib", "tmlr.sty", "tmlr.bst",
                "fancyhdr.sty", "natbib.sty", "iclr2027_conference.sty", "iclr2027_conference.bst",
-               "neurips_2026.sty", "neurips_checklist.tex"]
+               "icml2027.sty", "icml2027.bst", "neurips_2026.sty", "neurips_checklist.tex"]
 # Style files of each layout; a package carries only those of its own layout.
-VENUE_FILES = {"tmlr": ("tmlr.",), "iclr": ("iclr2027_conference.",),
+VENUE_FILES = {"tmlr": ("tmlr.",), "iclr": ("iclr2027_conference.",), "icml": ("icml2027.",),
                "neurips": ("neurips_2026.", "neurips_checklist.")}
 
 # Strings that must never reach a reviewer or the public source.
@@ -119,12 +120,20 @@ def edit_iclr(text):
     return "\\def\\iclrversion{}\n" + text
 
 
+def edit_icml(text):
+    # main.tex switches to icml2027.sty (and its .bst), two columns and the 8-page main body when
+    # \icmlversion is defined; it also sets \iclrtrue, so the ICLR \moveblock moves apply, plus
+    # the ICML-only \icmlmoveblock moves.
+    return "\\def\\icmlversion{}\n" + text
+
+
 TARGETS = {
     "A_tmlr": {"src": "paper_theory", "edit": None, "anon": True, "zip": False},
     "A_arxiv": {"src": "paper_theory", "edit": edit_A_arxiv, "anon": False, "zip": True},
     "B_neurips": {"src": "paper_mechanism", "edit": edit_neurips, "anon": True, "zip": False},
     "B_tmlr": {"src": "paper_mechanism", "edit": None, "anon": True, "zip": False},
     "A_iclr": {"src": "paper_theory", "edit": edit_iclr, "anon": True, "zip": False},
+    "A_icml": {"src": "paper_theory", "edit": edit_icml, "anon": True, "zip": False},
     "B_iclr": {"src": "paper_mechanism", "edit": edit_iclr, "anon": True, "zip": False},
 }
 
@@ -144,7 +153,7 @@ def build_paper(name, notes):
         shutil.rmtree(dst)
     dst.mkdir(parents=True)
     # Each package carries only its own venue's style files (the latexmk shim lists every file it saw).
-    layout = name.rsplit("_", 1)[1] if name.endswith(("_iclr", "_neurips")) else "tmlr"
+    layout = name.rsplit("_", 1)[1] if name.endswith(("_iclr", "_icml", "_neurips")) else "tmlr"
     skip = tuple(p for k, ps in VENUE_FILES.items() if k != layout for p in ps)
     for f in [f for f in PAPER_FILES if not f.startswith(skip)]:
         if f.startswith(VENUE_FILES["neurips"]) and not (src / f).exists():
@@ -284,7 +293,10 @@ RES_OMIT = {
                 "scripts/theory/learned_composition.py"),
                ("paperA_e7_20261203/offsupport_sscd/cifar2000_seed*.npz",
                 "the per-seed draws of 2000 CIFAR-10 training images as arrays (25 MB each)",
-                "scripts/experiments/paperA_e7_offsupport_sscd.py")],
+                "scripts/experiments/paperA_e7_offsupport_sscd.py"),
+               ("paperA_proofs_20261203/cifar2000_seed0.npz",
+                "the 2000-image CIFAR-10 instance of the handoff bound as an array (36 MB)",
+                "scripts/theory/paperA_cifar_instance.py")],
     "supp_B": [("paperB_20261201/reference_sets/cifar10_test.npz",
                 "the 10,000 CIFAR-10 test images as an array (123 MB)",
                 "scripts/mechanism/prepare_e1.py"),

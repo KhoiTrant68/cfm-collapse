@@ -158,10 +158,11 @@ the share of samples that reach the nearest reference image of the network's own
 the exact posterior at noised test images concentrates, and landing comes much later; the
 $1000$-image model reaches its last images later than that range, and the memorising $500$-image
 model lands from every swap level. Table~\ref{tab:seen-unseen} and Figure~\ref{fig:seen-unseen} give
-the same readouts against unseen images. Blue: the exact posterior over the training images of a
+the same readouts against unseen images. Top row: the exact posterior over the training images of a
 class, share of noised test points whose largest weight is at least $1/2$ (dark) or $0.9$ (light),
 and share of noised training images whose weight on that image is at least $1/2$ (dotted), for the
-training set of each model. Circles: share of net$\to$exact endpoints on the nearest training image
+training set of each model; the dashed line, carried into the bottom row, is where half of the test
+points reach a largest weight of $1/2$ ($\sigma\approx3.8$, $6.4$ and $7.5$). Bottom row, circles: share of net$\to$exact endpoints on the nearest training image
 of the network's own sample ($=$L). Squares: share of exact$\to$net endpoints on a training image
 (landing). Eight swap levels $s$, drawn at $\sigma=s$ (the exact field takes over at the first
 schedule level at or below $s$), $500$ latents per model, Wilson $95\%$ intervals. (a)~Public model,
@@ -183,13 +184,15 @@ held-out test: the same swaps with the exact field built from as many images the
 Only the seen-minus-unseen difference is specific to the training set. On class-conditional EDM
 models of CIFAR-10 with a deterministic sampler, models trained here on $500$ to $2000$ images
 ($10$\,Mimg, no augmentation) land on their training images from every swap level, but on unseen
-images only from $\sigma\approx0.15$ to $0.23$, including a $2000$-image model half of whose own
+images only from $\sigma\approx0.14$ to $0.23$, including a $2000$-image model half of whose own
 samples are new. For the public model (all $50000$ images, $200$\,Mimg, augmentation) we detect no
-difference: every paired seen-minus-unseen difference in which image is reached lies within $\pm0.08$
-($95\%$ intervals), the level from which half of its samples land is $\sigma\approx0.56$ for both
-sets, and five disjoint seen subsets, a deduplicated test set and a copy-detection feature space give
-the same result. The two groups differ in training recipe as well as in size, so we attribute the
-contrast to neither alone.
+difference in pixel space: every paired seen-minus-unseen difference in which image is reached lies
+within $\pm0.08$ ($95\%$ intervals), the level from which half of its samples land is
+$\sigma\approx0.56$ for both sets, and five disjoint seen subsets and a deduplicated test set give
+the same result. In a copy-detection feature space a small seen-higher landing difference remains
+($+0.10$ at $\sigma=1$, against $+0.93$ for the $2000$-image model). A model trained with the subset recipe on all $50000$ images behaves like the public
+model, so on these models the contrast follows the training-set size rather than the training
+length or augmentation.
 \end{abstract}
 
 % ==========================================================================
@@ -207,79 +210,62 @@ Trained models do not always do so. They copy training images in some settings
 others. On CIFAR-10, a class-conditional EDM model trained on $500$ images returns a training image
 for about $96\%$ of its samples, and the public model trained on all $50000$ images for none
 (Section~\ref{sec:edm}). Because the exact field always copies, a sample that is not a copy must
-come from the error of the learned field. \ificlr This paper asks how much of where a sampler
-lands, and at what point of sampling, is specific to the images it was trained on.\else This paper
-asks which property of that error decides whether a trajectory lands on a training image, and at
-what point of sampling the outcome is fixed.\fi
+come from the error of the learned field. This paper asks how much of where a sampler lands, and
+at what point of sampling, is specific to the images it was trained on.
 
 \ificlr\testfigure\fi
-\moveblock{introwhy}{The answer matters in three places. For the study of generalisation, it says which part of the
-learned field must depart from the exact one for a model to produce new images. For privacy audits
-by a party that holds the training set, it says what to measure along a trajectory to explain a
-copy. For methods that reduce copying, it suggests at which noise levels such a method could act,
-although we do not test any such method here.
+\moveblock{introwhy}{The answer matters in three places. For the study of generalisation, it separates what a model
+owes to its training images from what any denoiser near a dense set of images does. For privacy
+audits by a party that holds the training set, it gives the noise level at which the training set
+starts to matter. For methods that reduce copying, it suggests at which noise levels such a method
+could act, although we do not test any such method here.
 
-}\ificlr
-Hybrid samplers that swap a trained denoiser for the exact one already describe sampling as an early
+}Hybrid samplers that swap a trained denoiser for the exact one already describe sampling as an early
 decision about which image, followed by a late one about whether it is reached
 \citep{biroli2024dynamical,bertrand2025closed,liu2025navigation,dodson2026calm}. Those readouts are
 computed against the training images. A sampler that does not memorise also converges towards the
 nearest of many nearby images, so the same readout can appear on any dense set of images. Our
 contribution is a held-out test for these readouts. On CIFAR-10 the exact field can be evaluated, so
 we swap the trained denoiser for it at a level $s$ of the noise schedule, in both directions
-(Figure~\ref{fig:test}), with the exact field built once from the training images and once from
-equally many images the model never saw. Only the seen-minus-unseen difference says something about
-the training set.
+(\ificlr Figure~\ref{fig:test}\else Figures~\ref{fig:overview} and~\ref{fig:test}\fi), with the
+exact field built once from the training images and once from equally many images the model never
+saw. Only the seen-minus-unseen difference says something about the training set.
 
 The test is informative on the models that memorise. Models trained here on $500$ images reach the
 training image nearest to their own sample from a swap at $\sigma=5$ for $93\%$ of samples, against
 $45\%$ for unseen images, and land on training images from every swap level but on unseen ones only
 from $s\approx0.15$. A $2000$-image model, half of whose own samples are new, also lands on its
 training images from every swap level, against $s\approx0.23$ for unseen ones. On the public model
-the test detects no difference, as earlier evidence that generalising models depend little on which
+the test detects no difference in pixel space, as earlier evidence that generalising models depend little on which
 images they saw predicts \citep{kadkhodaie2024generalization,zhang2024emergence}: every paired
 difference lies within $\pm0.08$, and half of the samples land from $s\approx0.56$ for both sets. For
-this model, what looks like an early choice and a late landing is what the sampler does near any
-dense set of images. The subset and public models also differ in training length and augmentation,
-so the contrast between them is one of models, not of training-set size alone.
-\else
-Our main result is a landing condition for one trajectory at a time
-(Theorem~\ref{thm:relerr}). Let $n_t$ be the distance from the state to a training image $a$, and
-$e_t$ the distance from the network's predicted clean image to the exact posterior mean. If $e_t$
-stays below $\bar\varrho\,n_t$ for a constant $\bar\varrho<1$, up to terms that vanish at the end,
-the trajectory reaches $a$. The condition is relative: the error may be large while the state is
-far from the image, as long as it shrinks in proportion to the distance. The radial ratio shows
-whether the prediction pulls the state toward $a$. It is the length of the predicted image's
-offset from $a$ along the direction of the state's offset, divided by the state's distance $n_t$.
-Below one, the prediction pulls the state toward $a$; at one, it does not. If the ratio approaches one fast enough, the
-trajectory does not land. A small regression loss does not give this control, because the loss
-averages the error over the training law and not along the sampler's path
-(Proposition~\ref{prop:loss-no-certificate}).
+this model, the early agreement with the nearest image and the late landing that swaps against
+training images show are what the sampler does near any dense set of images. The subset and public
+models also differ in training length and augmentation; a model trained with the subset recipe on
+all $50000$ images removes that difference and shows no seen-minus-unseen gap either, while a second
+$2000$-image training run reproduces the first.
+\ificlr\else
 
-At the level of a model, sampling makes two decisions, much as a flight first picks its airport
-and only later touches down. Early on, the trajectory settles which training image it is heading
-for. Whether it lands on that image depends on the late field and on the state it reaches; for a
-single trajectory of a model that memorises, the outcome can already be fixed above $\sigma=5$
-(Appendix~\ref{app:relerr-exp}), so the second decision is a statement about models, not about every
-trajectory. To see this on real models, we swap the
-trained denoiser of EDM models for the exact one at a level $s$ of the noise schedule
-(Figure~\ref{fig:overview}). Running the network first and the exact field below $s$ shows when the
-image is settled. Running the exact field first and the network below $s$ shows whether the network
-lands from the state it is handed. We build the exact field from training images and, as a control,
-from equally many images the model never saw; only the difference between the two is specific to
-the training set. On models that memorise the difference is large in both directions. On the public
-model it is absent: its early choice and its late landing are the same for unseen images, so they
-describe a denoiser near any image, not its training set. Figure~\ref{fig:intuition} shows one latent
-sampled by two models, and Figure~\ref{fig:mechanism} shows the landing condition in one dimension.
+Sections~\ref{sec:theory} and~\ref{sec:transfer} give supporting theory in flow-matching notation.
+Theorem~\ref{thm:relerr} states, for one trajectory at a time, which property of the learned field's
+error landing requires. Let $n_t$ be the distance from the state to a training image $a$, and $e_t$
+the distance from the network's predicted clean image to the exact posterior mean. If $e_t$ stays
+below $\bar\varrho\,n_t$ for a constant $\bar\varrho<1$, up to terms that vanish at the end, the
+trajectory reaches $a$; if the radial ratio, the pull of the prediction toward $a$ relative to
+$n_t$, approaches one fast enough, it does not. A small regression loss does not give this control,
+because the loss averages the error over the training law and not along the sampler's path
+(Proposition~\ref{prop:loss-no-certificate}). The theory names the quantities we measure along the
+sampler's trajectories (Section~\ref{sec:contraction}); no experiment here tests it.
+Figure~\ref{fig:intuition} shows one latent sampled by two models, and Figure~\ref{fig:mechanism}
+shows the landing condition in one dimension.
 \fi
 
 \moveblock{overviewfig}{\begin{figure}[t]
 \centering
 \IfFileExists{figures/tikz/overview.tex}{\resizebox{\textwidth}{!}{\input{figures/tikz/overview.tex}}}{\fbox{overview schematic pending}}
-\caption{Overview of the paper. Noise enters EDM's deterministic sampler, which calls the
-denoiser $D_\theta(x;\sigma)$ at every noise level $\sigma$. Three marks on the noise axis, drawn
-against five levels of the $18$-step schedule ($\sigma=80$, $5.3$, $1.9$, $0.59$ and $0.002$),
-organise the results. First, the state comes to lie near the reference image nearest to the
+\caption{Overview of the paper. (a) Noise enters EDM's deterministic sampler, which calls the
+denoiser $D_\theta(x;\sigma)$ once at each of the $18$ noise levels (one square per call, from
+$\sigma=80$ to $0.002$). Three marks on this axis organise the results. First, the state comes to lie near the reference image nearest to the
 network's sample: on the public model net$\to$exact reaches that image ($=$L) for half of the
 trajectories from the swap level $s\approx2.5$ and for about $90\%$ from $\sigma\approx1$ (against all
 $5000$ training images per class), and equally for unseen images at equal reference density
@@ -287,8 +273,8 @@ $5000$ training images per class), and equally for unseen images at equal refere
 from $\sigma\approx1$ on, the distance from $D_\theta$ to the nearest training image tells which
 samples will copy (Section~\ref{sec:contraction}). Third, over the late levels $\sigma\le0.59$ the
 state itself reaches the image if its relative error $\varrho=e/n$ stays below a constant
-$\bar\varrho<1$ (Theorem~\ref{thm:relerr}). Right: a swap at level $s$ uses one field above $s$ and
-the other below. Net$\to$exact shows which reference image is reached; exact$\to$net shows whether
+$\bar\varrho<1$ (Theorem~\ref{thm:relerr}). (b) A swap at level $s$ (drawn at mark 1) uses one
+field above $s$ and the other from $s$ on, on the same axis. Net$\to$exact shows which reference image is reached; exact$\to$net shows whether
 the network lands from the state it is handed. Each swap is run with the exact field built from the
 training images (seen) and from as many held-out images (unseen); the readout is their difference.}
 \label{fig:overview}
@@ -305,9 +291,8 @@ second is the exact field's prediction $m^\star(x)$ from the same state. There i
 noise level from $\sigma=5.3$ on; the last column is the output and its nearest training image.
 Frames are vermillion (network), blue (exact field) or black where the tile is that training image
 (closer to it than a third of its distance to the output's second-nearest one). The exact
-prediction settles on the training image at $\sigma=1.9$ for the public model and before
-$\sigma=5.3$ for the other: the image is settled early. The public network's prediction never
-reaches it, and the output is a new image ($d_1/d_2=0.94$, with $d_1\le d_2$ the distances to the
+prediction reaches the training image at $\sigma=1.9$ for the public model and before
+$\sigma=5.3$ for the other. The public network's prediction never reaches it, and the output is a new image ($d_1/d_2=0.94$, with $d_1\le d_2$ the distances to the
 two nearest training images). The $500$-image model's prediction is that training image from
 $\sigma=5.3$ on, and the output copies it ($d_1/d_2=0.04$). Over $500$ latents per model, the swap
 readouts against training and against unseen images are in Figure~\ref{fig:seen-unseen}.}
@@ -316,48 +301,39 @@ readouts against training and against unseen images are in Figure~\ref{fig:seen-
 
 \paragraph{Contributions.}
 \begin{itemize}\itemsep1pt
-\ificlr
-\item \emph{A held-out test for denoiser swaps} (Sections~\ref{sec:setting} and~\ref{sec:swap}).
-  Building the exact field from training images and from as many unseen images separates what a
-  swap readout owes to the training set from what any denoiser near a dense set of images would
-  show. Earlier hybrid samplers \citep{bertrand2025closed,liu2025navigation,dodson2026calm} use the
-  training images only.
+\item \emph{A held-out test for denoiser swaps} (\ificlr Sections~\ref{sec:setting}
+  and~\ref{sec:swap}\else Section~\ref{sec:swap}\fi). Building the exact field from training images
+  and from as many unseen images separates what a swap readout owes to the training set from what
+  any denoiser near a dense set of images would show. Earlier hybrid samplers
+  \citep{bertrand2025closed,liu2025navigation,dodson2026calm} use the training images only.
 \item \emph{Where the training set matters} (Table~\ref{tab:seen-unseen}). On the subset models it
   matters from the highest swap level: the $500$-image models reach and land on their training
   images from $\sigma=5$, and the $2000$-image model, half of whose samples are new, lands on its
-  training images from every swap level. Paired intervals, two latent seeds and two $500$-image
-  training runs come with each number.
+  training images from every swap level. Every number comes with a paired interval, the $500$- and
+  $2000$-image models with two training runs each; a second latent seed is in Appendix~\ref{app:swap-rep}.
 \item \emph{An expected null, checked} (Table~\ref{tab:public-checks}). On the public model no
-  seen-minus-unseen difference is detected at a resolution of about $7$ points, across five
-  disjoint seen subsets, a deduplicated unseen set, four copy criteria and a copy-detection feature
-  space. A per-trajectory landing condition, stated and proved in the appendix
-  (Theorem~\ref{thm:relerr}), names the quantities we measure; no experiment here tests it.
-\else
-\item \emph{Choice and landing, with a training-set control} (Sections~\ref{sec:swap}--\ref{sec:contraction}).
-  Swapping the trained denoiser for the exact field built from training images, and from as many
-  unseen images, shows that models that memorise settle on and land on their training images from
-  $\sigma=5$, while the public model settles the nearest image by $\sigma\approx1$ and lands late for
-  unseen images as for training images.
-\item \emph{A landing condition} (Theorem~\ref{thm:relerr}). A trajectory lands on a training image
-  if its error stays a fixed fraction below its distance to it, and not if the radial ratio tends
-  to one fast enough; our measurements do not test it.
-\item \emph{What the loss cannot certify} (Theorem~\ref{thm:transfer},
-  Proposition~\ref{prop:loss-no-certificate}). The endpoint misses its image by at most the
-  limiting scaled field error, and a small regression loss does not control that error.
-\item \emph{Collapse in trained networks} (Section~\ref{sec:exp1}). Under hard conditioning, networks
-  from small MLPs to a $35.75$M-parameter U-Net approach the exact endpoint late in training.
+  seen-minus-unseen difference is detected in pixel space at a resolution of about $7$ points, across
+  five disjoint seen subsets, a deduplicated unseen set and four copy criteria; in a copy-detection
+  feature space a small seen-higher landing difference remains.\ificlr{} A per-trajectory landing condition, stated and proved in the appendix
+  (Theorem~\ref{thm:relerr}), names the quantities we measure; no experiment here tests it.\fi
+\ificlr\else
+\item \emph{Supporting theory} (Sections~\ref{sec:transfer} and~\ref{sec:exp1}). A landing condition
+  for one trajectory at a time (Theorem~\ref{thm:relerr}), a bound on how far the endpoint misses its
+  image (Theorem~\ref{thm:transfer}), which a small regression loss does not control
+  (Proposition~\ref{prop:loss-no-certificate}), and, under hard conditioning, networks from small MLPs
+  to a $35.75$M-parameter U-Net that approach the exact endpoint late in training. Our measurements
+  do not test the theorems.
 \fi
 \end{itemize}
 Applied to two published protocols, the test confirms one reading and qualifies the other
 (Section~\ref{sec:swap}): the copies of the model exchange of \citet{dodson2026calm} are specific to the
 training images, while the copies a hybrid sampler produces on the public model once the exact field
 runs past $t\approx0.6$ \citep{bertrand2025closed} appear equally for unseen images. We do not claim a
-better detector of memorisation. The distance from the denoiser output to the
-nearest training image already tells which samples copy at $\sigma\approx1$ (AUC $0.988$ at
-$\sigma=1.09$ on the $2000$-image model), at least as well as the late contraction ($0.983$); as a
-sampling-time flag it is untested. The theory is conditional.
-It names what a measurement of the learned field must show, and it needs the exact field, which only
-a party holding the training set can evaluate. The inductive biases of trained denoisers, such as
+better detector of memorisation: the distance from the denoiser output to the nearest training
+image already tells which samples copy at $\sigma\approx1$ (AUC $0.988$ at $\sigma=1.09$ on the
+$2000$-image model), at least as well as the late contraction ($0.983$); as a sampling-time flag it
+is untested. The theory is conditional: it names what a measurement of the learned field must show,
+and it needs the exact field, which only a party holding the training set can evaluate. The inductive biases of trained denoisers, such as
 geometry-adaptive bases \citep{kadkhodaie2024generalization} and locality
 \citep{kamb2024creativity,niedoba2024mechanistic}, are candidate forms of the late error that
 prevents landing; we do not test them. Proofs are in Appendices~\ref{app:transfer}
@@ -380,11 +356,11 @@ emerges late in training, on a time scale that grows with the training set
 \paragraph{Collapse times.} For the exact empirical score, \citet{biroli2024dynamical} derive a
 speciation time, when the trajectory commits to a class, and a later collapse time, when it falls
 into the attractor of one training image, which it then reaches. Our models are class-conditional,
-so our first decision corresponds to the collapse: on the public model it falls at or near the
-levels where the exact posterior at noised test images concentrates on one image
-(Appendix~\ref{app:relerr-exp}, Figure~\ref{fig:posterior}). The level at which the image is chosen
-is thus close to what this concentration predicts, and we do not claim it as new. Our control shows
-that on the public model the same level is reached for images it never saw.
+so the collapse is the relevant time: on the public model, agreement with the nearest reference
+image rises at or near the levels where the exact posterior at noised test images concentrates on
+one image (Appendix~\ref{app:relerr-exp}, Figure~\ref{fig:posterior}). This level is thus close to
+what posterior concentration predicts, and we do not claim it as new. The held-out test shows that
+the public model reaches it equally for images it never saw.
 
 \paragraph{Which images a model saw.} Generalising diffusion models depend little on which training
 images they saw: networks trained on disjoint halves of a dataset produce nearly the same image from
@@ -392,8 +368,9 @@ the same noise \citep{kadkhodaie2024generalization}, and different architectures
 map the same noise to the same image \citep{zhang2024emergence}. Phase-transition and Gaussian-score
 accounts explain which features are fixed at which noise level from the data distribution alone
 \citep{sclocchi2025phase,wang2024unreasonable}. These results predict our public-model outcome: a
-model that does not memorise should treat its training images and unseen images alike. The control
-below confirms this prediction and measures where, and by how much, models that memorise depart from it.
+model that does not memorise should treat its training images and unseen images alike. The
+held-out test confirms this prediction and measures where, and by how much, models that memorise
+depart from it.
 
 \paragraph{Hybrid samplers and membership inference.} \citet{bertrand2025closed} and
 \citet{liu2025navigation} run the exact field first and the network afterwards, our exact$\to$net
@@ -405,10 +382,13 @@ the held-out test. Comparing a model on training images and on held-out
 images is the standard baseline of membership inference \citep{carlini2022membership}, including
 reconstruction-based attacks on diffusion models
 \citep{matsumoto2023membership,duan2023secmi,kong2024pia} and train/held-out denoising gaps
-\citep{kaiser2026structural}. What the swaps add to that comparison is a noise level: with the exact
-field built from seen and from unseen images, they locate, level by level, at which point of
-sampling the training set starts to matter. Appendix~\ref{app:moved-related} gives the extended
-related work, including detection and mitigation of memorisation and error bounds.
+\citep{kaiser2026structural}, and \citet{sesmat2026leaks} characterise membership signals along the
+flow-matching interpolation path. What the swaps add to that comparison is a noise level along the
+sampler's own trajectory: with the exact field built from seen and from unseen images, they locate,
+level by level, at which point of sampling the training set starts to matter. All works cited here,
+including the 2026 preprints, appeared before this submission and are treated as prior work.
+Appendix~\ref{app:moved-related} gives the extended related work, including detection and
+mitigation of memorisation and error bounds.
 \fi
 \moveblock{relatedfull}{%
 \paragraph{The exact field memorises; trained networks depart from it.} The empirical minimiser
@@ -432,10 +412,11 @@ into the attractor of one training image, which it then reaches; they measure th
 DDPM U-Nets with $200$ or $2000$ training images, few enough that the networks reproduce them.
 \citet{raya2023ssb} observe on trained models that two individual samples split significantly later
 than the first transition, and \citet{li2024critical} bound, under a perfect score
-and for mixtures of strongly log-concave densities, the windows of noise levels in which features of the sample are decided. Our models are class-conditional, so our
-first decision corresponds to the collapse; on the public model it falls at or near the levels where
+and for mixtures of strongly log-concave densities, the windows of noise levels in which features
+of the sample are decided. Our models are class-conditional, so the collapse is the relevant time:
+on the public model, agreement with the nearest reference image rises at or near the levels where
 the exact posterior at noised test images concentrates on one image (Appendix~\ref{app:relerr-exp},
-Figure~\ref{fig:posterior}), and it is the same for images the network never saw
+Figure~\ref{fig:posterior}), and equally for images the network never saw
 (Table~\ref{tab:seen-unseen}). Memorisation
 emerges late in training, on a time scale that grows with the training set
 \citep{bonnaire2025why,favero2025bigger}, in line with the late collapse of the conditional variance during training (Section~\ref{sec:exp1}; a collapse in training time, not the collapse time of a sampling trajectory)
@@ -544,17 +525,18 @@ trajectory at a time, under which a learned trajectory lands on a training image
 (Theorem~\ref{thm:relerr}). We use it only to name the quantities we measure; no experiment of this
 paper tests it.
 
-\paragraph{Swaps and the held-out control.} Because \eqref{eq:exact-short} can be evaluated on
+\paragraph{Swaps and the held-out test.} Because \eqref{eq:exact-short} can be evaluated on
 CIFAR-10, the trained denoiser can be swapped for it partway through sampling. Two readouts follow.
 Run the network above a level $s$ and $m^\star$ below it (\emph{net$\to$exact}): the sample ends on
-a reference image by construction, and the readout is whether it is the image nearest to the
-network's own sample ($=$L). Run $m^\star$ above $s$ and the network below (\emph{exact$\to$net}, the
-hybrid samplers of \citealp{bertrand2025closed,liu2025navigation}): the readout is whether the
-network lands, that is, ends on-atom. Both readouts can be computed with the images $\{a_j\}$ in
-\eqref{eq:exact-short} taken from the training set or from images the network never saw. A readout
-that is the same for the two reference sets describes what a denoiser does near any dense set of
-images; only the seen-minus-unseen difference is specific to the training set. This difference is
-the quantity this paper measures.
+a reference image by construction, and the readout is $=$L, agreement with the nearest reference
+image: the share of endpoints that are the reference image nearest to the network's own sample. Run
+$m^\star$ above $s$ and the network below (\emph{exact$\to$net}, the hybrid samplers of
+\citealp{bertrand2025closed,liu2025navigation}): the readout is landing, the share of endpoints on a
+reference image (on-atom). Both readouts can be computed with the images $\{a_j\}$ in
+\eqref{eq:exact-short}, the reference set, taken from the training set (seen) or from images the
+network never saw (unseen). A readout that is the same for the two reference sets describes what a
+denoiser does near any dense set of images; only the seen-minus-unseen difference is specific to the
+training set, and it is the quantity this paper measures.
 \else
 \section{Setting: the exact field of a finite training set}
 \label{sec:theory}
@@ -664,15 +646,16 @@ from its example (Theorem~\ref{thm:transfer}). What a small training loss cannot
 Appendix~\ref{app:teacher-risk}. None of these statements is tested by the experiments of the main
 text: they name what a measurement of the learned field would have to show.
 \else
-A trained network differs from the exact field by an error $\Delta$. This section states which
-property of $\Delta$ decides whether a trajectory reaches a training example. The main result,
-Theorem~\ref{thm:relerr}, is a relative condition that holds at any label and bandwidth. A
-second theorem then bounds how far the endpoint can end from its example (Theorem~\ref{thm:transfer}).
-Both statements are about the error along the trajectory, not about the training loss. A field
-affine in space can have vanishing hard-conditioned loss and still end with law $\N(a,I_d)$, through
-a late amplification (Proposition~\ref{prop:loss-no-certificate}). An explicit risk-transfer
-condition restores a finite-time bound (Theorem~\ref{thm:risktransfer}). Both are in
-Appendix~\ref{app:teacher-risk}.
+A trained network differs from the exact field by an error $\Delta$. This section gives the
+supporting theory: which property of $\Delta$ landing requires, for one trajectory at a time and at
+any label and bandwidth (Theorem~\ref{thm:relerr}), and how far the endpoint can end from its
+example (Theorem~\ref{thm:transfer}). Both statements are about the error along the trajectory, not
+about the training loss. A field affine in space can have vanishing hard-conditioned loss and still
+end with law $\N(a,I_d)$, through a late amplification (Proposition~\ref{prop:loss-no-certificate}).
+An explicit risk-transfer condition restores a finite-time bound (Theorem~\ref{thm:risktransfer}).
+Both are in Appendix~\ref{app:teacher-risk}. None of these statements is tested by the experiments
+of Section~\ref{sec:experiments}: they name what a measurement of the learned field would have to
+show.
 \fi
 
 \paragraph{The landing condition.} Write $m^\star=\sum_jq_ja_j$ for any posterior mean with
@@ -831,7 +814,7 @@ and~\ref{thm:transfer} are conditional. They do not infer
 the error along trajectories from the training loss, and they do not assert that a trained network
 enters the ball. They name what a measurement would need to show.
 Appendix~\ref{app:measured-transfer} measures the trajectory error on the linear-Gaussian problem
-and on retrained CIFAR-10 U-Nets, and \ificlr Appendix~\ref{sec:contraction}\else Section~\ref{sec:edm}\fi{} measures the relative error on EDM
+and on retrained CIFAR-10 U-Nets, and \ificlr Appendix~\ref{sec:contraction}\else Section~\ref{sec:contraction}\fi{} measures the relative error on EDM
 models. Whether a learned field can end exactly on an atom depends on how its regularity degenerates
 at $t=1$. If the spatial Lipschitz constant of a velocity network and $|v_\theta(0,t)|$ are both
 integrable up to $t=1$, its flow map is bi-Lipschitz by Gr\"onwall's inequality in both time
@@ -847,18 +830,19 @@ itself.
 \label{sec:experiments}
 
 \ificlr
-We measure at which noise level a model settles on an image and lands on it, and which part of each
-is specific to its training images, on class-conditional EDM models of CIFAR-10, where the exact
-field can be evaluated and swapped in for the network. That trained networks approach the exact endpoint at hard conditioning, late in
-training, and the relative error along the sampler's own trajectories are reported in
-Sections~\ref{sec:exp1} and~\ref{sec:contraction} of the appendix.
+We apply the held-out test, swap level by swap level, on class-conditional EDM models of CIFAR-10,
+where the exact field can be evaluated and swapped in for the network. That trained networks
+approach the exact endpoint at hard conditioning, late in training, and the relative error along the
+sampler's own trajectories are reported in Appendices~\ref{sec:exp1} and~\ref{sec:contraction}.
 \else
 The experiments ask two questions. First, do trained networks approach the exact endpoint when the
 target is the singular hard-conditioning field (Section~\ref{sec:exp1})? Second, on image models
-that do and do not copy, when is the training image chosen and when is landing on it decided
-(Sections~\ref{sec:edm}--\ref{sec:contraction})? The first part uses small synthetic problems and a
-CIFAR-10 inpainting U-Net; the second uses class-conditional EDM models of CIFAR-10, where the
-exact field can be evaluated and swapped in for the network.
+that do and do not copy, which part of where the sampler lands, and at what noise level, is
+specific to the training images (Sections~\ref{sec:edm} and~\ref{sec:swap})?
+Section~\ref{sec:contraction} then measures the relative error of Section~\ref{sec:transfer} along
+the sampler's own trajectories. The first part uses small synthetic problems and a CIFAR-10
+inpainting U-Net; the second uses class-conditional EDM models of CIFAR-10, where the exact field can
+be evaluated and swapped in for the network.
 \fi
 
 \moveblock{exp1setup}{\paragraph{Setup.} The linear-Gaussian problem (EXP-1) has $d{=}2$, $k{=}1$, $N{=}200$,
@@ -929,28 +913,30 @@ $t\approx0.63$ on).
 
 \FloatBarrier
 
-}\subsection{Landing in EDM image models}
+}\subsection{EDM models of CIFAR-10}
 \label{sec:edm}
 
 \ificlr
 We use class-conditional EDM denoisers of CIFAR-10 \citep{karras2022elucidating}: the public model,
-trained on all $50000$ images for $200$\,Mimg with non-leaking augmentation, and models with the
-same architecture trained here for $10$\,Mimg ($10^7$ training images shown) without augmentation
-on class-balanced subsets, two of $500$ images (different subsets and seeds) and one of $2000$, and
-a $1000$-image model stopped at $0.5$\,Mimg, which we treat as undertrained. Samples use EDM's
-deterministic $18$-step Heun sampler, $500$ latents ($50$ per class). A sample is on-atom (a copy)
-when its distance $d_1$ to the nearest reference image of its class is less than $1/3$ of the
-distance $d_2$ to the second nearest, and off-atom (a new image) otherwise. Appendix~\ref{app:moved-protocol} gives the measurement protocol and
+trained on all $50000$ images for $200$\,Mimg with non-leaking augmentation, and subset models with
+the same architecture trained here for $10$\,Mimg ($10^7$ training images shown) without
+augmentation on class-balanced subsets, two of $500$ images (different subsets and seeds) and one of
+$2000$, and a $1000$-image model stopped at $0.5$\,Mimg, which we treat as undertrained.
+Section~\ref{sec:swap} adds a second $2000$-image model and a $50000$-image model trained with the
+subset recipe. Samples use EDM's deterministic $18$-step Heun sampler, $500$ latents ($50$ per
+class). A sample is on-atom (a copy) when its distance $d_1$ to the nearest reference image of its
+class is less than $1/3$ of the distance $d_2$ to the second nearest, and off-atom (a new image)
+otherwise. Appendix~\ref{app:moved-protocol} gives the measurement protocol and
 Algorithms~\ref{alg:swap} and~\ref{alg:measure}.
 \else
-The models range from one that memorises to ones that do not, and on all of them the exact field
-can be evaluated. This section and the next two measure the landing condition on class-conditional
-EDM denoisers of CIFAR-10 \citep{karras2022elucidating}. We use the public model trained on all
-$50000$ images, and three models with the same architecture trained here for $10$\,Mimg ($10^7$
-training images shown) without augmentation on class-balanced subsets, two of $500$ images (different subsets and seeds) and one of
-$2000$. The exact field $m^\star$ is the posterior mean over the training images of the class $c$.
-The class label is not identifying, so Theorem~\ref{thm:transfer}(a) does not apply, while the relative
-condition does.
+We use class-conditional EDM denoisers of CIFAR-10 \citep{karras2022elucidating}, on all of which the
+exact field can be evaluated: the public model, trained on all $50000$ images, and subset models
+with the same architecture trained here for $10$\,Mimg ($10^7$ training images shown) without
+augmentation on class-balanced subsets, two of $500$ images (different subsets and seeds) and one of
+$2000$. Section~\ref{sec:swap} adds a second $2000$-image model and a $50000$-image model trained
+with the subset recipe. The exact field $m^\star$ is the posterior
+mean over the training images of the class $c$. The class label is not identifying, so
+Theorem~\ref{thm:transfer}(a) does not apply, while the relative condition does.
 \fi
 
 \moveblock{protocol}{\begin{center}
@@ -1027,58 +1013,45 @@ condition does.
 \end{algorithm}
 
 }The $500$-image models memorise: $41$ of $1000$ samples ($4.1\%$) are off-atom, and $4.4\%$ for the
-second subset. The $2000$-image model is balanced, with $50.1\%$ off-atom, and the public model has
-only off-atom samples. The exact field has none. The swap experiments also use a model trained on a
-class-balanced subset of $1000$ images and stopped after $0.5$\,Mimg, which has only off-atom
-samples. Unless stated otherwise, numbers below are for the first $500$-image model; the second
-gives the same memorisation and relative-error results
-(Appendix~\ref{app:relerr-exp}).
+second subset. The $2000$-image model is balanced, with $50.1\%$ of $1000$ samples off-atom. The public model and the
+$1000$-image model\ificlr{}\else{}, trained on a class-balanced subset of $1000$ images and stopped
+after $0.5$\,Mimg,\fi{} have only off-atom samples; the exact field has none. Unless stated
+otherwise, numbers below are for the first $500$-image model; the second gives the same memorisation
+and relative-error results (Appendix~\ref{app:relerr-exp}).
 
-\subsection{Swapping the field mid-trajectory, with a training-set control}
+\subsection{The held-out test on swap readouts}
 \label{sec:swap}
 
-\ificlr
-We run the swaps of Section~\ref{sec:setting} at the levels $s\in\{5,2,1,0.5,0.2,0.1,0.05,0.02\}$
-of the $18$-step schedule (Algorithm~\ref{alg:swap}), each from the same latents with the exact
-field built from the model's training images (seen) and from as many images it never saw (unseen):
-CIFAR-10 training images outside its subset for the subset models, and for the public model the
-$10000$ test images against $1000$ of its training images per class. The two arms share the
-network, the latents and the learned trajectory, so their difference is paired sample by sample;
-intervals are paired bootstrap intervals over the $500$ latents. Two readouts per swap level:
-\emph{$=$L}, the share of net$\to$exact endpoints that are the reference image nearest to the
-network's own sample, and \emph{landing}, the share of exact$\to$net endpoints that are on-atom,
-summarised by the level from which half of the samples land. Before the run we stated one
-comparison, $=$L at $s=1$ and $0.5$, with two readings: a fall below $5$ points on every model (the
-readout reflects only nearest-image geometry) or a fall of $10$ points or more on the $500$-image
-models and none on the public model (a readout specific to the training images). \emph{Neither
-reading held as written}: the public model does not fall, and the $500$-image models fall by $9.8$
-and $13.6$ points at $s=1$ and by $5.0$ and $5.8$ at $s=0.5$ (Appendix~\ref{app:swap-rep}).
-Everything else below, including $=$L at $s=5$ and the landing comparison, was chosen after the
-first runs and is exploratory.
-\else
-Because the exact field can be evaluated on these models, the swaps read off which image the state
-has settled on ($=$L) and whether the network lands from a given state (exact$\to$net). From the same Gaussian latents we
-run the Heun sampler with two hybrid denoisers (Algorithm~\ref{alg:swap}). \emph{Net$\to$exact} uses $D_\theta$ at the noise
-levels of the schedule above $s$ and the exact posterior mean $m^\star$ at those $\le s$.
-\emph{Exact$\to$net} does the reverse, the direction of the hybrid samplers of
-\citet{bertrand2025closed} and \citet{liu2025navigation}. The two directions answer different
-questions. Net$\to$exact ends on a training image by construction, so it tells only which image the
-network's state had chosen at the swap level. Exact$\to$net tells whether a given network lands from
-the state the exact field hands it. It is uninformative on a memorising model, which lands from
-every state, so we use it to tell memorising from non-memorising models. For each swap we record
-whether the endpoint is off-atom, and whether its nearest training image equals that of the learned
-endpoint (\emph{$=$L}, the network's own sample) or of the exact endpoint (\emph{$=$E}). The swap
-levels are $s\in\{5,2,1,0.5,0.2,0.1,0.05,0.02\}$, that is $t=1/(1+s)$ from $0.17$ to $0.98$. We use
-$500$ samples ($50$ per class) of three models: the public model and the $1000$-image model, both
-with all samples off-atom, and the first $500$-image model, with $3.8\%$ off-atom on these latents
-(Figure~\ref{fig:swap}, Table~\ref{tab:swap}). The learned and exact endpoints share their nearest
-image for $13.8\%$, $21.0\%$ and $35.4\%$ of samples on the three models. As a control we repeat
-every swap with the exact field built from as many images that the model never saw: CIFAR-10
-training images outside its subset for the subset models, and for the public model the $10000$ test
-images, against $1000$ of its training images per class.
-A readout that is the same for both sets, to the resolution of the comparison, does not reveal a
-dependence on the training set.
+\ificlr\else
+From the same Gaussian latents we run the Heun sampler with two hybrid denoisers
+(Algorithm~\ref{alg:swap}). \emph{Net$\to$exact} uses $D_\theta$ at the noise levels of the schedule
+above $s$ and the exact posterior mean $m^\star$ at those $\le s$. It ends on a reference image by
+construction, so its readout is which image: $=$L, agreement with the nearest reference image, is
+the share of endpoints that are the reference image nearest to the network's own sample ($=$E: to
+the exact field's own endpoint). \emph{Exact$\to$net} does the reverse, the direction of the hybrid
+samplers of \citet{bertrand2025closed} and \citet{liu2025navigation}. Its readout is landing, the
+share of endpoints on-atom: whether the network lands from the state the exact field hands it. The
+images in $m^\star$ form the reference set. A readout that is the same for a reference set of
+training images (seen) and one of images the network never saw (unseen), to the resolution of the
+comparison, does not reveal a dependence on the training set; only the seen-minus-unseen difference
+is specific to it (Figure~\ref{fig:test}).
+
 \fi
+We run the swaps at the levels $s\in\{5,2,1,0.5,0.2,0.1,0.05,0.02\}$ of the $18$-step schedule
+(\ificlr\else$t=1/(1+s)$ from $0.17$ to $0.98$; \fi Algorithm~\ref{alg:swap}), each from the same latents with the
+exact field built from the model's training images (seen) and from as many images it never saw
+(unseen): CIFAR-10 training images outside its subset for the subset models, and for the public
+model the $10000$ test images against $1000$ of its training images per class. The two arms share
+the network, the latents and the learned trajectory, so their difference is paired sample by
+sample; intervals are paired bootstrap intervals over the $500$ latents. Landing is summarised by
+the level from which half of the samples land. Before the run we stated one comparison, $=$L at
+$s=1$ and $0.5$, with two readings: a fall below $5$ points on every model (the readout reflects
+only nearest-image geometry) or a fall of $10$ points or more on the $500$-image models and none on
+the public model (a readout specific to the training images). \emph{Neither reading held as
+written}: the public model does not fall, and the $500$-image models fall by $9.8$ and $13.6$ points
+at $s=1$ and by $5.0$ and $5.8$ at $s=0.5$ (Appendix~\ref{app:swap-rep}). Everything else below,
+including $=$L at $s=5$ and the landing comparison, was chosen after the first runs and is
+exploratory.
 
 \ificlr\else\testfigure\swapfigure\fi
 
@@ -1113,54 +1086,54 @@ $0.02$ & $0.98$ & $1.000$ & $0.000$ & $1.000$ & $1.000$ & $0.000$ & $1.000$ & $1
 \end{table}}
 
 \ificlr
-\paragraph{What $=$L reads.} Figure~\ref{fig:posterior} (appendix) shows the readouts against the training
-images alone: on the public model the share reaching the nearest reference image rises where the
-exact posterior at noised test images concentrates, so its level is close to what posterior
-geometry predicts. Every net$\to$exact endpoint lies on a reference image by construction,
-since the sampler's last step returns the exact field's output, so this direction measures only
-which image is reached. It adds little to the state itself: the nearest reference image of the
-network's state at the swap level, which is the argmax of the exact posterior weights there, agrees
-with $=$L within $0.04$ on every model for $s\le1$, on both reference sets
-(Appendix~\ref{app:swap-rep}). On the public model, whose samples are almost equidistant from their
-two nearest training images (median $d_1/d_2=0.977$), we therefore read $=$L as agreement with the
-nearest reference image, not as a choice of an image; the window and full swap tables are in
-Appendix~\ref{app:moved-protocol}.
+\paragraph{What $=$L reads.} Against the training images alone (Figure~\ref{fig:posterior},
+appendix), $=$L on the public model rises where the exact posterior at noised test images
+concentrates, so its level is close to what posterior geometry predicts. Every net$\to$exact
+endpoint lies on a reference image by construction, since the sampler's last step returns the exact
+field's output, so this direction measures only which image is reached. It adds little to the state
+itself: the nearest reference image of the network's state at the swap level, which is the argmax of
+the exact posterior weights there, agrees with $=$L within $0.04$ on every model for $s\le1$, on both
+reference sets (Appendix~\ref{app:swap-rep}). On the public model, whose samples are almost
+equidistant from their two nearest training images (median $d_1/d_2=0.977$), we therefore read $=$L
+as agreement with the nearest reference image, not as a choice of an image; the window and full swap
+tables are in Appendix~\ref{app:moved-protocol}.
 \else
-\paragraph{The image is settled at medium noise.} The network's state fixes which image its sample
-is headed for by $\sigma\approx1$, earlier on the memorising model. With the network running down to $s$ and the exact field
-below, every sample of every model ends on a training image, at every $s$. This holds by
-construction rather than as a finding. The sampler's last step is an Euler step from
-$\sigma=0.002$ to $0$, which returns the denoiser output at $\sigma=0.002$. For the exact field that
-output is the nearest training image of the class to double precision, from any state that
-is not almost exactly equidistant from two of them. The exact field used only for the last of the
-$35$ denoiser evaluations of the $18$-step sampler would already end every sample on a training
-image. What this direction measures is which image is reached. The image reached is the one nearest
-to the network's own endpoint in $31$, $56$, $90$, $99$ and $100\%$ of samples for $s=5,2,1,0.2,0.02$ on the
-public model, in $49$, $63$, $88$, $98$ and $100\%$ on the $1000$-image model, and in $92.8$, $98.2$ and
-$99.6\%$ for $s=5,2,1$ and all samples from $s\le0.2$ on the $500$-image model. Interpolated in
-$\log s$ between swap levels, this share passes $50\%$ at $s=2.48$ and $90\%$ at $s=0.95$ on the
-public model ($95\%$ bootstrap intervals $[2.13,2.87]$ and $[0.74,1.05]$). On the public and the $1000$-image model the learned endpoint is almost equidistant from its two
-nearest training images (median $d_1/d_2$ $0.977$ and $0.949$). So $=$L does not mean that the
-network's sample comes close to a training image. It means that the network's state at the switch
-already lies in the exact field's basin of the image nearest to that sample. The basin is decided by
-the network's trajectory, not by the latent: among the $431$ public-model samples whose learned and
-exact images differ, a switch at $s=1$ ends on the network's image for $379$ ($87.9\%$) and on the
-exact field's for $11$ ($2.6\%$). The other direction gives the same time from the other side. Once
-the exact field has run down to $\sigma=1$, the network no longer changes which image is nearest to
-the endpoint ($=$E is $1.000$ for $s\le1$ on all three models), while from $s=5$ it re-selects for
-$58\%$ of samples on the public model, $22\%$ on the $1000$-image model and $5\%$ on the $500$-image
-model. The image is therefore selected by $\sigma\approx1$, in the medium-noise band where
-\citet{dodson2026calm} locate memorisation risk, and earlier on the memorising model, which selects
-$93\%$ of its images by $\sigma=5$. The swaps of \citet{dodson2026calm} between two trained networks
-exchange the range $\sigma\in[0.14,8.4]$ as a whole (Section~\ref{sec:related}). That range contains
-both of the decisions that the swap level $s$ separates here. The swap adds little to the state
-itself: the nearest image of the network's state $x_s$, the argmax of the exact posterior weights
-there, already equals that of the learned endpoint for $88.6\%$ of public-model samples at $s=1$, and
-is within $0.04$ of the swap readout on every model for $s\le1$ (Appendix~\ref{app:swap-rep}). The
-control decides what $=$L means (Table~\ref{tab:seen-unseen}). On the memorising models the state
-settles on its training image ($=$L $0.93$ at $s=5$) far more often than on an unseen one ($0.45$).
-On the public model the share is the same for both sets ($0.900$ and $0.896$ at $s=1$), so for this
-model $=$L is not a choice of a training image.
+\paragraph{What $=$L reads.} Table~\ref{tab:swap} and Figure~\ref{fig:swap} give the swaps against
+the training images alone for three models: the public model and the $1000$-image model, both with
+all samples off-atom, and the first $500$-image model, with $3.8\%$ off-atom on these latents. The
+learned and exact endpoints share their nearest image for $13.8\%$, $21.0\%$ and $35.4\%$ of samples
+on the three models. With the network running down to $s$ and the exact field below, every sample of
+every model ends on a training image, at every $s$. This holds by construction rather than as a
+finding. The sampler's last step is an Euler step from $\sigma=0.002$ to $0$, which returns the
+denoiser output at $\sigma=0.002$. For the exact field that output is the nearest training image of
+the class to double precision, from any state that is not almost exactly equidistant from two of
+them. The exact field used only for the last of the $35$ denoiser evaluations of the $18$-step
+sampler would already end every sample on a training image. What this direction measures is which
+image is reached. The image reached is the one nearest to the network's own endpoint in $31$, $56$,
+$90$, $99$ and $100\%$ of samples for $s=5,2,1,0.2,0.02$ on the public model, in $49$, $63$, $88$,
+$98$ and $100\%$ on the $1000$-image model, and in $92.8$, $98.2$ and $99.6\%$ for $s=5,2,1$ and all
+samples from $s\le0.2$ on the $500$-image model. Interpolated in $\log s$ between swap levels, $=$L
+passes $50\%$ at $s=2.48$ and $90\%$ at $s=0.95$ on the public model ($95\%$ bootstrap intervals
+$[2.13,2.87]$ and $[0.74,1.05]$), in the medium-noise band where \citet{dodson2026calm} locate
+memorisation risk; on the $500$-image model it is already $93\%$ at $\sigma=5$. On the public and
+the $1000$-image model the learned endpoint is almost equidistant from its two nearest training
+images (median $d_1/d_2$ $0.977$ and $0.949$). So $=$L does not mean that the network's sample comes
+close to a training image. It means that the network's state at the switch already lies in the exact
+field's basin of the image nearest to that sample. The basin is set by the network's trajectory, not
+by the latent: among the $431$ public-model samples whose learned and exact images differ, a switch
+at $s=1$ ends on the network's image for $379$ ($87.9\%$) and on the exact field's for $11$
+($2.6\%$). Exact$\to$net agrees from the other side: once the exact field has run down to
+$\sigma=1$, the network no longer changes which image is nearest to the endpoint ($=$E is $1.000$ for
+$s\le1$ on all three models), while from $s=5$ it changes it for $58\%$ of samples on the public
+model, $22\%$ on the $1000$-image model and $5\%$ on the $500$-image model. The model exchange of
+\citet{dodson2026calm} swaps the range $\sigma\in[0.14,8.4]$ as a whole (Section~\ref{sec:related});
+that range contains both the rise of $=$L and the onset of landing, which the swap level $s$
+separates here. The swap adds little to the state itself: the nearest image of the network's state
+$x_s$, the argmax of the exact posterior weights there, already equals that of the learned endpoint
+for $88.6\%$ of public-model samples at $s=1$, and is within $0.04$ of the swap readout on every
+model for $s\le1$ (Appendix~\ref{app:swap-rep}). Against training images alone, $=$L therefore reads
+agreement with the nearest reference image; whether that agreement is specific to the training
+images is what the held-out test below decides.
 \fi
 
 \moveblock{windowtable}{\begin{table}[t]
@@ -1208,11 +1181,12 @@ Windows ran only on the public model.}
 \end{table}
 
 \paragraph{The reverse and window swaps.} With the exact field built from training images, only the
-memorising network lands from every swap level, while the public and the $1000$-image model land half
-of their samples only from $s=0.51$ and $s=1.33$, later than half of their images are settled
-($s=2.48$ and $4.74$; Table~\ref{tab:window-main}). The ordering holds sample by sample: $90.8\%$ of
-public-model samples are settled at a higher swap level than the one from which they land, and
-$85.6\%$ are settled at $s=1$ without landing from it. In the window swaps, the same network below
+$500$-image model lands from every swap level, while the public and the $1000$-image model land half
+of their samples only from $s=0.51$ and $s=1.33$, below the levels at which their $=$L passes one
+half ($s=2.48$ and $4.74$, ``half settled'' in Table~\ref{tab:window-main}). The ordering holds
+sample by sample: $90.8\%$ of public-model samples reach the network's image under net$\to$exact
+from a higher swap level than the one from which they land, and $85.6\%$ do so at $s=1$ without
+landing from it. In the window swaps, the same network below
 $\sigma_{\rm lo}=0.1$ ends at a median $d_1$ of $4.16$ after the window $(0.1,0.5]$ and $2.48$ after
 $(0.1,2]$, against our prior expectation that $d_1$ would depend on $\sigma_{\rm lo}$ alone: landing
 depends on the state the network is handed, as expected of a weakly contracting late field, while
@@ -1226,8 +1200,12 @@ share network, latents (seed $0$, $500$ samples) and learned trajectory. $=$L: n
 the reference image nearest to the network's own sample. $\Delta$: seen minus unseen, with a paired
 bootstrap $95\%$ interval over latents ($4000$ resamples). Half land: swap level, interpolated in
 $\log s$, from which half of the exact$\to$net samples end on-atom ($d_1/d_2<1/3$); ``$\ge5$'': from
-every swap level. New: share of the network's own samples off its training set. $=$L at $s=1$ was
-stated before the run; $^\dagger$ marks exploratory columns.}
+every swap level. New: share of the network's own samples (these $500$ latents) off its training
+set. $=$L at $s=1$ was stated before the run; $^\dagger$ marks exploratory columns. No equivalence
+margin was fixed in advance, so the intervals give the resolution of the comparison. Bottom rows: a
+second $2000$-image model (subset and training seed $1$) and the same architecture trained with
+the subset recipe ($10$\,Mimg, no augmentation, training seed $0$) on all $50000$ images, with the
+public model's seen and unseen reference sets.}
 \label{tab:seen-unseen}
 \centering\small\setlength{\tabcolsep}{2.6pt}
 \fitwidth{\begin{tabular}{@{}lc ccc ccc cc@{}}
@@ -1241,6 +1219,9 @@ $500$, second  & $0.042$ & $0.996$ & $0.860$ & $+0.136$ $[0.104,0.168]$ & $0.936
 $2000$         & $0.472$ & $0.934$ & $0.808$ & $+0.126$ $[0.084,0.166]$ & $0.558$ & $0.294$ & $+0.264$ $[0.206,0.320]$ & $\ge5$ & $0.23$\\
 $1000$, $0.5$\,Mimg & $1.000$ & $0.880$ & $0.914$ & $-0.034$ $[-0.070,0.000]$ & $0.492$ & $0.510$ & $-0.018$ $[-0.078,0.038]$ & $1.33$ & $0.39$\\
 public ($50000$) & $1.000$ & $0.900$ & $0.896$ & $+0.004$ $[-0.034,0.042]$ & $0.384$ & $0.396$ & $-0.012$ $[-0.072,0.046]$ & $0.56$ & $0.56$\\
+\midrule
+$2000$, second run & $0.468$ & $0.906$ & $0.844$ & $+0.062$ $[0.022,0.102]$ & $0.584$ & $0.318$ & $+0.266$ $[0.208,0.324]$ & $\ge5$ & $0.22$\\
+$50000$, subset recipe & $1.000$ & $0.904$ & $0.918$ & $-0.014$ $[-0.048,0.022]$ & $0.406$ & $0.382$ & $+0.024$ $[-0.034,0.084]$ & $0.53$ & $0.54$\\
 \bottomrule
 \end{tabular}}
 \end{table}
@@ -1252,7 +1233,8 @@ Row 4: the unseen arm without the $407$ test images closest to the training set 
 (Appendix~\ref{app:swap-rep}). Row 5: the seen arm with all $5000$ training images per class, the
 reference density of Table~\ref{tab:swap}. Rows 6--7: the same runs read in the SSCD copy-detection
 feature space \citep{pizzi2022sscd}: $=$L is replaced by on-atom in feature space (cosine similarity
-above $0.5$), so only the landing columns apply. Latent seed $0$, $500$ samples.}
+above $0.5$), so only the landing columns apply; the paired ratio of rows 6 and 7 is $1.10$
+$[1.05,1.15]$ (Appendix~\ref{app:swap-rep}). Latent seed $0$, $500$ samples.}
 \label{tab:public-checks}
 \centering\small\setlength{\tabcolsep}{4pt}
 \begin{tabular}{@{}llccc@{}}
@@ -1303,41 +1285,56 @@ image (filled) or an unseen image (hollow).}
 \label{fig:handover}
 \end{figure}
 
-\paragraph{Where the training set matters.} On the models trained here the control is informative
-(Table~\ref{tab:seen-unseen}, Figure~\ref{fig:seen-unseen}). The $500$-image models reach their training image from a swap at
-$s=5$ for $93\%$ of samples against $45\%$ for an unseen image ($\Delta=+0.48$ and $+0.49$), and
-land on training images from every swap level but on unseen ones only from $s\approx0.15$. The
-$2000$-image model, trained with the same recipe and with $47\%$ of its own samples new, lands on its
-training images from every swap level and on unseen ones from $s=0.23$; its $=$L gap is smaller
-($+0.26$ at $s=5$). Training-set specificity in landing therefore does not need wholesale copying.
-The undertrained $1000$-image model shows no $=$L gap but lands on its training images from
-$s=1.33$ against $0.39$; we do not use it as evidence about fully trained models. On these runs the
-gap is larger for the models that copy more, an observation on four subset models and two training
-runs at $500$ images, not a scaling law.
+\paragraph{Where the training set matters.} On the subset models the test is informative
+(Table~\ref{tab:seen-unseen}, Figure~\ref{fig:seen-unseen}). The $500$-image models reach their
+training image from a swap at $s=5$ for $93\%$ of samples against $45\%$ for an unseen image
+($\Delta=+0.48$ and $+0.49$), and land on training images from every swap level but on unseen ones
+only from $s\approx0.15$. The $2000$-image model, trained with the same recipe and with $47\%$ of its
+own samples new, lands on its training images from every swap level and on unseen ones from
+$s=0.23$; its $=$L gap is smaller ($+0.26$ at $s=5$). At $s=2$ and $0.5$ the paired $=$L gaps are
+$+0.34$ and $+0.05$ on the first $500$-image model and $+0.25$ and $+0.06$ on the $2000$-image model,
+all intervals above $0$ (Appendix~\ref{app:swap-rep}). Training-set specificity in landing therefore
+does not need wholesale copying. A second $2000$-image model, trained on another subset with another
+seed, reproduces the first: $46.8\%$ of its samples are new, its $=$L gap at $s=5$ is $+0.266$
+($[0.208,0.324]$) against $+0.264$, and it lands on its training images from every swap level and on
+unseen ones from $s=0.22$ (bottom rows of Table~\ref{tab:seen-unseen}). The undertrained
+$1000$-image model shows no $=$L gap but lands on its training images from $s=1.33$ against $0.39$;
+we do not use it as evidence about fully trained models. The subset and public models also differ in
+training length and augmentation. The $50000$-image model trained with the subset recipe
+($10$\,Mimg, no augmentation) removes that difference, and it behaves like the public model: all of
+its samples are new, every paired $=$L difference contains $0$ ($+0.024$, $[-0.034,0.084]$ at
+$s=5$), and half of its samples land from $s=0.53$ against training images and $0.54$ against unseen
+ones (log ratio interval $[-0.08,0.05]$). On these models the gap therefore follows the
+training-set size, not the training length or augmentation; it is an observation on five subset
+models and one model per recipe at $50000$ images, not a scaling law.
 
 \paragraph{The public model: an expected null.} On the public model every paired difference in $=$L
 lies within $[-0.08,+0.07]$ at all eight swap levels, and the half-landing level is $0.56$ for both
 sets (ratio $1.00$, $95\%$ interval $[0.94,1.07]$). This is the outcome that the insensitivity of
 generalising models to which images they saw predicts \citep{kadkhodaie2024generalization,zhang2024emergence},
-and the checks of Table~\ref{tab:public-checks} leave it unchanged. The unseen arm falls inside the
-range of five disjoint seen folds. Removing the $407$ test images closest to the training set, an
+and the pixel-space checks of Table~\ref{tab:public-checks} leave it unchanged. The unseen arm's $=$L falls inside the
+range of five disjoint seen folds, and its half-landing level at the lower edge of that range. Removing the $407$ test images closest to the training set, an
 approximation of the deduplication of \citet{barz2020train}, moves no readout by more than $0.02$.
 Reference density matters more than whether the images were seen: with all $5000$ training images
 per class, $=$L at $s=5$ is $0.306$ instead of $0.384$, so we compare the two arms only at equal
-density. In the SSCD feature space the half-landing levels are $1.44$ and $1.31$, and $11.4\%$ and
-$9.2\%$ of the network's own samples are feature-space copies of a seen or an unseen image, against
-$82\%$ and $3.8\%$ for the $2000$-image model. Under the four on-atom criteria and the two
+density. In the SSCD feature space a small difference remains: exact$\to$net endpoints are feature-space
+copies at $s=1$ for $0.808$ of samples against seen and $0.708$ against unseen images ($+0.100$,
+$[0.052,0.148]$), and the half-landing levels are $1.44$ and $1.31$ (ratio $1.10$, $[1.05,1.15]$),
+against $+0.93$ and a ratio of at least $17$ for the $2000$-image model; $11.4\%$ and $9.2\%$ of the
+network's own samples are feature-space copies of a seen or an unseen image, against $82\%$ and
+$3.8\%$ for the $2000$-image model. Under the four on-atom criteria and the two
 switch-placement conventions of Appendix~\ref{app:swap-rep}, the public model's seen and unseen
 half-landing levels differ by at most $7\%$ ($0.19$ and $0.18$, $0.56$ and $0.56$, $1.22$ and $1.17$,
 $0.148$ and $0.148$), while the $500$-image models land on their training images from every swap
-level under all four criteria and the $2000$-image model under three. All swaps use one dataset, one deterministic sampler and the
-$18$-step schedule.
+level under all four criteria and the $2000$-image model under three. All swaps use one dataset,
+one deterministic sampler and the $18$-step schedule.
 
-\paragraph{Landing and the hand-over.} Exact$\to$net hands the network a state that the exact field
-has already brought toward an image, so a landing level could reflect the hand-over rather than the
-late field. We recorded the hand-over state, the state at the first schedule level at or below $s$
-(Appendix~\ref{app:swap-rep}, Figure~\ref{fig:handover}). The exact field hands over almost the same state for the two
-reference sets: at $s=1$ the median ratio $d_1/d_2$ of the handed state is $0.862$ and $0.865$ on the
+\paragraph{Landing and the hand-over.} Where in sampling does the training-set specificity act?
+Exact$\to$net hands the network a state that the exact field has already brought toward an image,
+so a landing level could reflect the hand-over rather than the late field. We recorded the hand-over
+state, the state at the first schedule level at or below $s$ (Appendix~\ref{app:swap-rep},
+Figure~\ref{fig:handover}). The exact field hands over almost the same state for the two reference
+sets: at $s=1$ the median ratio $d_1/d_2$ of the handed state is $0.862$ and $0.865$ on the
 public model and $0.80$ to $0.82$ against $0.84$ to $0.87$ on the subset models. Compared within bins
 of this ratio, the $500$- and $2000$-image models land from every bin on their training images and
 from almost none on unseen images (at $s=1$, $1.00$ against at most $0.01$ in every bin), so their training-set
@@ -1345,26 +1342,28 @@ specificity sits in the late field, not in the hand-over. The public model lands
 hand-overs ($0.76$ and $0.76$ for $d_1/d_2\in[0.5,0.7)$ at $s=0.5$), and its landing depends strongly
 on the hand-over ($0.76$, then $0.16$ to $0.26$, then $0.05$ to $0.07$ as the ratio grows). Its late
 landing is therefore what its late field does from a given distance, for any reference images.
-Holding the handed state fixed and changing only the late field confirms this by intervention: from
-the same states, handed over at $s=1$ by the exact field of the $2000$-image model's training images,
-that model lands every sample ($1.000$) and the public model $0.476$; handed over by the exact field
-of the test images, which neither model saw, the $2000$-image model lands $0.006$ and the public model
-$0.328$ (Appendix~\ref{app:swap-rep}). The $2000$-image model's late field pulls toward its own
-training images and not toward other images.
+A fixed hand-over confirms this by intervention, holding the handed state fixed and changing only
+the late field: from the same states, handed over at $s=1$ by the exact field of the $2000$-image
+model's training images, that model lands every sample ($1.000$) and the public model $0.476$; handed
+over by the exact field of the test images, which neither model saw, the $2000$-image model lands
+$0.006$ and the public model $0.328$ (Appendix~\ref{app:swap-rep}). The two sets differ in density
+($200$ against $1000$ images per class), so only the comparison between the two networks at the
+same set is controlled. The $2000$-image model's late field pulls toward its own training images and
+not toward other images.
 
-\paragraph{Two published protocols under the test.} The model exchange of \citet{dodson2026calm}
-(Figure~\ref{fig:handover}c), the
-$500$-image model outside $\sigma\in[0.14,8.4]$ and the public model inside, gives $0.4\%$ copies, and
-the reverse $92.2\%$ (the $500$-image model alone: $96.2\%$), consistent with their finding that
-this band decides copying; against unseen images both give at most $0.2\%$, so the copies
-they locate in the medium-noise band are specific to the training images. On the time axis of
+\paragraph{Two published protocols under the test.} The held-out test confirms one published reading
+and qualifies another. In the model exchange of \citet{dodson2026calm} (Figure~\ref{fig:handover}c),
+the $500$-image model outside $\sigma\in[0.14,8.4]$ and the public model inside gives $0.4\%$ copies,
+and the reverse $92.2\%$ (the $500$-image model alone: $96.2\%$), consistent with their finding that
+this band decides copying; against unseen images both give at most $0.2\%$, so the copies they
+locate in the medium-noise band are specific to the training images. On the time axis of
 \citet{bertrand2025closed}, running the exact field up to $t=1/(1+s)$ and the network after it (the
-landing rows of Figure~\ref{fig:seen-unseen}), the
-public model returns a copy for $58\%$ of samples at $t=0.67$ against training images and $58\%$
-against unseen ones, and for $96\%$ and $93\%$ at $t=0.83$; the $2000$-image model returns copies of
-its training images for $86\%$ already at $t=0.17$ and of unseen images for none. A loss of
-generalisation read off training images alone at $t\gtrsim0.6$ is therefore, on the public model, a
-property of the exact field near any dense image set rather than of memorisation.
+landing rows of Figure~\ref{fig:seen-unseen}), the public model returns a copy for $58\%$ of samples
+at $t=0.67$ against training images and $58\%$ against unseen ones, and for $96\%$ and $93\%$ at
+$t=0.83$; the $2000$-image model returns copies of its training images for $86\%$ already at
+$t=0.17$ and of unseen images for none. A loss of generalisation read off training images alone at
+$t\gtrsim0.6$ is therefore, on the public model, a property of the exact field near any dense image
+set rather than of memorisation.
 
 \FloatBarrier
 
@@ -1393,7 +1392,7 @@ Table~\ref{tab:edm-rho}, for samples that copy a training image (on-atom, black)
 off-atom median passes $0.9$ by $\sigma=0.14$, the on-atom median only by $\sigma=0.0075$.
 (b)~Per sample, the late contraction $C=\int(1-\varrho)\,d\log(1/\sigma)$ over
 $\sigma\in[0.002,0.585]$ (grey window in (a)), with the medians and the AUC of $C$ for telling off-
-from on-atom samples. (c)~On the balanced $2000$-image model, the AUC at each $\sigma\ge0.585$ of
+from on-atom samples. (c)~On the $2000$-image model, the AUC at each $\sigma\ge0.585$ of
 $\varrho$ and of the radial ratio of Proposition~\ref{prop:trap} (the EDM form of
 Theorem~\ref{thm:relerr}(a)), both anchored at the nearest training image of $D_\theta(x,\sigma)$ so
 that they use nothing after $\sigma$, and of the distance from $D_\theta$ to that image (dashed).
@@ -1406,7 +1405,7 @@ anchor, against $0.990$ for that distance at $\sigma=0.585$.}
 \caption{Median relative field error $\varrho_t=e_t/n_t$ along EDM trajectories, with $n_t=|x-a|$
 the distance from the state $x$ to the endpoint's nearest training image $a$; AUC is the probability that an off-atom
 sample has the larger $\varrho$. Top: the first $500$-image model ($41$ off-atom samples) and the
-public model; bottom: the balanced $2000$-image model ($501$ off-atom of $1000$). Anchoring at the
+public model; bottom: the $2000$-image model ($501$ off-atom of $1000$). Anchoring at the
 nearest training image of $D_\theta(x,\sigma)$ instead, which uses no information after $\sigma$,
 gives the same AUC at every $\sigma$ (Appendix~\ref{app:relerr-exp}).}
 \label{tab:edm-rho}
@@ -1438,7 +1437,8 @@ measure below. This is consistent with, but does not verify, the hypothesis of~(
 the radial ratio and is an asymptotic condition that a finite schedule cannot check. Near the end
 the anchor and the off-atom label are both set by the endpoint, so the separation there is partly
 bookkeeping. The informative range is earlier, where the predictive anchor of
-Appendix~\ref{app:relerr-exp} gives the same AUC. On the balanced $2000$-image model the contrast is one of degree: almost every sample of either
+Appendix~\ref{app:relerr-exp} gives the same AUC. On the $2000$-image model the contrast is one of
+degree: almost every sample of either
 group has $\varrho_t<1$ at every step, and the on-atom median also approaches one at the last step.
 What Theorem~\ref{thm:relerr}(b) uses is the contraction that the relative error leaves,
 $\int(1-\varrho_t)\,d\log(1/\sigma)$. Over the late noise levels $\sigma\in[0.002,0.585]$ it is $1.75$
@@ -1520,9 +1520,9 @@ separates copies from new samples is how far below the null the network stays fo
 $\sigma\in[0.02,0.6]$ (Table~\ref{tab:null}).
 
 }\ificlr
-\paragraph{Not a better detector.} Along the sampler's own trajectories, the samples a memorising
+\paragraph{Not a better detector.} Along the sampler's own trajectories, the samples a $500$-image
 model copies keep the relative error well below one until the last steps, and new samples approach
-one, as the EDM parameterisation alone does (Appendix~\ref{sec:contraction}). Yet neither the field error nor the late contraction detects
+one, as the null field $c_{\rm skip}x$ alone does (Appendix~\ref{sec:contraction}). Yet neither the field error nor the late contraction detects
 copies better than the distance from the denoiser output to its nearest training image: on the
 $2000$-image model at $\sigma=0.585$ that distance gives AUC $0.990$, against $0.983$ for the late
 contraction (\ificlr appendix \fi Table~\ref{tab:auc}). We read Theorem~\ref{thm:relerr} as a description of how landing
@@ -1534,9 +1534,9 @@ radial ratio does so only at the highest noise levels, where both are weak (Tabl
 We read Theorem~\ref{thm:relerr} as a description of how landing happens, not as a test for
 memorisation. The swaps of Section~\ref{sec:swap} show that landing depends on both the field below
 the switch and the state it is handed: with the network fixed below $\sigma_{\rm lo}$, the windows
-of Table~\ref{tab:window-main} change the handed state and change landing, and the control that
-holds the handed state fixed and changes only the late field (Section~\ref{sec:swap}) shows that the
-late field alone decides whether the $2000$-image model lands.
+of Table~\ref{tab:window-main} change the handed state and change landing, and the fixed hand-over,
+which holds the handed state fixed and changes only the late field (Section~\ref{sec:swap}), shows
+that the late field alone decides whether the $2000$-image model lands.
 \fi
 
 \moveblock{certificate}{\paragraph{A certificate for the sampler.} Proposition~\ref{prop:heun} certifies contraction along
@@ -1576,6 +1576,37 @@ on-atom sample down to $\sigma=0.30$.
 \ificlr\section{Limitations}\else\section{Limitations and planned experiments}\fi
 \label{sec:limitations}
 
+\paragraph{What the held-out test does and does not show.} The unseen images are drawn from the
+same law as the training images, so the test compares a model's own images with typical new ones.
+Its resolution on the public model is about $7$ points of $=$L and about $7\%$ of the half-landing
+level ($95\%$ paired intervals); a smaller training-set-specific effect is not excluded, and we did
+not fix an equivalence margin before the run. The intervals are over latents of one network and one
+reference draw; the spread over five seen folds (up to $6$ points of $=$L), over two latent seeds
+($2.4$ points at $s=5$) and between the two $500$-image training runs ($3.8$ points of unseen $=$L
+at $s=1$) is of the same order, so effects of a few points are within run-to-run variation. The
+readings we stated before the run concerned $=$L at $s=1$ and $0.5$ only, and neither held as
+written (Section~\ref{sec:swap}); the $s=5$ and landing comparisons are exploratory. Every readout
+concerns near-exact copies in pixel space or in one copy-detection feature space, whose threshold
+was set for higher-resolution images and is applied here to upsampled $32\times32$ images; partial
+or structural replication is not measured. The test does not say why the public model lands late.
+
+\paragraph{Scope of the experiments.} The EDM experiments use one dataset, four fully trained subset
+models (two at $500$ and two at $2000$ images), one undertrained $1000$-image model, the public model,
+the $50000$-image model trained with the subset recipe, and a deterministic sampler. The swaps use
+two latent seeds and $500$ samples per model, and the window swaps cover only the public model. The
+subset models were trained for $10$ Mimg without augmentation (the $1000$-image model for
+$0.5$ Mimg), while the public model was trained for $200$ Mimg with non-leaking augmentation
+\citep{karras2022elucidating}. The $50000$-image model trained with the subset recipe behaves like
+the public model (Table~\ref{tab:seen-unseen}), so on these models the contrast follows the
+training-set size, not the training length or augmentation; it is one training run, at one recipe,
+and with no sizes between $2000$ and $50000$ the dependence on size is not mapped. The relative
+error rises to about $0.99$ at the last step, so the data support landing to the off-atom criterion,
+not exact landing, and the landing levels move with that criterion (\ificlr appendix \fi
+Table~\ref{tab:robust-landing}). The learned experiments\ificlr{} (Appendix~\ref{sec:exp1})\fi{} use
+five seeds, the synthetic problems $d\le10$, and the inpainting experiments one mask and $N{=}2000$,
+with instance and optimisation randomness confounded there. Class-conditional training, where labels
+are shared, retains the within-class variance instead of collapsing (Appendix~\ref{app:exp4}).
+
 \paragraph{Scope of the theory.} The landing condition and the transfer theorem are conditional on
 the error along learned trajectories, which we do not infer from the loss. On EXP-1 this error
 exceeds the training-law error by orders of magnitude near $t=1$
@@ -1587,48 +1618,17 @@ Theorem~\ref{thm:relerr}(c) is an asymptotic condition that a finite schedule ca
 the relative error needs the exact field, which only an auditor with the training set can
 evaluate. On EDM models we measure the quantities of Proposition~\ref{prop:trap} in EDM
 coordinates, $n=|x-a|$, not the distance $|tx-a|$ in the coordinates of Theorem~\ref{thm:relerr}.
-
-\paragraph{Scope of the experiments.} The learned experiments\ificlr{} (Appendix~\ref{sec:exp1})\fi{} use five seeds, the synthetic
-problems $d\le10$, and the inpainting experiments one mask and $N{=}2000$, with instance and
-optimisation randomness confounded there. The EDM experiments use one dataset, three fully trained
-subset models (two seeds at $500$ images and one at $2000$), one undertrained $1000$-image model,
-the public model and a deterministic sampler. The swaps use two latent seeds and $500$ samples per
-model, and the window swaps cover only the public model. The memorising and non-memorising models also differ in how they
-were trained, not only in the training-set size: the subset models were trained for $10$ Mimg
-without augmentation (the $1000$-image model for $0.5$ Mimg), while the public model was trained
-for $200$ Mimg with non-leaking augmentation \citep{karras2022elucidating}; the contrast between them
-is therefore not a contrast in training-set size alone; the $2000$-image model, trained like the
-other subsets, shows that the training-specific part of landing does not need full memorisation. No
-prediction derived from Theorem~\ref{thm:relerr} was stated in advance and tested; the measurements are compatible with the
-theorem but are not evidence for it. The relative error rises to about $0.99$ at the last step, so
-the data support landing to the off-atom criterion, not exact landing, and the landing levels
-move with that criterion (\ificlr appendix \fi Table~\ref{tab:robust-landing}). The hypothesis of
+No prediction derived from Theorem~\ref{thm:relerr} was stated in advance and tested; the
+measurements are compatible with the theorem but are not evidence for it. The hypothesis of
 Theorem~\ref{thm:relerr}(b) holds on the finite schedule for most samples that do not land, so these
-measurements do not separate the two outcomes. Class-conditional training,
-where labels are shared, retains the within-class variance instead of collapsing
-(Appendix~\ref{app:exp4}). The relative error describes how landing happens but does not detect
-memorisation better than the nearest-image distance.
-
-\paragraph{What the control does and does not show.} The unseen images are drawn from the same law
-as the training images, so the control compares a model's own images with typical new ones. Its
-resolution on the public model is about $7$ points of $=$L and about $7\%$ of the half-landing level
-($95\%$ paired intervals); a smaller training-set-specific effect is not excluded, and we did not fix
-an equivalence margin before the run. The intervals are over latents of one network and one
-reference draw; the spread over five seen folds (up to $6$ points of $=$L), over two latent seeds
-($2.4$ points at $s=5$) and between the two $500$-image training runs ($3.8$ points of unseen $=$L
-at $s=1$) is of the same order, so effects of a few points are within run-to-run variation. Every
-readout concerns near-exact copies in pixel space or in one copy-detection feature space, and
-partial or structural replication is not measured. The control does not say why the public model
-lands late, nor whether a model trained like the subsets on $50000$ images would; we have not trained
-one, and a recipe-matched comparison is the main missing experiment. The readings we stated before
-the control concerned $=$L at $s=1$ and $0.5$ only, and neither held as written
-(Section~\ref{sec:swap}); the $s=5$ and landing comparisons are exploratory.
+measurements do not separate the two outcomes. The relative error describes how landing happens but
+does not detect memorisation better than the nearest-image distance.
 
 \moveblock{planned}{\paragraph{Further experiments.} The following need new inference or training. Apart from the first
 run of~(i) and item~(iii), none is reported here, and no claim of this paper depends on them.
 \begin{enumerate}[label=(\roman*),leftmargin=2em,itemsep=1pt]
-\item \emph{A $\sigma$-window intervention that predicts memorisation.} On the memorising and
-  balanced models, replace the network by the exact field only inside a window of noise levels and
+\item \emph{A $\sigma$-window intervention that predicts memorisation.} On the $500$- and
+  $2000$-image models, replace the network by the exact field only inside a window of noise levels and
   hand the state back to the network below it, since an exact field that runs to the end lands
   every sample by construction, and predict the resulting memorisation rate before running it. The
   first such run, on the public model, refuted the one prediction that did not restate earlier
@@ -1636,7 +1636,7 @@ run of~(i) and item~(iii), none is reported here, and no claim of this paper dep
 \item \emph{A capture curve.} Per sample, predict the level at which the state enters and stays in
   the trapping ball of Proposition~\ref{prop:trap} from the measured $(1-\varrho)\,n$, record the
   prediction before the run, and test it against the trajectory.
-\item \emph{The reverse swap on more models.} Exact$\to$net on the balanced $2000$-image model and on
+\item \emph{The reverse swap on more models.} Exact$\to$net on the $2000$-image model and on
   the second $500$-image model; now run (Appendix~\ref{app:swap-rep}).
 \item \emph{The relative error in the coordinates of Theorem~\ref{thm:relerr}.} Recompute $n_t$,
   $e_t$ and $\varrho_t$ with $Z=tx$ from the stored trajectories and the training images.
@@ -1658,53 +1658,43 @@ run of~(i) and item~(iii), none is reported here, and no claim of this paper dep
 \section{Conclusion}
 \label{sec:conclusion}
 
-\ificlr
 A swap readout computed against training images alone can describe any denoiser near any dense set
 of images. Building the exact field also from as many unseen images, and reading the paired
 difference, makes it a statement about the training set. On class-conditional EDM models of
 CIFAR-10 trained here on $500$ to $2000$ images, the training set matters from the highest swap
 level: these models reach and land on their training images from $\sigma=5$ and on unseen ones only
-from $\sigma\approx0.15$ to $0.23$, including a $2000$-image model half of whose samples are new. On
-the public model the test detects no difference at a resolution of about $7$ points, as the
-insensitivity of generalising models to which images they saw predicts. The two groups differ in
-training recipe as well as size; a recipe-matched model, other datasets, guidance and partial
-copies are the natural next tests.
-\else
-The exact field of a fixed training set returns training examples, so a trained sampler leaves
-the training set only through the error of its learned field. This paper states which property of
-that error decides the outcome. A trajectory lands on a training example when its error stays a
-fixed fraction below its distance to the example, and does not when the radial ratio approaches one
-fast enough (Theorem~\ref{thm:relerr}). At an identifying label the limiting scaled error also
-bounds how far the endpoint ends from the example (Theorem~\ref{thm:transfer}(a)), and a small regression
-loss controls neither quantity.
+from $\sigma\approx0.14$ to $0.23$, including a $2000$-image model half of whose samples are new. On
+the public model the test detects no difference in pixel space at a resolution of about $7$ points, as the
+insensitivity of generalising models to which images they saw predicts, and a model trained with
+the subset recipe on all $50000$ images agrees with it.\ificlr{} Intermediate training-set sizes,
+other datasets, guidance and partial copies are the natural next tests.\fi
+\ificlr\else
 
-On class-conditional EDM models of CIFAR-10, swaps with the exact field built from training images
-and from as many unseen ones locate what is specific to the training set. Models that memorise settle
-on and land on their training images from $\sigma=5$, and on unseen images only from
-$\sigma\approx0.15$. The public model, none of whose samples copied a training image in our runs,
-settles the nearest image by $\sigma\approx1$ and lands half of its samples only from
-$\sigma\approx0.56$, for unseen images as for training images, so its early choice and late landing
-are generic. Along the sampler's own trajectories, the samples a memorising model copies keep the
-relative error well below one until the last steps, and new samples approach one.
+The supporting theory states which property of the learned field's error landing requires. A
+trajectory lands on a training example when its error stays a fixed fraction below its distance to
+the example, and does not when the radial ratio approaches one fast enough
+(Theorem~\ref{thm:relerr}). At an identifying label the limiting scaled error also bounds how far
+the endpoint ends from the example (Theorem~\ref{thm:transfer}(a)), and a small regression loss
+controls neither quantity. Along the sampler's own trajectories, the samples a $500$-image model
+copies keep the relative error well below one until the last steps, and new samples approach one.
 Which samples will copy can already be read at $\sigma\approx1$ from the distance between the
 denoiser output and the nearest training image (AUC $0.988$ on the $2000$-image model). The
 relative error therefore describes how landing happens without being a better detector; our
 measurements are compatible with Theorem~\ref{thm:relerr} but do not test it.
 
-\emph{Implications.} A swap readout computed against training images alone can describe any denoiser
-near any image; the control with unseen images is what makes it a statement about memorisation. On
-these models the training-specific part acts from the highest swap level on, which is where
-excluding medium levels from training \citep{dodson2026calm} or training the levels above a switch on
-noisy images \citep{shah2025ambient} act; damping the late velocity \citep{li2026kinetic} would act
-after it. We state this as a hypothesis and test no method. For an audit by a party that holds the
-training set, the distance from the denoiser output to the nearest training image is the cheaper
-detector, and the relative error describes how a given sample lands.
+\emph{Implications.} On these models the training-specific part acts from the highest swap level
+on, which is where excluding medium levels from training \citep{dodson2026calm} or training the
+levels above a switch on noisy images \citep{shah2025ambient} act; damping the late velocity
+\citep{li2026kinetic} would act after it. We state this as a hypothesis and test no method. For an
+audit by a party that holds the training set, the distance from the denoiser output to the nearest
+training image is the cheaper detector, and the relative error describes how a given sample lands.
 
 \emph{Open questions.} Why trained denoisers contract weakly late, whether through locality
 \citep{kamb2024creativity,niedoba2024mechanistic}, a smoothed empirical score
 \citep{scarvelis2025closedform,chen2026scoresmoothing} or normalisation; whether the swap level at which
-a network starts to land predicts its memorisation rate across training-set sizes; and how the two
-decisions behave under guidance.
+a network starts to land predicts its memorisation rate across training-set sizes; and how the
+seen-minus-unseen gap behaves at intermediate training-set sizes, on other datasets, under guidance
+and for partial copies.
 \fi
 
 % The three statements below are stored in \paperstatements: TMLR and ICLR print them here; NeurIPS
@@ -1717,11 +1707,12 @@ training images and on held-out images is already the standard baseline of membe
 computed against the training images alone can look like memorisation on a model that treats unseen
 images the same way, and the held-out comparison, applied to swaps, adds the noise level at which the
 training set starts to matter. The swaps need the exact field, so only a party holding the training
-set can run them. In our runs the distance from the denoiser output to the nearest training image
+set can run them; they compute exact nearest images over the reference set, and an approximate
+nearest-neighbour search, which a large training set would need, was not tested. In our runs the distance from the denoiser output to the nearest training image
 separated copies from new samples better than the relative error; we have not compared it with
 established copy detectors, and we offer it as a hypothesis for audits, not a recommendation. All of
 this concerns near-exact copies in pixel space (with a feature-space check in
-Appendix~\ref{app:swap-rep}) of small, class-conditional, unguided CIFAR-10 models with a
+Appendix~\ref{app:swap-rep}, where a small seen-higher difference remains on the public model) of small, class-conditional, unguided CIFAR-10 models with a
 deterministic sampler and no duplicated training images; partial or structural replication, text
 guidance, latent models and duplicated data are untested. Threat model: an attacker who holds
 candidate records and the model could compare its swap readouts on them; for the $2000$-image model
@@ -1748,13 +1739,18 @@ AI-assisted output and take full responsibility for the content of this paper.
 \subsection*{Reproducibility statement}
 \begingroup\sloppy % long file-name lists cannot be justified tightly
 The anonymised supplementary code regenerates every number in the paper from the stored per-sample
-outputs, and reruns every experiment given the model weights. The four subset EDM checkpoints
-($0.8$\,GB with SHA-256 checksums) exceed the supplement size limit; we will release them with the
+outputs, and reruns every experiment given the model weights. The six EDM checkpoints trained here
+(four subset models, the second $2000$-image model and the $50000$-image model; $1.3$\,GB with
+SHA-256 checksums) exceed the supplement size limit; we will release them with the
 paper, and until then rerunning their sampling needs retraining them with the included configuration.
 The checks of Table~\ref{tab:public-checks} and the paired statistics are produced by
 \texttt{prepare\_e3.py}, \texttt{run\_paperB\_e3.sh}, \texttt{paperB\_seen\_unseen\_stats.py},
-\texttt{paperB\_handover.py} and \texttt{paperB\_feature\_copies.py}; the model exchange, the fixed
-hand-over and the membership inference by \texttt{paperB\_e6\_experiments.py}.
+\texttt{paperB\_handover.py}, \texttt{paperB\_feature\_copies.py} and
+\texttt{paperB\_feature\_copies\_paired.py}; the model exchange, the fixed
+hand-over and the membership inference by \texttt{paperB\_e6\_experiments.py}; the second
+$2000$-image model and the $50000$-image model trained with the subset recipe by \texttt{run\_paperB\_e5\_train.sh}
+(with \texttt{edm\_train\_compat.py}, a one-line compatibility shim for current PyTorch) and their
+swaps by \texttt{run\_paperB\_e5\_swaps.sh}.
 Synthetic and inpainting experiments: \texttt{run\_exp1.sh}, \texttt{run\_sweeps.py},
 \texttt{train\_exp2}, \texttt{train\_exp3}, each followed by its analysis script; measured transfer: \texttt{exp\_b\_transfer\_exp1.py} and \texttt{exp\_c\_cifar\_transfer.py}.
 EDM experiments: \texttt{n3\_edm\_memorization.py}, \texttt{n3\_swap.py} (the swaps of
@@ -1807,8 +1803,9 @@ Theorem~\ref{thm:relerr} and states and proves the trapping and Heun-sampler ver
 Appendix~\ref{app:measured-transfer} measures the trajectory error on EXP-1 and on CIFAR-10
 U-Nets, Appendix~\ref{app:relerr-exp} gives the EDM experiments of
 \ificlr Section~\ref{sec:edm} and Appendix~\ref{sec:contraction}\else Sections~\ref{sec:edm}--\ref{sec:contraction}\fi,
-Appendix~\ref{app:swap-rep} the replicate swaps, the unseen reference set and the parameterisation
-null, and Appendix~\ref{app:expdetails} gives the other
+Appendix~\ref{app:swap-rep} the replicate swaps, the held-out test in detail (paired differences,
+checks of the public model's null, published protocols, the fixed hand-over and membership
+inference) and the parameterisation null, and Appendix~\ref{app:expdetails} gives the other
 experimental details. Before each proof we repeat the main-text statement under its original
 number. The symbols are listed in Table~\ref{tab:notation}, and Table~\ref{tab:roadmap} gives, for each
 result, where it is proved and which earlier results it relies on.
@@ -1861,10 +1858,10 @@ Thm.~\ref{thm:relerr}, Prop.~\ref{prop:trap}, \ref{prop:heun} & \ref{app:relerr}
 \section{Supporting material for the main text}
 \label{app:moved}
 
-This appendix gives figures, discussion, a theorem and experiments that support the main text.
-Theorem~\ref{thm:relerr} and the three background facts are stated in the main text with their
-hypotheses; no claim of the main text rests only on this appendix. The subsections follow the order
-of the main-text sections they belong to.
+This appendix gives the figures, discussion, supporting theory and experiments that support the main
+text: Theorem~\ref{thm:relerr}, the three background facts and the measurements along the sampler's
+own trajectories are stated here with their hypotheses. The subsections follow the order of the
+main-text sections they belong to.
 
 \subsection{Introduction}
 \label{app:moved-intro}
@@ -2630,7 +2627,7 @@ does. The clock levels of Section~\ref{sec:swap} interpolate the swap curves lin
 between swap levels, with $95\%$ intervals from a bootstrap over samples ($4000$ resamples,
 \texttt{paperB\_swap.py}).
 
-\paragraph{Choice and the exact posterior.} The exact field is the posterior mean of the training
+\paragraph{$=$L and the exact posterior.} The exact field is the posterior mean of the training
 images $a_j$ of class $c$ under the weights $q_j(x,\sigma)\propto\exp(-|x-a_j|^2/(2\sigma^2))$.
 \texttt{paperB\_collapse\_sigma.py} evaluates these weights on the training set of each model,
 regenerated from its seed, at $81$ noise levels log-spaced from $80$ to $0.002$: at
@@ -2640,26 +2637,26 @@ training images of the class ($200$ per class, or all if fewer). Shares are aver
 classes, and the levels quoted are interpolated in $\log\sigma$ (Figure~\ref{fig:posterior}). With
 all $5000$ training images per class, the largest weight is at least $1/2$ for half of the points
 at $\sigma=3.8$ and for $90\%$ at $\sigma=2.0$, and at least $0.9$ for $90\%$ at $\sigma=0.78$. On
-the public model the network's choice falls in this range: net$\to$exact ends on the image
+the public model $=$L rises in this range: net$\to$exact ends on the image
 nearest to the network's own endpoint for half of the samples at $s=2.5$ and for $90\%$ at
 $s=0.95$. These are nominal swap levels; with each replaced by the geometric mean of the two
 schedule levels between which the switch happens they are $2.8$ and $0.76$, the second just below
 the range. At $s=1$ and $0.5$ the share on the network's image, $90$ and $96\%$, is close to the
 share of points whose largest weight at $\sigma=s$ is at least $0.9$, $85$ and $96\%$. With fewer
 training images the posterior concentrates earlier ($\sigma=6.4$, $3.3$ and $1.2$ for the same
-three thresholds with $100$ images per class, $7.5$, $3.8$ and $1.4$ with $50$), and the choice
-starts earlier: at $s=5$ the share is $31\%$ on the public model, $49\%$ on the $1000$-image
+three thresholds with $100$ images per class, $7.5$, $3.8$ and $1.4$ with $50$), and $=$L rises
+earlier: at $s=5$ the share is $31\%$ on the public model, $49\%$ on the $1000$-image
 model and $93\%$ on the $500$-image model. The $1000$-image model, trained for $0.5$\,Mimg only,
 then lags its posterior ($63$, $88$ and $95\%$ at $s=2$, $1$ and $0.5$, against $75$, $93$ and
 $98\%$ of points with largest weight at least $0.9$) and reaches $90\%$ only at $s=0.82$ ($95\%$
-interval $[0.65,1.02]$), below its range. The memorising model has chosen $93\%$ of its images
-already at $s=5$, the largest swap level, so its choice level is not resolved; at $\sigma=5$ the
+interval $[0.65,1.02]$), below its range. On the $500$-image model $=$L is $93\%$
+already at $s=5$, the largest swap level, so the level at which it rises is not resolved; at $\sigma=5$ the
 posterior at a noised \emph{training} image puts weight at least $1/2$ on that image for $94\%$ of
 the points, against $79\%$ of noised test images with a largest weight of at least $1/2$, as
 expected of a sampler whose states stay near noised training images. This concentration is an
 operational counterpart of the collapse of \citet{biroli2024dynamical}, who define the collapse
-time through an excess entropy evaluated at noised training points; on the public model the
-network's choice falls at or near the concentration at noised test images, and later than that at
+time through an excess entropy evaluated at noised training points; on the public model $=$L
+rises at or near the concentration at noised test images, and later than that at
 noised training images, where the weight on the image is at least $1/2$ for half of the points at
 $\sigma=5.1$ and for $90\%$ at $\sigma=3.4$.
 
@@ -2702,11 +2699,12 @@ an effective relative error between about $0.55$ and $0.9$, below one: a weak co
 case of Theorem~\ref{thm:relerr}(d). It is consistent with the relative error of the public model along its own trajectories, $0.925$ at
 $\sigma=0.14$ and $0.997$ at $\sigma=0.023$ (Table~\ref{tab:edm-rho}).
 
-\emph{Exact$\to$net on the memorising model.} The memorising $500$-image model behaves the other way.
+\emph{Exact$\to$net on the $500$-image model.} The $500$-image model, which memorises, behaves the
+other way.
 Handed the exact state at any $s$, its late field ends on-atom for every sample, on the exact
 field's image ($=$E at least $0.954$) rather than on its own ($=$L between $0.354$ and $0.374$, the
 agreement without a swap). Its late field thus contracts toward whichever training image the state
-is near, not toward the image it selected. Its median endpoint distance falls from $1.67$ at $s=5$
+is near, not toward the image of its own sample. Its median endpoint distance falls from $1.67$ at $s=5$
 to $0.45$ at $s=0.02$, on-atom by the relative criterion but not at distance $0$. The $19$ samples
 that this model leaves off-atom when it runs alone all land under exact$\to$net at every swap
 level, even $s=5$. From the exact field's state the same late field lands them, so their failure to
@@ -2774,9 +2772,10 @@ $(0.1,2]$ & $0.004$ $[0.001,0.014]$ & $0.560$ & $0.278$ & $2.48$\\
 ratio $r$; below $r=1/2$ the weight $\kappa$ on the first denoiser output is negative and the step
 extrapolates. (b) The threshold $\varrho_{\rm crit}(r)$ (line; shaded: $c_k<1$) with the median
 relative error at the Euler predictor of on-atom samples of the $500$-image model, one point per
-step, joined in step order, for $18$, $36$ and $64$ steps. (c) Share of on-atom samples with
-$c_k<1$ at each step: at least $99.6\%$ at every step with $36$ and $64$ steps, while with $18$
-steps it falls to $47\%$ at $\sigma_k=0.060$ and to $0\%$ at the last two steps.}
+step, joined in step order, for $18$, $36$ and $64$ steps. (c) Share of on-atom samples whose
+step does not certify, $c_k\ge1$, at each step (log scale; the bottom row is $0$): with $36$ and
+$64$ steps at most $0.4\%$ at every step, so at least $99.6\%$ certify, while with $18$ steps
+only $47\%$ certify at $\sigma_k=0.060$ and none at the last two steps.}
 \label{fig:heun}
 \end{figure}
 
@@ -2853,7 +2852,7 @@ radial ratio $-$ baseline & $0.106$ & $0.017$ & $-0.013$ & $-0.010$ & $-0.003$\\
 \end{tabular}}
 \end{table}
 
-\paragraph{Second seed and balanced model.} Table~\ref{tab:edm-models} repeats the main measurements
+\paragraph{Second $500$-image model and the $2000$-image model.} Table~\ref{tab:edm-models} repeats the main measurements
 on all three trained models. The late contraction is
 $C=\int_{0.002}^{0.585}(1-\varrho_\sigma)\,d\log(1/\sigma)$, computed with the trapezoidal rule on the
 sampler's noise levels, and its AUC uses $-C$. The second $500$-image model reproduces the first. On
@@ -2900,7 +2899,7 @@ every number printed in Section~\ref{sec:swap}. Top-2 and non-pixel versions of 
 computed from the stored outputs.
 
 \begin{table}[t]
-\caption{The share of samples whose image is fixed by $\sigma\approx1$ is at least $0.880$ at the nominal level but about $0.83$ when each switch is placed at the geometric mean of its schedule levels; on samples whose own endpoint is not near-tied ($d_1/d_2<0.9$; $23$, $133$ and $488$ samples) it is at least $0.97$ on both axes. Net$\to$exact at swap level $s$, $500$ samples per model. $=$L: share whose nearest training image is that of the network's own endpoint, with Wilson $95\%$ intervals; the second column of each model keeps only samples whose learned endpoint has $d_1/d_2<0.9$ (not near-tied). $\bar s$: geometric mean of the two schedule levels between which the switch happens. $=$L at $\sigma=1$ is interpolated linearly in $\log s$ on the nominal axis ($s$) or on the geometric-mean axis ($\bar s$); the level at which $=$L reaches $0.9$ uses the same interpolation. Brackets for these rows: $95\%$ paired bootstrap over samples ($4000$ resamples; Wilson at nominal $\sigma=1$, a swap level); $\ge5$: already reached at the largest swap level. Top-2 and non-pixel variants cannot be computed from the stored outputs, which keep only the pixel distances $d_1$, $d_2$ and the index of the nearest image.}
+\caption{$=$L at $\sigma\approx1$ is at least $0.880$ at the nominal level but about $0.83$ when each switch is placed at the geometric mean of its schedule levels; on samples whose own endpoint is not near-tied ($d_1/d_2<0.9$; $23$, $133$ and $488$ samples) it is at least $0.97$ on both axes. Net$\to$exact at swap level $s$, $500$ samples per model. $=$L: share whose nearest training image is that of the network's own endpoint, with Wilson $95\%$ intervals; the second column of each model keeps only samples whose learned endpoint has $d_1/d_2<0.9$ (not near-tied). $\bar s$: geometric mean of the two schedule levels between which the switch happens. $=$L at $\sigma=1$ is interpolated linearly in $\log s$ on the nominal axis ($s$) or on the geometric-mean axis ($\bar s$); the level at which $=$L reaches $0.9$ uses the same interpolation. Brackets for these rows: $95\%$ paired bootstrap over samples ($4000$ resamples; Wilson at nominal $\sigma=1$, a swap level); $\ge5$: already reached at the largest swap level. Top-2 and non-pixel variants cannot be computed from the stored outputs, which keep only the pixel distances $d_1$, $d_2$ and the index of the nearest image.}
 \label{tab:robust-choice}
 \centering\small
 \resizebox{\textwidth}{!}{%
@@ -2929,7 +2928,7 @@ $0.02$ & $0.013$ & $1.000$ $[0.992,1.000]$ & $1.000$ $[0.857,1.000]$ & $1.000$ $
 \end{table}
 
 \begin{table}[t]
-\caption{The landing level moves with the criterion, but under every criterion the public and the $1000$-image model land half of their samples only after half of their images are settled ($s=2.48$ and $4.74$), while the $500$-image model lands from every swap level. Top: share of exact$\to$net endpoints off the training set at swap level $s$ under four criteria, on-atom meaning $d_1/d_2<0.2$, $<1/3$ (the paper's), $<0.5$, or $d_1<3.396$ (twice the median $d_1$ of the $500$-image model's own on-atom samples; pixels in $[-1,1]$, $3072$ dimensions); $500$ samples per model. Net$\to$exact is on-atom for every sample under all four criteria. Bottom: swap level, interpolated in $\log s$, from which half and $90\%$ of the exact$\to$net samples land, with $95\%$ paired bootstrap intervals over samples ($4000$ resamples, the resamples of Table~\ref{tab:window-main}); $\ge5$: already landed at the largest swap level.}
+\caption{The landing level moves with the criterion, but under every criterion the public and the $1000$-image model land half of their samples only below the levels at which their $=$L passes one half ($s=2.48$ and $4.74$), while the $500$-image model lands from every swap level. Top: share of exact$\to$net endpoints off the training set at swap level $s$ under four criteria, on-atom meaning $d_1/d_2<0.2$, $<1/3$ (the paper's), $<0.5$, or $d_1<3.396$ (twice the median $d_1$ of the $500$-image model's own on-atom samples; pixels in $[-1,1]$, $3072$ dimensions); $500$ samples per model. Net$\to$exact is on-atom for every sample under all four criteria. Bottom: swap level, interpolated in $\log s$, from which half and $90\%$ of the exact$\to$net samples land, with $95\%$ paired bootstrap intervals over samples ($4000$ resamples, the resamples of Table~\ref{tab:window-main}); $\ge5$: already landed at the largest swap level.}
 \label{tab:robust-landing}
 \centering\small
 \resizebox{\textwidth}{!}{%
@@ -3023,7 +3022,7 @@ half land, $1000$ img. & $1.331$ & $0.429$ & & & \multicolumn{3}{c}{$0.500$ by d
 
 % ==========================================================================
 % E1, E2, E4 of docs/plan/paperB_gpu_plan_2026-12-01.md; results/paperB_20261201, results/paperB_e4_20261201.
-\section{Replicate swaps, an unseen reference set, and a parameterisation null}
+\section{Replicate swaps, the held-out test in detail, and a parameterisation null}
 \label{app:swap-rep}
 
 \paragraph{Replicates.} We repeated the swaps of Section~\ref{sec:swap} with the protocol of
@@ -3033,7 +3032,7 @@ $500$-image model and the $2000$-image model), with latent seeds $0$ and $1$
 other hardware; it reproduces every entry of Table~\ref{tab:swap} to three decimals except one
 sample of $500$ on the $500$-image model at $s=5$, which reaches another training image ($=$L
 $0.926$ instead of $0.928$). Across seeds, $=$L at $s=1$ is at least $0.880$ on every model, the
-$500$-image models choose $93$ to $94\%$ of their images by $s=5$, and the order of landing is the
+$500$-image models have $=$L of $93$ to $94\%$ at $s=5$, and the order of landing is the
 same on both seeds: the $500$-image models land from every swap level, the $2000$-image model from
 $s=1$ (with $14$ to $15\%$ off-atom from $s=5$), the $1000$-image model about three quarters from
 $s=1$, and the public model half only from $s=0.5$.
@@ -3064,7 +3063,7 @@ $500$, second & $0$ & $0.042$ & $0.936$ & $0.978$ & $0.996$ & $1.000$ & $0.000$ 
 \end{tabular}
 \end{table}
 
-\paragraph{An unseen reference set.} To test whether $=$L reflects a choice of the network or only
+\paragraph{An unseen reference set.} To test whether $=$L is specific to the training images or reflects only
 the geometry of nearest images (Section~\ref{sec:limitations}), we reran net$\to$exact on the
 latents of seed $0$ with the exact field built from images the network never saw: the $10000$
 CIFAR-10 test images for the public model, and as many CIFAR-10 training images outside its subset
@@ -3073,8 +3072,8 @@ seen comparison set is $1000$ training images per class, the size of the test se
 models it is the model's own training set, as in Table~\ref{tab:swap-rep}, so the two sets have
 equal size on every model. Before the run we stated the comparison of $=$L at $s=1$ and $0.5$,
 and two readings: a fall below $5$ points on every model would support the geometric reading, a
-fall of $10$ points or more on the $500$-image models and none on the public model a choice
-specific to the network, and anything else would be reported without a claim. Table~\ref{tab:unseen}
+fall of $10$ points or more on the $500$-image models and none on the public model a readout
+specific to the training images, and anything else would be reported without a claim. Table~\ref{tab:unseen}
 gives the result. The public model does not fall. The $500$-image models fall by $9.8$ and $13.6$
 points at $s=1$ and by $5.0$ and $5.8$ at $s=0.5$, and the $2000$-image model by $12.6$ and $5.8$;
 the undertrained $1000$-image model rises. Neither stated reading holds as written. Against unseen
@@ -3103,11 +3102,11 @@ against $0.880$ on the $1000$-image model and $0.996$ on both $500$-image models
 image of $x$ is the argmax of the exact posterior weights at $x$, net$\to$exact reads off this argmax
 and adds little to it. By bins of the learned endpoint's $d_1/d_2$, $=$L at $s=1$ on the public model is
 $1.000$ ($23$ samples below $0.9$), $1.000$ ($90$, $[0.9,0.95)$), $0.982$ ($167$, $[0.95,0.98)$) and
-$0.777$ ($220$, at least $0.98$). Per sample, define the settling level as the largest swap level from
+$0.777$ ($220$, at least $0.98$). Per sample, define the $=$L level as the largest swap level from
 which net$\to$exact ends on the learned endpoint's image at that and every smaller level, and the
 landing level likewise for exact$\to$net ending on-atom. On the public model $90.8\%$ ($89.8\%$ on
-seed $1$) of samples settle at a higher level than they land, and $85.6\%$ ($83.2\%$) settle at
-$s=1$ without landing from it; on the $1000$-image model $68$ to $71\%$ settle first; on the
+seed $1$) of samples have a higher $=$L level than landing level, and $85.6\%$ ($83.2\%$) reach
+$=$L at $s=1$ without landing from it; on the $1000$-image model $68$ to $71\%$ reach $=$L first; on the
 $2000$-image model only $6$ to $7\%$ do, and on the $500$-image models at most $0.2\%$.
 
 \begin{table}[h]
@@ -3138,7 +3137,12 @@ recomputes every seen-minus-unseen difference of Table~\ref{tab:seen-unseen} wit
 over the $500$ latents ($4000$ resamples, seed $20261203$); the two arms share the network, the
 latents and the learned trajectory, so the pairing is exact. On the public model the $95\%$
 intervals of the $=$L difference are $[-0.072,0.046]$, $[-0.054,0.064]$, $[-0.034,0.042]$ and
-$[-0.032,0.020]$ at $s=5$, $2$, $1$ and $0.5$, and narrower below. The log ratio of the seen to the
+$[-0.032,0.020]$ at $s=5$, $2$, $1$ and $0.5$, and narrower below. At $s=2$ and $0.5$ the $=$L
+difference is $+0.338$ $[0.294,0.382]$ and $+0.050$ $[0.032,0.072]$ on the first $500$-image model,
+$+0.346$ $[0.302,0.390]$ and $+0.058$ $[0.038,0.080]$ on the second, $+0.250$ $[0.190,0.310]$ and
+$+0.058$ $[0.030,0.088]$ on the $2000$-image model, $+0.236$ $[0.178,0.292]$ and $+0.032$
+$[0.004,0.060]$ on the second $2000$-image model, and $+0.024$ $[-0.034,0.086]$ and $-0.008$
+$[-0.030,0.014]$ on the $50000$-image model trained with the subset recipe. The log ratio of the seen to the
 unseen half-landing level has interval $[-0.06,0.07]$ at the criterion $d_1/d_2<1/3$; under the
 criteria $d_1/d_2<0.2$ and $0.5$ and the absolute criterion of Table~\ref{tab:robust-landing}, and
 with the switch placed at the geometric mean of the two schedule levels around $s$, its point value
@@ -3177,7 +3181,16 @@ $0.5$, the replication threshold of \citet{somepalli2023diffusion}. For the publ
 its own samples are feature-space copies of a seen image and $9.2\%$ of an unseen one, and half of
 the exact$\to$net samples are feature-space copies from $s=1.44$ and $1.31$. For the $2000$-image
 model the shares are $82.0\%$ and $3.8\%$, and exact$\to$net is a feature-space copy of a training
-image from every swap level against $s=0.29$ for unseen images. Because the net$\to$exact endpoint is
+image from every swap level against $s=0.29$ for unseen images.
+\texttt{paperB\_feature\_copies\_paired.py} recomputes these readouts per sample and gives paired
+bootstrap intervals over the $500$ latents ($4000$ resamples, seed $20261205$). On the public model
+the feature-space landing share is higher against seen images at $s=5$, $2$ and $1$ ($+0.042$
+$[0.004,0.078]$, $+0.042$ $[-0.002,0.084]$, $+0.100$ $[0.052,0.148]$) and equal within $0.02$ from
+$s=0.5$ on, the ratio of the half-landing levels is $1.10$ $[1.05,1.15]$, and the share of the
+network's own samples that are feature-space copies differs by $+0.022$ $[-0.002,0.046]$. On the
+$2000$-image model the same landing differences are $+0.91$ to $+0.94$ for $s\ge1$ and the ratio of the
+half-landing levels is at least $17$. The public model therefore shows a small seen-higher
+difference in this feature space that pixel space does not resolve. Because the net$\to$exact endpoint is
 a reference image chosen in pixel space, a feature-space $=$L is not meaningful and we do not report
 it. SSCD was trained on natural images at higher resolution, so this is a check of direction, not a
 calibrated copy detector for CIFAR-10.
@@ -3372,7 +3385,7 @@ training.
 
 \begin{figure}[htb]
 \centering
-\includegraphics{fig_image_training.pdf}% natural size (4.96 in): the grid prints at its drawn size in every layout
+\includegraphics{fig_image_training.pdf}% natural size (5.18 in): the grid prints at its drawn size in every layout
 \caption{CIFAR-10 U-Net at $h=0$, first instance: two conditions (top and bottom block) at iterations
 $500$, $2000$, $8000$, $20000$, $40000$ and $60000$ (rows; under each iteration, the generated
 trace from the training-time estimator). Each row shows the observed top half, six completions

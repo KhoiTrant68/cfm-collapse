@@ -26,7 +26,10 @@ import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.lines import Line2D
 
-from scripts.figures.figstyle_paperA import COLORS, FULL_W, LW, panel_title, style, use_paper_style
+from matplotlib.patches import FancyArrowPatch
+
+from scripts.figures.figstyle_paperA import (COLORS, FULL_W, INK, LW, assert_inside_canvas, panel_title,
+                                            style, use_paper_style)
 
 P7 = Path("results/exp1/_theory/raw/p7_kernel.csv")
 CIFAR = Path("results/exp3/_rerun")
@@ -76,7 +79,13 @@ def main() -> None:
     assert np.allclose(sd, [0.376, 0.050, 0.039, 0.022], atol=5e-4), sd
     assert np.allclose(neff, [3.5, 13.6, 26.0, 101.5], atol=0.05), neff
 
-    fig, (ax, bx) = plt.subplots(1, 2, figsize=(FULL_W, 2.45), gridspec_kw={"width_ratios": (1.0, 1.0)})
+    # fixed canvas (5.5 in, the text width), axes placed in inches; (b)'s key sits to its right
+    W, H = FULL_W, 2.22
+    fig = plt.figure(figsize=(W, H))
+    inch = lambda x, y, w, h: fig.add_axes((x / W, y / H, w / W, h / H))   # noqa: E731
+    y0, hh = 0.40, 1.50
+    ax = inch(0.48, y0, 1.84, hh)
+    bx = inch(2.86, y0, hh, hh)
 
     # (a) ratio per bandwidth: seeds as dots, mean and SD on top, the exact-field value as a rule
     x = np.arange(len(hs))
@@ -96,14 +105,17 @@ def main() -> None:
     ax.set_xlim(-0.9, len(hs) - 0.45)              # room for the n_eff row header
     ax.set_ylim(0.8, 2.15)
     ax.set_xlabel("label bandwidth $h$ (categorical axis)")
-    ax.set_ylabel(r"generated / reference variance")
-    ax.legend(handles=[Line2D([], [], marker="o", ls="none", color=LEARNED, alpha=0.45, ms=3.5, mew=0,
-                              label="one seed"),
-                       Line2D([], [], marker="o", ls="-", color=LEARNED, ms=4, mec="white", mew=0.6,
-                              label="mean $\\pm$ SD, 5 seeds"),
-                       Line2D([], [], ls="--", color=EXACT, lw=LW["theory"], label="exact field: 1")],
-              loc="upper right", bbox_to_anchor=(1.13, 0.86), fontsize=7, borderaxespad=0.2)
-    panel_title(ax, "a", r"Linear-Gaussian, $d=2$: ratio to $\mathrm{tr\,Cov}_h$")
+    ax.set_ylabel(r"generated variance / $\mathrm{tr\,Cov}_h$")
+    # direct labels in the empty upper right, thin leaders (patches) to the marks they name
+    i_top = int(np.argmax(p7[hs[0]]["ratio"]))
+    top_dot = (x[0] + jitter[i_top] - 0.16, float(p7[hs[0]]["ratio"][i_top]))
+    for txt, xy_t, tgt in (("one seed", (0.62, 1.92), top_dot),
+                           ("mean $\\pm$ SD, 5 seeds", (0.62, 1.45), (x[0] + 0.12, float(mean[0])))):
+        ax.text(*xy_t, txt, fontsize=7, color=INK, ha="left", va="center")
+        ax.add_patch(FancyArrowPatch((xy_t[0] - 0.06, xy_t[1]), tgt, arrowstyle="-", lw=0.5, color=INK,
+                                     shrinkA=0, shrinkB=3, zorder=4))
+    ax.text(len(hs) - 0.5, 1.13, "exact field: 1", fontsize=7, color=INK, ha="right", va="bottom")
+    panel_title(ax, "a", r"Linear-Gaussian, $d=2$")
 
     # (b) CIFAR-10, h = 4: per-condition parity on log axes, one OLS line per retrained draw
     lo, hi = 2e-1, 2e3
@@ -134,19 +146,19 @@ def main() -> None:
     bx.set_xlabel(r"reference $\mathrm{tr\,Cov}_h$")
     bx.set_ylabel(r"generated $\mathrm{tr\,Cov}$")
     bx.legend(handles=[Line2D([], [], marker=mk, ls=ls, color=LEARNED, mfc="none", ms=4, lw=1.2,
-                              label=f"draw {j + 1}: slope {sl:.2f}")
+                              label=f"draw {j + 1}: {sl:.2f}")
                        for j, (mk, ls, sl) in enumerate(zip(MARKERS, ("-", (0, (4, 1.5)), (0, (1, 1))), slopes))]
-                      + [Line2D([], [], ls="--", color=EXACT, lw=LW["theory"], label="exact field: slope 1")],
-              loc="center left", bbox_to_anchor=(1.02, 0.5), fontsize=7, borderaxespad=0.0,
-              handlelength=2.4,
-              title="three retrained networks,\n48 conditions each (grey)", title_fontsize=7)
+                      + [Line2D([], [], ls="--", color=EXACT, lw=LW["theory"], label="exact field: 1")],
+              loc="center left", bbox_to_anchor=(1.05, 0.5), fontsize=7, borderaxespad=0.0,
+              handlelength=2.2, handletextpad=0.5, labelspacing=0.5, alignment="left",
+              title="slope, three retrained\nnetworks (grey: 48\nconditions each)", title_fontsize=7)
     panel_title(bx, "b", r"CIFAR-10 inpainting, $h=4$")
 
     for a in (ax, bx):
         style(a)
-    fig.tight_layout(w_pad=1.5)
+    assert_inside_canvas(fig)
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(OUT, bbox_inches="tight", pad_inches=0.02)
+    fig.savefig(OUT, pad_inches=0.0)
     plt.close(fig)
     print(f"  slopes at h=4: {[round(s, 4) for s in slopes]}")
     print(f"  wrote {OUT}")

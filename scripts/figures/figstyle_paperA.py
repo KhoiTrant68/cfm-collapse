@@ -61,13 +61,16 @@ B_RAMP = ("#56B4E9", "#0072B2", "#003a5c")
 BLEND_RAMP = ("#fbe3d1", "#f4a46c", BLEND, "#8c3a00")
 
 LW = {"data": 1.5, "theory": 1.0, "axes": 0.8, "arrow": 1.1, "thin": 0.6}
+TITLE_PT = 8.0            # panel titles ("(a)  text"), the same in every figure
 MIN_MARKER_PT = 3.0       # marker diameter in points (8 px^2 area at 150 dpi is about 2.9 pt)
 
 
 def use_paper_style() -> None:
     """figstyle's rcParams with this paper's line widths."""
     _fs.use_paper_style()
-    plt.rcParams.update({"lines.linewidth": LW["data"], "axes.linewidth": LW["axes"]})
+    plt.rcParams.update({"lines.linewidth": LW["data"], "axes.linewidth": LW["axes"],
+                         # panel titles 8 pt (bold letter, regular text), as every panel of this paper
+                         "axes.titlesize": TITLE_PT, "legend.fontsize": 7})
 
 
 def direct_label(ax, x, y, text: str, color: str = INK, **kw):
