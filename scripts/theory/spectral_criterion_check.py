@@ -44,7 +44,10 @@ import time
 import numpy as np
 from scipy.integrate import solve_ivp
 
-OUT = pathlib.Path("results/theory_spectral_20261020")
+OUT = pathlib.Path("results/theory_spectral_20261206")
+# The archived first run (results/theory_spectral_20261020) used simplex() below, whose orientation
+# is whatever the LAPACK build returns (results/paperA_e7_20261203/REPORT.md, section 3). Since
+# 2026-12-06 Table tab:spectral is computed with simplex_fixed(), which fixes it by construction.
 U_CHECK = (1e1, 1e2, 1e3, 1e4)
 T0 = 0.5
 
@@ -55,6 +58,21 @@ def simplex(n_vertices: int) -> np.ndarray:
     u, s, _ = np.linalg.svd(e)
     v = e @ u[:, : n_vertices - 1]
     return v / np.linalg.norm(v, axis=1, keepdims=True)
+
+
+def simplex_fixed(n_vertices: int) -> np.ndarray:
+    """Regular simplex on the unit sphere of R^{n-1}, centred at 0, in closed form: vertex i is
+    sqrt(n/(n-1)) (h_k)_i over the Helmert basis h_k = (1,..,1,-k,0,..)/sqrt(k(k+1)), k = 1..n-1, of
+    1^perp (the atoms of iv_simplex in paperA_certified_sink.py). No linear-algebra call, so the
+    orientation does not depend on the build. For n = 3 the vertices sit at 30 + 120 k degrees."""
+    n = n_vertices
+    v = np.zeros((n, n - 1))
+    for k in range(1, n):
+        h = np.zeros(n)
+        h[:k] = 1.0
+        h[k] = -k
+        v[:, k - 1] = h / math.sqrt(k * (k + 1))
+    return v * math.sqrt(n / (n - 1))
 
 
 def vertex_priors(n: int, B: float) -> np.ndarray:
@@ -174,7 +192,7 @@ def main() -> None:
 
     # isotropic simplices: predicted threshold w_c = (1 - m^2)/m^2
     for name, n_v, n_src in (("tri2", 3, 2048), ("simplex8", 9, 2048)):
-        atoms = simplex(n_v)
+        atoms = simplex_fixed(n_v)
         m = (math.exp(B) - 1) / (math.exp(B) + n_v - 1)
         wc = (1 - m * m) / (m * m)
         for ratio in (0.5, 0.9, 1.1, 2.0, 5.0):
@@ -183,6 +201,7 @@ def main() -> None:
             res = run(fld, n_src, seed=11)
             out["configs"].append({"name": name, "d": atoms.shape[1], "N": n_v, "B": B,
                                    "w_over_wc": ratio, "w": ratio * wc, "w_c_formula": wc,
+                                   "atoms": atoms.tolist(),
                                    "prediction": pred, "result": res})
             print(name, ratio, pred["class"], [r["frac_bounded"] for r in res["checkpoints"]],
                   f"{time.time() - t_start:.0f}s", flush=True)

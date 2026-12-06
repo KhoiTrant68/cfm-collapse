@@ -1,4 +1,4 @@
-"""Paper A S5 gap: spread of the simplex8 (d=8) Table 7 counts over random orientations of the simplex
+"""Spread of the simplex8 (d=8) Table 7 counts over random orientations of the simplex
 (Haar rotations applied to simplex(9); protocol of spectral_criterion_check.run, seed 11, 2048 sources).
 
     python -m scripts.theory.paperA_e7_simplex8_rotations <ratio> <n_rot>

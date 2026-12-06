@@ -59,7 +59,9 @@ Outputs, under results/theory_basin_map_20261121/:
 
 Two further modes add keys to the same summary.json and leave the others unchanged:
 
-  --faces          the configurations of Table tab:spectral (triangle and nine-vertex simplex with
+  --faces          (writes results/theory_spectral_20261206/faces.json, not summary.json; the
+                   archived key "faces" of summary.json is the run with the build-dependent atoms)
+                   the configurations of Table tab:spectral (triangle and nine-vertex simplex with
                    one prior per vertex, rectangle and 256-vertex box with product priors), with the
                    sources and the integration of scripts/theory/spectral_criterion_check.py (seed 11, RK4 to
                    t = 1/2, RK45 at rtol 1e-8 to u = 1e4). Every endpoint is classified by the face
@@ -242,7 +244,8 @@ CHECK_R = (0.0, 0.5, 0.9, 1.1, 2.0, 5.0, 10.0)
 # --- --faces: every candidate of the configurations of Table tab:spectral ---------------------
 FACE_GAP = 50.0                  # log-weight gap separating the atoms of a face from the others
 SPECTRAL_SEED = 11               # the sources of scripts/theory/spectral_criterion_check.py
-SPECTRAL = Path("results/theory_spectral_20261020/summary.json")
+SPECTRAL = Path("results/theory_spectral_20261206/summary.json")   # the atoms of simplex_fixed (2026-12-06)
+FACES_OUT = SPECTRAL.parent / "faces.json"
 
 
 def face_classes(xi: np.ndarray, tau: float, A: np.ndarray, logp: np.ndarray) -> np.ndarray:
@@ -316,7 +319,7 @@ def _spectral_jobs():
 def _face_job(job: dict) -> dict:
     sc, _ = _spectral_jobs()
     if job["kind"] == "simplex":
-        atoms = sc.simplex(job["n_v"])
+        atoms = sc.simplex_fixed(job["n_v"])
         fld = sc.Field(atoms, sc.vertex_priors(job["n_v"], 2.0), job["w"])
         half = None
     else:
@@ -428,13 +431,14 @@ def main() -> None:
     ap.add_argument("--learned-edges", action="store_true", help="learned edge counts only")
     args = ap.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
-    if args.faces or args.learned_edges:
+    if args.faces:                                  # since 2026-12-06 next to Table tab:spectral's run
+        FACES_OUT.write_text(json.dumps(run_faces(args.workers), indent=1), encoding="utf-8")
+        print(f"wrote {FACES_OUT}")
+        return
+    if args.learned_edges:
         path = OUT / "summary.json"
         summary = json.loads(path.read_text(encoding="utf-8"))
-        if args.faces:
-            summary["faces"] = run_faces(args.workers)
-        if args.learned_edges:
-            summary["learned_edge_counts"] = learned_edges()
+        summary["learned_edge_counts"] = learned_edges()
         path.write_text(json.dumps(summary, indent=1), encoding="utf-8")
         print(f"wrote {path}")
         return

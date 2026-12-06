@@ -1,7 +1,8 @@
 # Paper A — response to the ICML panel of 2026-12-05
 
-Source: `editorial_decision.md` (Major Revision, rule F2). All changes are text-only edits to
-`paper_theory/main.tex` (Edit tool only, no sed/python rewrites). No theorem statement or proof
+Source: `editorial_decision.md` (Major Revision, rule F2). Changes to `paper_theory/main.tex` are
+Edit-tool edits only (no sed/python rewrites). Items S8, S20 and S21 (2026-12-06) also needed reruns
+(CPU, and GPU 6 for SSCD); their scripts and outputs are listed in those rows. No theorem statement or proof
 was changed; the main-text statements added under R3 restate the appendix theorems, and the proof
 sketches were shortened, not altered. Nothing committed.
 
@@ -30,7 +31,7 @@ Status codes: **done**, **partly**, **not done** (with reason).
 | S5 Lyapunov–Perron constants | not done | Changes a proof; for the author. |
 | S6 near-threshold law formal | done | Fig 2(b) caption (both layouts) and §7 say "formal". |
 | S7 which checks could fail; CIFAR uncertified; certification of Γ(0) ≺ 0 | done | §7 Exact fields. |
-| S8 reproducibility gaps (Table 14 orientation, d = 8/32 script, partial check, path map) | not done | Needs reruns; not started. |
+| S8 reproducibility gaps (Table 14 orientation, d = 8/32 script, partial check, path map) | done (2026-12-06) | (a) Orientation fixed by construction: `simplex_fixed` (Helmert basis, triangle vertices at 30° + 120°k) in `spectral_criterion_check.py`; Table 14, the face masses, the per-source certified checks and the 65,536-source simplex sampling rerun on it (`results/theory_spectral_20261206/`). Changes: triangle 0.0010/0.1396/0.6865 → 0.0015/0.1406/0.6777, simplex 5w_c 0.0186 → 0.0205, edge midpoints 0.41 → 0.42, simplex blends 0.953/0.981/0.001 → 0.954/0.979/0.002; certified bounds unchanged; every reading unchanged; the old values and the orientation spread are kept in App. F.2. (b) `paperA_e7_learned_composition_nd.py` declared the script for the d = 8/32 grid; the table is computed by `paperA_e7_summarize_nd.py`, which reproduces every entry. (c) Critical-tie check finished by backward integration (`critical_tie_embedded_backward.py`); see the App. C.9 paragraph. (d) `submit/build.py` now ships every `results/` folder the paper names at the same relative path and fails the build if one is missing; the Artifacts paragraph says so and names the new folders. |
 | S9 qualify "spectral test decides" | done | Abstract: "decide whether a hyperbolic profile attracts an open set of sources". |
 | S10 Prop D.1(a) standard | done | Contribution 4 and App D call (a) a standard property of Lipschitz flows; (b) is the new part. No DiPerna–Lions citation added (not in refs.bib). |
 | S11 "analogous to" Pham et al. | done | Contribution 4, §3 Terms, Table 3 (notation). |
@@ -42,8 +43,8 @@ Status codes: **done**, **partly**, **not done** (with reason).
 | S17 deployed settings / B for CIFAR | partly | Per-record noised conditioning vs shared-label CFG named in §1; B for the CIFAR-10 kernel-tracking bandwidths not computed. |
 | S18 ratio criteria cannot flag midpoints | done | §1 and App A.1 (97% of pair averages flagged as an endpoint copy by SSCD). |
 | S19 ρ√(d/M) | done | App A.1, with the clustering step under label noise. |
-| S20 SSCD threshold sweep | not done | Needs a rerun. |
-| S21 regenerate Table 9 | not done | Needs a rerun. |
+| S20 SSCD threshold sweep | done (2026-12-06) | `paperA_sscd_threshold.py` (GPU 6): the 0.5 threshold is the 95% quantile of the held-out null (10,000 CIFAR-10 test images against each training draw: 5.3–5.6% exceed 0.5). At the 99% quantile (0.608) the off-support copy share is 0.560 / 0.571 (h = 4 / 6) against ≥ 0.998 on-support, the blend share 0.082 / 0.077. Sweep 0.30–0.95 reported. New App. F.1 paragraph "The copy threshold"; main text unchanged. |
+| S21 regenerate Table 9 | done (2026-12-06) | `paperA_table9_offsupport_targets.py` recomputes every per-sample quantity from the stored samples and training draws; all 30 table fractions equal the original pass, per-sample distances within 6e-4, the stored pair is the nearest-segment pair (one tie in 4608). The original hull solver had stopped early for 63 samples; no entry changes. Table 9 is now this script's output (`results/paperA_table9_20261206/`). |
 | S22 CIFAR blends per-pair B = 1 | done | Fig 1(d) caption and §7: mutual nearest neighbours, per-pair bandwidth with B = 1; illustrates the theorem in d = 3072, not a realistic label-noise setting. |
 
 Seat minor items: Fig 1 caption now "w = 2w_c = 2.32" (done); Fig 2(b) caption names the plotted

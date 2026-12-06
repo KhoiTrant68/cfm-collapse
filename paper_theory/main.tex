@@ -1710,7 +1710,7 @@ decide. Fraction: Gaussian sources with $|\xi|<5$ at fast time $10^4$.}
 \toprule
 configuration & $w$ & profile & $\tr\Gamma$ & fraction\\
 \midrule
-triangle, $d=2$ & $2\,w_c$ & sink & $-0.537$ & $0.1396$\\
+triangle, $d=2$ & $2\,w_c$ & sink & $-0.537$ & $0.1406$\\
 rectangle, $d=2$ & $1$ & saddle & $-0.572$ & $0.0000$\\
 rectangle, $d=2$ & $5$ & sink & $-3.717$ & $0.2461$\\
 \bottomrule
@@ -1860,9 +1860,9 @@ Table~\ref{tab:spectral}, which gives all strengths and the source counts.}
 configuration & $d$ & $N$ & $w$ & profile $\xi=0$ & $\tr\Gamma$ & $\tilde\tau=10^4$\\
 \midrule
 triangle & 2 & 3 & $0.9\,w_c$ & source & $0.054$ & $0.0000$\\
-triangle & 2 & 3 & $2\,w_c$ & sink & $-0.537$ & $0.1396$\\
+triangle & 2 & 3 & $2\,w_c$ & sink & $-0.537$ & $0.1406$\\
 simplex & 8 & 9 & $0.9\,w_c$ & source & $0.083$ & $0.0000$\\
-simplex & 8 & 9 & $5\,w_c$ & sink & $-3.311$ & $0.0186$\\
+simplex & 8 & 9 & $5\,w_c$ & sink & $-3.311$ & $0.0205$\\
 rectangle & 2 & 4 & $1$ & saddle & $-0.572$ & $0.0000$\\
 rectangle & 2 & 4 & $5$ & sink & $-3.717$ & $0.2461$\\
 box & 8 & 256 & $1$ & saddle & $-0.572$ & $0.0000$\\
@@ -5041,10 +5041,19 @@ mass on the basin.
 Theorem~\ref{thm:wc-null} needs $F$ nondecreasing near the profile; other nonhyperbolic profiles,
 such as folds ($F=F'=0\ne F''$, which occur for asymmetric priors at their threshold guidance), are
 not treated in general. In a floating-point integration of the exact field with five further atoms
-around a tie in $d=2$ ($B=1$), the length of the interval of initial points on a fixed line whose
-profile is still within $1$ of the tie at time $\tau_f$ decreases towards $0$ as $\tau_f$ grows for
-$w\le w_c$ and stays positive at $1.5\,w_c$; no rate is claimed
-(\texttt{results/\iclrallow paperA\_proofs\_20261203/\iclrallow wc\_case/\iclrallow critical\_tie\_embedded\_check\_partial.json}).
+around a tie in $d=2$ ($B=1$), we measure the length of the interval of initial points at $\tau_s=1$ on
+a fixed line whose profile is still within $1$ of the tie at time $\tau_f$. Its two ends are found by
+integrating the field backward from the lines $s(\tau_f)=\pm1$ (LSODA, relative tolerance $10^{-12}$),
+along which the along-tie direction contracts, so the length is resolved however short it is. At
+$w=w_c$ the length falls from $4.4\times10^{-3}$ at $\tau_f=3$ to $1.8\times10^{-7}$ at $\tau_f=8$,
+by a factor of about $e^{2}$ per unit of $\tau_f$, and stays within $0.4\%$ of the length for the
+isolated pair; at $0.8\,w_c$ it is $4.6\times10^{-9}$ at $\tau_f=3$ and below rounding from $\tau_f=4$;
+at $1.5\,w_c$ it stays at $0.169$ for every $\tau_f$ ($0.159$ on a line offset by $0.4$ normal to the
+tie). Where a forward solve can resolve the interval ($\tau_f\le6$, $w\le w_c$), forward integration
+from its ends reaches $|s(\tau_f)|$ within $5\%$ of $1$. This is a floating-point check on one
+configuration, not a proof, and no rate is claimed in general
+(\texttt{results/\iclrallow paperA\_proofs\_20261203/\iclrallow wc\_case/\iclrallow critical\_tie\_embedded\_check\_backward.json},
+\texttt{scripts/\iclrallow theory/\iclrallow critical\_tie\_embedded\_backward.py}).
 
 % ==========================================================================
 \section{Proof for Section~\ref{sec:regular-learned}}
@@ -5334,11 +5343,16 @@ near a midpoint of two training images (Table~\ref{tab:cifar-offsupport}). A sec
 integrates the same six networks in $\tau$ with step $0.02$ and compares each off-support sample
 with its $32$ nearest training images. A sample is near a target if its distance to the target is
 at most $\tfrac13$ (or $\tfrac12$) of its distance to the nearest training image. The targets are
-the midpoints of pairs among these images, their convex hull, and the label average. The analysis
-script of this pass was not kept; from the stored samples and each seed's own draw of $2000$
-training images, \texttt{paperA\_e7\_offsupport\_sscd.py} recomputes the nearest training images
-and reproduces the stored nearest-neighbour distances to within $5\times10^{-4}$ for all six
-networks.
+the midpoints of pairs among these images, their convex hull, and the label average (the
+kernel-weighted average of all $2000$ training images, with the weights of the sample's label at
+bandwidth $h$). The analysis script of the original pass was not kept, so
+\texttt{paperA\_table9\_offsupport\_targets.py} recomputes every quantity from the stored samples and
+each seed's own draw of $2000$ training images alone, and Table~\ref{tab:cifar-offsupport} is its
+output. It reproduces all $30$ fractions of the original pass exactly, and every stored per-sample
+distance (nearest and second-nearest image, nearest midpoint, nearest segment, label average) to within
+$6\times10^{-4}$; the stored pair of each sample is the pair whose segment is nearest (one exception
+among $4608$ samples, a tie). The original hull solver had stopped early for $63$ of the $4608$
+samples; the exact one finds them up to $0.1$ nearer the hull, and no entry of the table changes.
 
 \paragraph{A copy-detection check.} Pixel distance can call a sample new that a perceptual test
 would call a copy. We therefore embedded the $768$ samples of each network and its training images
@@ -5349,13 +5363,30 @@ own draw of $2000$ training images). Pooled over the three seeds, $0.715$ ($95\%
 $[0.668,0.757]$) of the off-support samples at $h=4$ and $0.752$ ($[0.717,0.785]$) at $h=6$ are
 feature-space copies of a training image, against $0.999$ and $1.000$ of the on-support samples;
 for the samples near the hull the shares are $0.36$ and $0.33$. For $72$--$85\%$ of the off-support
-samples (by seed) the nearest training image in feature space is an endpoint of the nearest pair.
+samples (by seed) the nearest training image in feature space is an endpoint of the nearest pair
+(the pair whose segment is nearest in pixels).
 The pixel average of a pair is itself a feature-space copy of its nearer endpoint for $97\%$ of the
 pairs, so a cosine above $0.5$ does not separate a copy of one endpoint from a blend. The share of
 samples that are nearer in feature space to the pair's pixel average than to either endpoint does:
 it is $0.170$ at both bandwidths ($[0.136,0.210]$ and $[0.143,0.202]$) for off-support samples,
 against at most $0.001$ for on-support ones. Most off-support samples are thus copies of one
 training image under a perceptual criterion, and about one in six looks more like a blend of two.
+
+\paragraph{The copy threshold.} The threshold $0.5$ was set for full-resolution photographs, not for
+upsampled $32\times32$ images, so we calibrate it on held-out images and sweep it
+(\texttt{paperA\_sscd\_threshold.py}). The $10000$ CIFAR-10 test images are in no training draw; their
+largest cosine to a network's $2000$ training images has median $0.41$, and $5.3$--$5.6\%$ of them
+(by draw) exceed $0.5$, so $0.5$ is close to the $95\%$ quantile of this null ($0.503$, pooled over
+the three draws). At the $99\%$ quantile, $0.608$, the copy share of the off-support samples is $0.560$
+($[0.511,0.609]$) at $h=4$ and $0.571$ ($[0.532,0.609]$) at $h=6$, against at least $0.998$ of the
+on-support samples, and the share nearer the pair's pixel average than either endpoint is $0.082$ and
+$0.077$. Over the thresholds $0.3$ to $0.95$ the off-support copy share falls from $1.00$ to $0$
+($0.82$--$0.86$ at $0.45$, $0.51$ at $0.65$, $0.22$--$0.24$ at $0.8$), and it never exceeds the
+on-support share. The statement that most off-support samples are feature-space copies
+therefore holds for thresholds up to the $99\%$ quantile of held-out images, which flags $1\%$ of
+images that are not in the training set; at stricter thresholds it does not, and neither do most
+exact pixel copies (at the $99.9\%$ quantile, $0.874$, only $0.80$--$0.83$ of the on-support samples
+pass).
 
 
 \begin{table}[htb]
@@ -5614,8 +5645,8 @@ favouring each vertex ($B=2$). The other two are a rectangle in $d=2$ and a $256
 $d=8$ with product priors; at $w=1$ the profile $\xi=0$ is a saddle with negative $\tr\Gamma$,
 where the trace test of Lemma~\ref{lem:volume} is silent. Every source or saddle profile ends
 with no source at $z$. Every sink profile in $d=2$ keeps a stable positive fraction of the sources
-($0.001$, $0.140$, $0.687$ for the triangle at $1.1,2,5\,w_c$). In $d=8$ the basins of $z$ are
-smaller: $0.019$ for the simplex at $5\,w_c$ and $0.002$ (one of $512$ sources) for the box at
+($0.001$, $0.141$, $0.678$ for the triangle at $1.1,2,5\,w_c$). In $d=8$ the basins of $z$ are
+smaller: $0.021$ for the simplex at $5\,w_c$ and $0.002$ (one of $512$ sources) for the box at
 $w=5$, and below the sampling resolution of $1/2048$ for the simplex at $1.1$ and $2\,w_c$
 (Table~\ref{tab:spectral}). These fractions count the
 centre only, and on the triangle the centre is not the only blend: the edge midpoints are ties of
@@ -5635,8 +5666,8 @@ so a long axis ends at $0$ with positive probability for $w>1/\sinh^22=0.076$, a
 $\xi=0$ is a saddle, and a short one for $w>1/\sinh^2(1/2)=3.68$; the centroids of the faces
 spanned by such axes are blends. When every endpoint is classified by the face whose centroid it
 reaches, with the integration and the numbers of sources of Table~\ref{tab:spectral}
-(Appendix~\ref{app:intervention-protocol}), these other blends take $0.953$ of the mass of the
-simplex at $2\,w_c$ and $0.981$ at $5\,w_c$ (and $0.001$ at $1.1\,w_c$), $0.895$ and $0.754$ of
+(Appendix~\ref{app:intervention-protocol}), these other blends take $0.954$ of the mass of the
+simplex at $2\,w_c$ and $0.979$ at $5\,w_c$ (and $0.002$ at $1.1\,w_c$), $0.895$ and $0.754$ of
 the rectangle at $w=1$ and $5$, all at the midpoints of its long edges, and all $512$ sources of
 the box at $w=1$ and $511$ of them at $w=5$. These are finite-time computations that agree with
 the theorem; they do not prove it.
@@ -5846,8 +5877,7 @@ from a ball around the single source $x_0=0$ and are not estimates of the basin 
 fast time $\tilde\tau$ when its computed profile lies within half the radius of a ball certified for
 the current value of $\eps^2/t^2$ (Proposition~\ref{prop:certsink}) and an integration at a hundredfold
 tighter tolerance agrees with it to within that half-radius (\texttt{paperA\_certified\_sink.py}). In
-this rerun of the protocol of Table~\ref{tab:spectral}, whose triangle and simplex orientations differ
-from those of the table (next paragraph), every source counted by the proxy $|\xi|<5$ at
+the sources and atoms of Table~\ref{tab:spectral}, every source counted by the proxy $|\xi|<5$ at
 $\tilde\tau=10^3$ and $10^4$ passes the test in every sink row. At $\tilde\tau=10^2$ the proxy also counts sources
 that do not yet pass (the triangle at $1.1\,w_c$, the rectangle and the box); one of the two such box
 sources later leaves, as in the table. Larger simplex samples ($65{,}536$ new sources per row,
@@ -5856,18 +5886,22 @@ $95\%$ interval $[3.9\times10^{-7},8.5\times10^{-5}]$) and none at $1.1\,w_c$ (u
 two basins, nonempty by the certified bounds, have probability below about $10^{-4}$ at $95\%$
 confidence.
 
-\paragraph{Orientation of the simplex configurations.} The triangle and the simplex are built from
-the singular vectors of $I-\mathbf 1\mathbf 1^\top/n$, whose singular value $1$ has multiplicity $n-1$;
-their orientation relative to the fixed sources (seed $11$) is therefore arbitrary, it depends on the
-linear-algebra build, and it was not recorded for Table~\ref{tab:spectral}. A rerun on another build
-gives $0.1445$ instead of $0.1396$ for the triangle at $2\,w_c$. Rotating the triangle so that its
-vertices lie at $48.91^\circ+120^\circ k$ reproduces all $20$ triangle entries of the table exactly
-(\texttt{paperA\_e7\_spectral\_angle\_scan.py}). Over $240$ orientations the triangle's centre
-fraction at $\tilde\tau=10^4$ ranges over $[0.135,0.153]$ at $2\,w_c$ (standard deviation $0.004$) and
-$[0.670,0.695]$ at $5\,w_c$; over $32$ random rotations the simplex at $5\,w_c$ ranges over
-$[0.015,0.027]$, which contains the value in the table, and at $2\,w_c$ it is $0$ for every rotation.
-These ranges are the orientation uncertainty of the triangle and simplex rows, of the same order
-as their sampling error; no reading of the table changes.
+\paragraph{Orientation of the simplex configurations.} The triangle and the simplex are written in
+closed form: vertex $i$ of the regular $n$-vertex simplex is $\sqrt{n/(n-1)}\,\bigl((h_k)_i\bigr)_{k=1}^{n-1}$
+over the Helmert basis $h_k=(1,\dots,1,-k,0,\dots,0)/\sqrt{k(k+1)}$ of $\mathbf 1^\perp$, so the triangle's
+vertices lie at $30^\circ+120^\circ k$ (\texttt{simplex\_fixed} in \texttt{spectral\_criterion\_check.py},
+the atoms of the interval computations above). No linear-algebra routine chooses the orientation, so
+Table~\ref{tab:spectral} and the face masses and certified checks of this appendix are regenerated
+exactly on any build. An earlier version of the table took the singular vectors of
+$I-\mathbf 1\mathbf 1^\top/n$, whose singular value $1$ has multiplicity $n-1$, so its orientation
+relative to the fixed sources (seed $11$) depended on the build and was not recorded; it gave
+$0.1396$, $0.6865$ and $0.0186$ where the table now gives $0.1406$, $0.6777$ and $0.0205$. The
+orientation matters only at the level of sampling error: over $240$ orientations of the triangle the
+centre fraction at $\tilde\tau=10^4$ ranges over $[0.135,0.153]$ at $2\,w_c$ (standard deviation
+$0.004$) and $[0.670,0.695]$ at $5\,w_c$, and over $32$ random rotations of the simplex over
+$[0.015,0.027]$ at $5\,w_c$ and is $0$ at $2\,w_c$ for every rotation
+(\texttt{paperA\_e7\_spectral\_angle\_scan.py}, \texttt{paperA\_e7\_simplex8\_rotations.py}). No reading
+of the table changes.
 
 \begin{algorithm}[htb]
 \caption{Endpoint classification by candidate (\texttt{theory\_basin\_map.py})}
@@ -5906,7 +5940,7 @@ The class of the profile and $\tr\Gamma$ are computed from $\Gamma(0)$. For the 
 simplex, $w_c=(1-m^2)/m^2$ is the threshold of Theorem~\ref{thm:spectral}(d)
 ($1.160$ and $4.802$ at $B=2$). The rectangle and the box at $w=1$ are saddles with negative
 trace. Other candidates are not counted: on the triangle the edge midpoints, ties of two atoms
-whose profile attracts for $w>1.368\,w_c$, take a further $0.41$ and $0.29$ of the mass at $2$ and
+whose profile attracts for $w>1.368\,w_c$, take a further $0.42$ and $0.29$ of the mass at $2$ and
 $5\,w_c$; on the simplex at $2$ and $5\,w_c$ and on the rectangle and the box, centroids of other
 faces take most of the mass (Appendix~\ref{app:intervention-protocol}).}
 \label{tab:spectral}
@@ -5917,14 +5951,14 @@ configuration & $d$ & $N$ & $w$ & profile $\xi=0$ & $\tr\Gamma$ & sources & $\ti
 \midrule
 triangle & 2 & 3 & $0.5\,w_c$ & source & $0.268$ & 2048 & $0.0000$ & $0.0000$\\
 triangle & 2 & 3 & $0.9\,w_c$ & source & $0.054$ & 2048 & $0.0000$ & $0.0000$\\
-triangle & 2 & 3 & $1.1\,w_c$ & sink & $-0.054$ & 2048 & $0.0010$ & $0.0010$\\
-triangle & 2 & 3 & $2\,w_c$ & sink & $-0.537$ & 2048 & $0.1396$ & $0.1396$\\
-triangle & 2 & 3 & $5\,w_c$ & sink & $-2.148$ & 2048 & $0.6865$ & $0.6865$\\
+triangle & 2 & 3 & $1.1\,w_c$ & sink & $-0.054$ & 2048 & $0.0015$ & $0.0015$\\
+triangle & 2 & 3 & $2\,w_c$ & sink & $-0.537$ & 2048 & $0.1406$ & $0.1406$\\
+triangle & 2 & 3 & $5\,w_c$ & sink & $-2.148$ & 2048 & $0.6777$ & $0.6777$\\
 simplex & 8 & 9 & $0.5\,w_c$ & source & $0.414$ & 2048 & $0.0000$ & $0.0000$\\
 simplex & 8 & 9 & $0.9\,w_c$ & source & $0.083$ & 2048 & $0.0000$ & $0.0000$\\
 simplex & 8 & 9 & $1.1\,w_c$ & sink & $-0.083$ & 2048 & $0.0000$ & $0.0000$\\
 simplex & 8 & 9 & $2\,w_c$ & sink & $-0.828$ & 2048 & $0.0000$ & $0.0000$\\
-simplex & 8 & 9 & $5\,w_c$ & sink & $-3.311$ & 2048 & $0.0186$ & $0.0186$\\
+simplex & 8 & 9 & $5\,w_c$ & sink & $-3.311$ & 2048 & $0.0205$ & $0.0205$\\
 rectangle & 2 & 4 & $1$ & saddle & $-0.572$ & 2048 & $0.0000$ & $0.0000$\\
 rectangle & 2 & 4 & $5$ & sink & $-3.717$ & 2048 & $0.2461$ & $0.2461$\\
 box & 8 & 256 & $1$ & saddle & $-0.572$ & 512 & $0.0000$ & $0.0000$\\
@@ -6464,10 +6498,12 @@ $\operatorname{asinh}(t(x\mp u)/\eps^2)$ are centred at the two atoms, not at th
 variant of the same name on the triangle. The tie-centred data predictor of this grid,
 \texttt{cfm\_x\_s} with the input $\operatorname{asinh}(tx/\eps^2)$, finished in no run. These runs
 therefore do not contradict the result in $d\le2$ that the input centred at the tie recovers the
-basin; they do not test it. The script that wrote the archived summaries was not kept;
-\texttt{paperA\_e7\_learned\_composition\_nd.py} rebuilds it from the one- and two-dimensional
-scripts and reproduces the atoms, the sources and the exact midpoint fractions of the table bit for
-bit. Composites are integrated from $1024$
+basin; they do not test it. The script that ran this grid was not kept. Its replacement,
+\texttt{paperA\_e7\_learned\_composition\_nd.py}, rebuilt from the one- and two-dimensional scripts,
+is the script for this grid: it reproduces the atoms, the sources and the exact midpoint fractions of
+the table bit for bit and the archived training losses to within $0.6\%$ (another PyTorch version), and
+the table is computed from the archived runs by \texttt{paperA\_e7\_summarize\_nd.py}, which reproduces
+every entry. Composites are integrated from $1024$
 shared Gaussian sources by the same ROS2 method at relative tolerances $10^{-5}$ and $10^{-7}$, and
 occupancies are read at $\eps=10^{-5}$ and $\delta=0.05$. Of the $27$ planned runs, $10$ finished:
 every run in $d=128$ ran out of GPU memory, and the others stopped with sources the solver had not
@@ -6517,13 +6553,18 @@ nearest-atom distances are $0.0573$, $0.0916$, $0.1106$ for the network and $0.0
 $0.00328$, $0.00479$ for the exact average.
 
 \begingroup\raggedright
-\paragraph{Artifacts.} Raw arrays and per-cell outputs are under
+\paragraph{Artifacts.} Every \texttt{results/} path in this paper is the same relative path in the
+supplementary archive, whose README lists the folders and the few raw arrays left out for size, each
+with the script that rebuilds it. Raw arrays and per-cell outputs are under
 \texttt{results/\iclrallow novelty\_interventions\_20261016/} and
 \texttt{results/\iclrallow theory\_composition\_20261019/}, the positive control under
 \texttt{results/\iclrallow stress\_positive\_control\_20261125/} (both field codings); the endpoint laws on the triangle of
-Figure~\ref{fig:unrolled} and Section~\ref{sec:intervention-tests}, the face masses of the
-configurations of Table~\ref{tab:spectral} and the learned edge counts are under
-\texttt{results/\iclrallow theory\_basin\_map\_20261121/}; the learned composition is under
+Figure~\ref{fig:unrolled} and Section~\ref{sec:intervention-tests} and the learned edge counts are under
+\texttt{results/\iclrallow theory\_basin\_map\_20261121/}; Table~\ref{tab:spectral}, the face masses of
+its configurations and the per-source certified checks are under
+\texttt{results/\iclrallow theory\_spectral\_20261206/}; Table~\ref{tab:cifar-offsupport} is under
+\texttt{results/\iclrallow paperA\_table9\_20261206/} and the copy-threshold calibration under
+\texttt{results/\iclrallow paperA\_sscd\_threshold\_20261206/}; the learned composition is under
 \texttt{results/\iclrallow learned\_composition\_20261021/} and
 \texttt{results/\iclrallow learned\_composition\_2d\_20261021/}, in $d=8$ and $d=32$ under
 \texttt{results/\iclrallow learned\_composition\_nd\_20261125/}, and the off-support CIFAR-10

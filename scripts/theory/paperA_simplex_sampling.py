@@ -19,9 +19,9 @@ import pathlib
 import numpy as np
 
 from scripts.theory.paperA_certified_sink import run_states
-from scripts.theory.spectral_criterion_check import Field, simplex, vertex_priors
+from scripts.theory.spectral_criterion_check import Field, simplex_fixed, vertex_priors
 
-OUT = pathlib.Path("results/paperA_proofs_20261203/certified_sink/simplex_sampling.json")
+OUT = pathlib.Path("results/theory_spectral_20261206/certified_sink/simplex_sampling.json")  # 2026-12-03: paperA_proofs_20261203
 
 
 def _chunk(args):
@@ -30,7 +30,7 @@ def _chunk(args):
     m = (math.exp(B) - 1) / (math.exp(B) + n_v - 1)
     wc = (1 - m * m) / (m * m)
     w = ratio * wc
-    fld = Field(simplex(n_v), vertex_priors(n_v, B), w)
+    fld = Field(simplex_fixed(n_v), vertex_priors(n_v, B), w)
     lam_t = float(-np.linalg.eigvalsh(fld.H0()).max()) * (1 - 1e-6)
     C = 2 * (1 + 2 * w)
     _, states, taus = run_states(fld, 2048, 20261203 + k, 1e-8, 1e-10)

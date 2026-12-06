@@ -665,14 +665,14 @@ for _h, _run, _lo, _hi in ((0.0, "exp3_cifar_class_h0", 0.64, 0.83), (0.4, "exp3
 check("class h=0: within-class scatter", 717, round(pd.read_csv(
     "results/exp3/exp3_cifar_class_h0/raw/metrics.csv")["trace_cov_kernel_mean"].iloc[0]), 1e-9)
 
-print("\nSection 6.2 / Table tab:spectral: spectral criterion (results/theory_spectral_20261020)")
-_sp = json.loads(pathlib.Path("results/theory_spectral_20261020/summary.json").read_text(encoding="utf-8"))["configs"]
+print("\nSection 6.2 / Table tab:spectral: spectral criterion (results/theory_spectral_20261206, fixed atoms)")
+_sp = json.loads(pathlib.Path("results/theory_spectral_20261206/summary.json").read_text(encoding="utf-8"))["configs"]
 def _frac(name, key, val):
     c = [c for c in _sp if c["name"] == name and abs(c[key] - val) < 1e-9][0]
     return c, {round(x["u"]): x["frac_bounded"] for x in c["result"]["checkpoints"]}
-for _r, _v in ((1.1, 0.001), (2.0, 0.140), (5.0, 0.687)):
+for _r, _v in ((1.1, 0.001), (2.0, 0.141), (5.0, 0.678)):
     check(f"triangle {_r} w_c: fraction at sigma=1e4", _v, round(_frac("tri2", "w_over_wc", _r)[1][10000], 3), 1e-9)
-check("simplex 5 w_c: fraction", 0.019, round(_frac("simplex8", "w_over_wc", 5.0)[1][10000], 3), 1e-9)
+check("simplex 5 w_c: fraction", 0.021, round(_frac("simplex8", "w_over_wc", 5.0)[1][10000], 3), 1e-9)
 check("box w=5: fraction", 0.002, round(_frac("cube8", "w", 5.0)[1][10000], 3), 1e-9)
 for _n in ("tri2", "simplex8"):
     for _r in (1.1, 2.0):
@@ -1340,6 +1340,51 @@ for _s in (r"$+0.10$ at $\sigma=1$, against $+0.93$ for the $2000$-image model",
            r"(ratio $1.10$, $[1.05,1.15]$)", r"$+0.34$ and $+0.05$ on the first $500$-image model",
            r"$+0.25$ and $+0.06$ on the $2000$-image model", r"$\sigma\approx0.14$ to $0.23$"):
     in_tex(_s)
+
+print("\nRevision 2026-12-06: Table 14 faces, Table 9 regenerated, SSCD threshold, paired intervals (B)")
+_fc = {(r["name"], r.get("w_over_wc", r["w"])): r for r in json.loads(
+    pathlib.Path("results/theory_spectral_20261206/faces.json").read_text())["rows"]}
+check("faces simplex 2w_c other blends", 0.954, round(_fc[("simplex8", 2.0)]["blend_fraction"], 3), 1e-9)
+check("faces simplex 5w_c other blends", 0.979, round(_fc[("simplex8", 5.0)]["blend_fraction"], 3), 1e-9)
+check("faces simplex 1.1w_c other blends", 0.002, round(_fc[("simplex8", 1.1)]["blend_fraction"], 3), 1e-9)
+check("faces triangle 2w_c edge midpoints", 0.42, round(_fc[("tri2", 2.0)]["blend_fraction"], 2), 1e-9)
+check("faces triangle 5w_c edge midpoints", 0.29, round(_fc[("tri2", 5.0)]["blend_fraction"], 2), 1e-9)
+_t9 = json.loads(pathlib.Path("results/paperA_table9_20261206/summary.json").read_text())
+check("Table 9 regenerated: all 30 fractions equal the archive", 1.0, float(_t9["all_fractions_equal_archived"]), 0)
+_sd = json.loads(pathlib.Path("results/paperA_sscd_threshold_20261206/summary.json").read_text())
+check("SSCD 95% held-out quantile", 0.503, round(_sd["calibrated"]["0.95"]["threshold"], 3), 1e-9)
+check("SSCD 99% held-out quantile", 0.608, round(_sd["calibrated"]["0.99"]["threshold"], 3), 1e-9)
+check("SSCD 99.9% held-out quantile", 0.874, round(_sd["calibrated"]["0.999"]["threshold"], 3), 1e-9)
+check("SSCD off copy at q99, h=4", 0.560, round(_sd["calibrated"]["0.99"]["4"]["off"]["copy"], 3), 1e-9)
+check("SSCD off copy at q99, h=6", 0.571, round(_sd["calibrated"]["0.99"]["6"]["off"]["copy"], 3), 1e-9)
+check("SSCD blend at q99, h=4", 0.082, round(_sd["calibrated"]["0.99"]["4"]["off"]["blend"], 3), 1e-9)
+check("SSCD blend at q99, h=6", 0.077, round(_sd["calibrated"]["0.99"]["6"]["off"]["blend"], 3), 1e-9)
+_pa = json.loads(pathlib.Path("results/paperB_rr_20261206/PAIRED_ALL.json").read_text())["models"]
+def _excl(m):
+    r = _pa[m]
+    es = list(r["eqL"]) + [e for L in r["landing"].values() for e in L]
+    return sum(1 for e in es if e["ci"][0] > 0 or e["ci"][1] < 0), len(es)
+check("B public: level-wise intervals excluding 0", 3, _excl("public")[0], 0)
+check("B public: level-wise intervals", 40, _excl("public")[1], 0)
+check("B subset recipe: level-wise intervals excluding 0", 1, _excl("sub50000")[0], 0)
+_e = [e for e in _pa["public"]["landing"]["1/3"] if e["s"] == 1.0][0]
+check("B public landing 1/3 s=1 diff", 0.040, round(_e["diff"], 3), 1e-9)
+check("B subset recipe half log ratio CI lo", -0.09, round(_pa["sub50000"]["half"]["1/3|nominal"]["ci"][0], 2), 1e-9)
+
+_ct = json.loads(pathlib.Path(
+    "results/paperA_proofs_20261203/wc_case/critical_tie_embedded_check_backward.json").read_text())["intervals"]
+_cw = {(r["full"], r["wfac"], r["cperp"], r["tau_s"], r["tau_f"]): r for r in _ct}
+check("tie w_c tau_f=3 width", 4.4e-3, round(_cw[(True, 1.0, 0.0, 1.0, 3)]["width"], 4), 1e-9)
+check("tie w_c tau_f=8 width (x1e7)", 1.8, round(_cw[(True, 1.0, 0.0, 1.0, 8)]["width"] * 1e7, 1), 1e-9)
+check("tie w_c full vs isolated max rel gap < 0.4%", 1.0, float(max(
+    abs(_cw[(True, 1.0, 0.0, 1.0, t)]["width"] / _cw[(False, 1.0, 0.0, 1.0, t)]["width"] - 1) for t in range(3, 9)) < 4e-3), 0)
+check("tie 0.8w_c tau_f=3 width (x1e9)", 4.6, round(_cw[(True, 0.8, 0.0, 1.0, 3)]["width"] * 1e9, 1), 1e-9)
+check("tie 0.8w_c below rounding from tau_f=4", 1.0, float(all(
+    abs(_cw[(True, 0.8, c, 1.0, t)]["width"]) < 1e-13 for c in (0.0, 0.4) for t in range(4, 9))), 0)
+check("tie 1.5w_c width", 0.169, round(_cw[(True, 1.5, 0.0, 1.0, 8)]["width"], 3), 1e-9)
+check("tie 1.5w_c width c_perp=0.4", 0.159, round(_cw[(True, 1.5, 0.4, 1.0, 8)]["width"], 3), 1e-9)
+check("tie forward ok for tau_f<=6, w<=w_c", 1.0, float(all(
+    r["forward_ok"] for r in _ct if r["wfac"] <= 1.0 and r["tau_f"] <= 6 and r["tau_s"] == 1.0 and r["width"] > 1e-9)), 0)
 
 print(f"\n{ok} checks passed, {fail} failed")
 raise SystemExit(1 if fail else 0)

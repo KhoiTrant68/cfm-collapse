@@ -398,7 +398,7 @@ def build_supp(name, notes):
             text = re.sub(pat, rep, text)
         out.write_text(text, encoding="utf-8")
     subst = SUPP_SUBST
-    res_files = copy_results(name, dst, subst)
+    res_files = copy_results(name, dst, subst, tex)
     if name == "supp_A":
         figures = Path("paper_theory/figures")
         (dst / figures).mkdir(parents=True, exist_ok=True)
@@ -446,10 +446,21 @@ def referenced_results(name, dst):
     return sorted(out)
 
 
-def copy_results(name, dst, subst):
+def tex_results(tex):
+    """results/ entries the paper itself names (\\texttt{results/\\iclrallow name/...}), top folder only."""
+    t = tex.replace("\\iclrallow", "").replace("\\_", "_").replace("\\allowbreak", "")
+    return sorted({m.split("/")[0].rstrip(".") for m in re.findall(r"results/\s*([A-Za-z0-9_.\-/]+)", t)} - {""})
+
+
+def copy_results(name, dst, subst, tex=""):
     copied = []
     omit = {q.resolve() for pat, _, _ in RES_OMIT[name] for q in (ROOT / "results").glob(pat)}
-    for r in referenced_results(name, dst):
+    named = tex_results(tex)
+    missing = [r for r in named if not (ROOT / "results" / r).exists()]
+    if missing:
+        raise BuildError(f"{name}: results/ folders named in the paper do not exist: {missing}")
+    # every results/ path the paper names is shipped at the same relative path (panel item S8, 2026-12-05)
+    for r in sorted(set(referenced_results(name, dst)) | set(named)):
         src = ROOT / "results" / r
         target = dst / "results" / r
         items = [src] if src.is_file() else sorted(p for p in src.rglob("*") if p.is_file())

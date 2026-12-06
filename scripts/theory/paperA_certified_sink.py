@@ -20,7 +20,8 @@ A-posteriori part (floating point, same sources/seed/protocol as spectral_criter
   run is repeated at a tighter tolerance to check that the two computed states differ by less than
   rho/2 (the integration itself is not interval-verified: GAP, see proof file).
 
-Outputs: results/paperA_proofs_20261203/certified_sink/summary.json
+Outputs: results/theory_spectral_20261206/certified_sink/summary.json (since 2026-12-06 with the atoms of
+simplex_fixed, the orientation of Table tab:spectral; the 2026-12-03 run used the build-dependent simplex())
 
     /mnt/data/khoitm8/envs/bench/bin/python -m scripts.theory.paperA_certified_sink
 """
@@ -36,9 +37,9 @@ import numpy as np
 from mpmath import iv
 from scipy.integrate import solve_ivp
 
-from scripts.theory.spectral_criterion_check import Field, product_config, simplex, vertex_priors
+from scripts.theory.spectral_criterion_check import Field, product_config, simplex_fixed, vertex_priors
 
-OUT = pathlib.Path("results/paperA_proofs_20261203/certified_sink")
+OUT = pathlib.Path("results/theory_spectral_20261206/certified_sink")   # 2026-12-03 run: paperA_proofs_20261203/certified_sink
 U_CHECK = (1e1, 1e2, 1e3, 1e4)
 T0 = 0.5
 iv.prec = 80
@@ -130,7 +131,7 @@ def config_list():
     B = 2.0
     out = []
     for name, n_v, n_src in (("tri2", 3, 2048), ("simplex8", 9, 2048)):
-        atoms = simplex(n_v)
+        atoms = simplex_fixed(n_v)                # = iv_simplex below (2026-12-06)
         m = (math.exp(B) - 1) / (math.exp(B) + n_v - 1)
         wc = (1 - m * m) / (m * m)
         # interval log-weights of the vertex priors (unnormalised: e^B on the favoured vertex)
