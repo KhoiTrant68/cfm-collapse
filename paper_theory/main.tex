@@ -306,8 +306,8 @@ two-field combination, and as $h\to0$ the threshold tends to zero.
   one of them subtracted; at a two-atom tie the subtracted field must have intermediate prior
   log-odds, which a negative prompt against the other atom lacks (Prop.~\ref{prop:twoatom},
   Table~\ref{tab:signrule}). The conjunction and some negative-prompt recipes qualify.
-\item \textbf{Thresholds.} For two training examples the conjunction gives their midpoint positive
-  probability exactly above $w_c=1/\sinh^2B$, in every training set (Thm.~\ref{thm:composition},
+\item \textbf{Thresholds.} For two training examples nearest to their midpoint, with log-odds
+  $B,0,-B$, the conjunction gives the midpoint positive probability exactly above $w_c=1/\sinh^2B$, in every training set (Thm.~\ref{thm:composition},
   Cor.~\ref{cor:wc-exact}); at a hyperbolic profile a spectral test decides whether a blend attracts
   an open set in any dimension (Thm.~\ref{thm:spectral}). Outside the two-atom and symmetric
   configurations its matrix threshold is sufficient, not exact.
@@ -381,8 +381,9 @@ conjunction of fields with different supports is covered only by local results
   field must have intermediate prior log-odds, which a negative prompt against the other atom lacks
   (Prop.~\ref{prop:twoatom}). The conjunction of compositional generation and some negative-prompt
   recipes qualify. Under hard conditioning a two-field average already blends.
-\item \textbf{Thresholds.} For two training examples the conjunction gives their midpoint positive
-  probability exactly above a threshold $w_c$, in every training set (Thm.~\ref{thm:composition},
+\item \textbf{Thresholds.} For two training examples that are the nearest neighbours of their
+  midpoint, the conjunction gives the midpoint positive probability exactly above a threshold $w_c$
+  set by the conditions' log-odds between them, in every training set (Thm.~\ref{thm:composition},
   Cor.~\ref{cor:wc-exact}); at a hyperbolic profile a spectral test decides whether a blend
   attracts an open set in any dimension (Thm.~\ref{thm:spectral}). Outside the two-atom and
   symmetric configurations its matrix threshold is sufficient, not exact.
@@ -454,7 +455,7 @@ it, and networks reach it only with an input centred at a known tie
 that the exact field excludes (Section~\ref{sec:intervention-tests}). The theorems therefore say
 which interventions change the target, not what a trained sampler returns. Fixed-step samplers are
 no mitigation: in our positive control, fixed-step RK4 lands on the blend or leaves it depending
-on how the field is coded (Appendix~\ref{app:intervention-protocol}). The threshold
+on how the field is coded, landing by rounding (Appendix~\ref{app:intervention-protocol}). The threshold
 $B>\operatorname{asinh}(1/\sqrt w)$ uses the label-kernel $B$, which has no direct analogue for
 class or text conditioning. An exact midpoint is by construction never flagged by the ratio
 criterion of $(\ell_2,\delta)$-extraction~\citep{carlini2023extracting}, yet a copy descriptor
@@ -476,8 +477,8 @@ label-noise reference, and a sizeable fraction ends off the training images
   layer of width $O(\eps^2)$ that needs a Lipschitz constant of order $\eps^{-2}$, our standard
   velocity networks miss it, and networks reach it only with an input centred at a known tie
   (Table~\ref{tab:learned-main}). Conversely, trained label-noise networks leave the CIFAR-10
-  training images where the exact field does not, and about one in six of those off-support samples
-  looks more like a blend of two images in SSCD feature space (Section~\ref{sec:intervention-tests}).
+  training images where the exact field does not, and at the SSCD copy threshold $0.5$ about one in
+  six of those off-support samples looks more like a blend of two images in feature space (Section~\ref{sec:intervention-tests}).
   The theorems neither predict nor bound what a trained sampler returns.
 \fi
 \item \textbf{Under the exact field, these knobs carry no guarantee against replication.} With label
@@ -576,7 +577,23 @@ stochasticity of the regression target. For the exact empirical score, \citet{bi
 separate a speciation time, when the class is chosen, from a collapse time, when the trajectory is
 captured by one training point, and \citet{raya2023ssb} describe the choice as a symmetry
 breaking. Basins of attraction around training points and spurious attractors are studied by
-\citet{pham2025memorization}. Samples interpolating between modes of the data are studied by
+\citet{pham2025memorization}.
+Classical Hopfield networks also exhibit mixed-pattern (spurious)
+states: symmetric mixtures of an odd number of stored patterns can
+become locally stable below a temperature threshold, whereas
+even-sized mixtures remain unstable in the finite-pattern model
+studied by \citet{amit1985spinglass}. Dense associative memories
+provide a modern energy-based extension of this perspective
+\citep{krotov2016dense}, and diffusion models trained on discrete
+patterns have been connected to modern Hopfield energies by
+\citet{ambrogioni2024dispersed}. The analogy with our sign rule
+is spectral rather than mechanism-level: in both settings, the
+stability of a mixed state is determined by the spectrum of its
+linearized stability operator, but here the transition is driven
+specifically by the signed covariance correction
+$\Gamma_w=C_{\mathrm{av}}-w(C_{\mathrm u}-C_{\mathrm{av}})$
+(Theorem~\ref{thm:spectral}(d)).
+Samples interpolating between modes of the data are studied by
 \citet{aithal2024hallucinations}, who attribute them to the smoothness of learned scores rather
 than to the exact field. We ask instead which modifications of the exact field change where it
 ends.
@@ -693,7 +710,8 @@ $(I,X_0,t,\omega)$ only. \emph{(ii)} The interpolant is the linear one above.
 
 \noindent\emph{Terms.} An \emph{intervention} modifies the exact field (no causal meaning); a
 \emph{blend} is an off-atom point with positive endpoint mass, analogous to a spurious
-attractor~\citep{pham2025memorization} but of the exact field. Appendix Table~\ref{tab:notation} relates our terms to
+attractor~\citep{pham2025memorization} but of the exact field and only under a signed combination of
+fields. Appendix Table~\ref{tab:notation} relates our terms to
 standard usage.
 
 \moveblock{lineargauss}{In the linear-Gaussian experiment, $y=Ax+\eta$ with $\eta\sim\N(0,\sigma_{\mathrm{obs}}^2I_k)$,
@@ -1648,8 +1666,8 @@ Let $v_\theta$ be continuous and locally Lipschitz in $x$ on $\R^d\times[0,1)$.
 \proofin{apx:pf-regular}
 \end{restatable}
 
-Part (a) is a standard property of flows with integrable Lipschitz bounds, recorded for
-completeness; the new part is (b). A velocity MLP with Lipschitz activations and a smooth time
+Part (a) is a standard property of flows with integrable Lipschitz bounds
+\citep[Ch.~V]{hartman2002ode}, recorded for completeness; the new part is (b). A velocity MLP with Lipschitz activations and a smooth time
 embedding on $[0,1]$ satisfies (a): for an absolutely continuous source its endpoint law has a density, even when many samples
 lie near the same atom at a finite cutoff. Part (b) applies to a bounded one-dimensional data
 predictor, or a guided combination of predictors. Consider $g_w=(1+w)\bar g_\varphi-wg_{\mathrm{unc}}$
@@ -1697,8 +1715,8 @@ midpoint a positive fraction on each of eight selected and twelve random CIFAR-1
 per-pair bandwidth giving $B=1$; these
 illustrate the two-atom theorem in high dimension, not a realistic label-noise setting, and the
 fractions are uncertified magnitudes of a probability that Corollary~\ref{cor:wc-exact} makes
-positive. Wherever the theorems exclude a blend, the computed endpoints lie at the atoms (appendix
-Table~\ref{tab:stress}); this fixed-step RK4 stress test cannot detect an attracting tie, so it is a
+positive. Apart from these, where the theorems exclude a blend the computed endpoints lie at the
+atoms (appendix Table~\ref{tab:stress}); this RK4 test cannot detect an attracting tie, so it is a
 sanity check that cannot fail.
 
 \begin{table}[t]
@@ -1724,7 +1742,8 @@ one seed at $B=3$, but only at that tie. Networks trained with label noise match
 of the label-noise reference in $d=2$, not on CIFAR-10. Sampling with label noise and no
 composition, they leave $0.168$ ($h=4$) and $0.276$ ($h=6$) of the samples off the training
 images, and $0.170$ of those are nearer in SSCD feature space to a pair average than to either
-image (appendix Table~\ref{tab:cifar-offsupport}), where the exact field ends on an image.
+image at cosine above $0.5$ (Appendix~\ref{app:kernel-protocol}), where the exact field ends on an
+image.
 \fi
 \moveblock{numA}{%
 The exact-field computations are finite-time evaluations, not proofs, and agree with the theorems
@@ -1964,7 +1983,7 @@ types, three to five seeds and $d\le2$; text-conditioned samplers are untested.
 With positive priors and among combinations of exact fields of the unmodified data with constant
 coefficients and no added noise, leaving the training set needs three or more fields with a
 subtracted one, intermediate at a two-atom tie. Mixtures, two-field combinations and bounded
-schedules only reweight; the conjunction blends exactly when $w>w_c$ \eqref{eq:wc}, and some
+schedules only reweight; the two-atom conjunction blends exactly when $w>w_c$ \eqref{eq:wc}, and some
 negative-prompt recipes blend too; at hyperbolic profiles the eigenvalue signs of $\Gamma$ decide in any
 dimension. Under hard conditioning a two-field average already blends. These statements say which
 interventions change the regression target, not what a trained sampler returns; whether trained
@@ -2202,7 +2221,7 @@ belong to.
 
 Figure~\ref{fig:overview} sketches on one geometry the interventions whose endpoints
 Figure~\ref{fig:unrolled} maps on the triangle, and the list below expands the paragraph ``What
-this means in practice'' of Section~\ref{sec:intro}.
+transfers to trained samplers'' of Section~\ref{sec:intro}.
 \placeblock{overviewfig}
 \placeblock{practice}
 
@@ -4455,34 +4474,114 @@ Since $\frac{d}{ds}e^{-\lambda_0\int_s^{\hat\tau}\beta}=\lambda_0\beta(s)e^{-\la
 \int_T^{\hat\tau}e^{-(\hat\tau-s)}\,ds\le1 .
 \end{align*}
 
-\emph{Constants and cutoff.} Fix, in this order,
+\emph{Constants and cutoff.}
+Put
 \[
-\delta\ \text{with}\ \kappa=4\delta\max\{\lambda_0^{-1},1\}<\tfrac12,\qquad \varrho=\varrho_\delta,\qquad
-T\ge T_\delta\ \text{with}\ \sup_{\tau\ge T}\bigl(|f(0,0,\tau)|+|g(0,0,\tau)|\bigr)\le\delta\varrho .
+K_0=\max\{\lambda_0^{-1},1\},
+\qquad
+\|(y,\eta)\|_*=\max\{|y_s|,|y_u|,|\eta|\}.
 \]
-Multiply $f,g$ by a smooth cutoff $\chi(y/\varrho,\eta/\varrho)$ equal to $1$ on the
-$\varrho/2$-ball and supported in the $\varrho$-ball. On the $\varrho$-ball,
-\[
-|f(y,\eta,\tau)|\le|f(0,0,\tau)|+\delta|(y,\eta)|\le2\delta\varrho,
-\]
-and likewise for $g$. So the cut-off nonlinearities are globally Lipschitz with constant at most
-$\delta+C\varrho^{-1}\cdot2\delta\varrho\le C\delta$, the second term coming from $D\chi$. These
-choices hold for every starting time $T'\ge T$.
+Let \(C_N\ge1\) be a fixed norm-equivalence constant accounting for
+the projections and the use of this max norm. It depends only on
+the splitting and the chosen norms, not on \(\delta,\varrho\), or \(T\).
 
-\emph{The Lyapunov--Perron map is a contraction.} For $(s_0,\eta_0)$ in the stable and normal
-coordinates, consider
+Choose a smooth cutoff \(\chi(y/\varrho,\eta/\varrho)\), equal to
+one on the \(\varrho/2\)-ball and supported in the \(\varrho\)-ball,
+and put
+\[
+C_\chi=\sup\|D\chi\|,\qquad C_{\mathrm{cut}}=1+2C_\chi.
+\]
+All derivative norms here are understood with respect to the
+corresponding fixed product norms.
+
+Choose \(\delta>0\) once and for all so that
+\[
+\boxed{
+\delta\le
+\frac{1}{16C_N C_{\mathrm{cut}}K_0}.
+}
+\]
+Now take \(\varrho=\varrho_{\delta/C_N}/C_N\) from the hypothesis and
+increase \(T\ge T_{\delta/C_N}\), if necessary, so that
+\[
+\sup_{\tau\ge T}
+\bigl(|f(0,0,\tau)|+|g(0,0,\tau)|\bigr)
+\le\delta\varrho.
+\]
+These choices are fixed for every starting time \(T'\ge T\).
+Taking \(C_N\ge2\), as we may, the \(\|\cdot\|_*\)-ball of radius \(\varrho\) lies in
+\(\{|y|,|\eta|\le\varrho_{\delta/C_N}\}\), and there the derivatives of \(f,g\) with respect to
+\(\|\cdot\|_*\) are at most \(\delta\), because \(|(y,\eta)|\le\sqrt3\,\|(y,\eta)\|_*\).
+
+Write \(\widehat f=\chi f\) and \(\widehat g=\chi g\).
+On the \(\varrho\)-ball,
+\[
+|f(y,\eta,\tau)|
+\le |f(0,0,\tau)|+\delta\|(y,\eta)\|_*
+\le 2\delta\varrho,
+\]
+and likewise for \(g\). The product rule therefore gives
+\[
+\begin{aligned}
+\|D\widehat f\|
+&\le \|Df\|+\bigl\|D[\chi(\cdot/\varrho)]\bigr\|\,|f|\\
+&\le \delta+C_\chi\varrho^{-1}\cdot2\delta\varrho
+=C_{\mathrm{cut}}\delta,
+\end{aligned}
+\]
+and the same estimate holds for \(\widehat g\).
+Thus the cut-off nonlinearities are globally Lipschitz
+with constant \(C_{\mathrm{cut}}\delta\).
+
+\emph{The Lyapunov--Perron map is a contraction.}
+For $(s_0,\eta_0)$ in the stable and normal coordinates, consider
 \begin{align*}
-y_s(\hat\tau)&=e^{\Gamma_s\int_{T'}^{\hat\tau}\beta}s_0+\int_{T'}^{\hat\tau}e^{\Gamma_s\int_s^{\hat\tau}\beta}\beta(s)P_sf\,ds,\qquad
-y_u(\hat\tau)=-\int_{\hat\tau}^\infty e^{-\Gamma_u\int_{\hat\tau}^s\beta}\beta(s)P_uf\,ds,\\
-\eta(\hat\tau)&=e^{-(\hat\tau-T')}\eta_0+\int_{T'}^{\hat\tau}e^{-(\hat\tau-s)}g\,ds ,
+y_s(\hat\tau)
+&=e^{\Gamma_s\int_{T'}^{\hat\tau}\beta}s_0
++\int_{T'}^{\hat\tau}
+ e^{\Gamma_s\int_s^{\hat\tau}\beta}\beta(s)P_s\widehat f\,ds,\\
+y_u(\hat\tau)
+&=-\int_{\hat\tau}^\infty
+ e^{-\Gamma_u\int_{\hat\tau}^s\beta}
+ \beta(s)P_u\widehat f\,ds,\\
+\eta(\hat\tau)
+&=e^{-(\hat\tau-T')}\eta_0
++\int_{T'}^{\hat\tau}
+ e^{-(\hat\tau-s)}\widehat g\,ds,
 \end{align*}
-with $f,g$ evaluated along $(y(s),\eta(s),s)$. By the kernel bounds it maps the bounded continuous
-functions on $[T',\infty)$ tending to zero into themselves (split each integral into a fixed
-initial piece, which the kernel sends to zero, and a tail where the forcing is small). Two inputs
-at sup-distance $\Delta$ are mapped to outputs at distance at most
-$C\delta\max\{\lambda_0^{-1},1\}\Delta\le C\kappa\Delta$; after shrinking $\delta$ it is a contraction. Its
-fixed point has size at most $C(|s_0|+|\eta_0|+\delta\varrho)$, which is below $\varrho/2$ for
-small data and small $\delta$, so the cutoff is inactive and it solves the original system.
+where the nonlinearities are evaluated along
+$(y(s),\eta(s),s)$.
+
+By the kernel bounds, the map sends the bounded continuous
+functions on $[T',\infty)$ tending to zero into themselves.
+Indeed, the contribution of any fixed initial time interval
+vanishes as $\hat\tau\to\infty$, while the remaining tail is
+controlled by the supremum of the forcing on that tail.
+
+If two inputs have sup-distance $\Delta$, their outputs have
+distance at most
+\[
+q\Delta,\qquad
+q=C_N C_{\mathrm{cut}}\delta K_0
+\le\frac1{16}<1.
+\]
+Thus the Lyapunov--Perron map is a contraction.
+
+Its fixed point satisfies
+\[
+\|(y,\eta)\|_\infty
+\le |s_0|+|\eta_0|+2C_NK_0\delta\varrho.
+\]
+Since the choice of $\delta$ gives
+\[
+2C_NK_0\delta\varrho
+\le\frac{\varrho}{8C_{\mathrm{cut}}}
+\le\frac{\varrho}{8},
+\]
+for $|s_0|+|\eta_0|\le\varrho/4$ the fixed point has size at most
+$3\varrho/8<\varrho/2$.
+Consequently the cutoff is inactive and the fixed point solves
+the original system.
 
 \emph{Every decaying solution is a fixed point.} A solution that stays in the $\varrho/2$-ball and
 tends to zero satisfies these equations: variation of constants gives the stable and normal ones,
@@ -4493,14 +4592,34 @@ y_u(\hat\tau)=e^{-\Gamma_u\int_{\hat\tau}^{\bar T}\beta}y_u(\bar T)-\int_{\hat\t
 letting $\bar T\to\infty$, boundedness forces the terminal term to vanish. The decaying set is therefore
 the graph of $y_u(T')=\Upsilon_{T'}(s_0,\eta_0)$, of codimension $\dim L^u=n_+$.
 
-\emph{The graph is Lipschitz.} The data $(s_0,\eta_0)$ enter the map only through the terms
-$e^{\Gamma_s\int_{T'}^{\hat\tau}\beta}s_0$ and $e^{-(\hat\tau-T')}\eta_0$, of sup-norm at most $|s_0|$ and
-$|\eta_0|$. So two data at distance $\Delta_0$ give fixed points at distance at most
-$\Delta_0/(1-C\kappa)$; in particular
+\emph{The graph is Lipschitz.}
+The data $(s_0,\eta_0)$ enter the Lyapunov--Perron map only through
+the homogeneous terms
 \[
-|\Upsilon_{T'}(s_0,\eta_0)-\Upsilon_{T'}(s_0',\eta_0')|\le
-(1-C\kappa)^{-1}|(s_0,\eta_0)-(s_0',\eta_0')| .
+e^{\Gamma_s\int_{T'}^{\hat\tau}\beta}s_0,
+\qquad
+e^{-(\hat\tau-T')}\eta_0.
 \]
+Their difference in sup-norm is bounded by
+\[
+C_N\max\{|s_0-s_0'|,|\eta_0-\eta_0'|\}.
+\]
+The contraction estimate therefore implies that the corresponding
+fixed points differ by at most
+\[
+\frac{C_N}{1-q}
+\max\{|s_0-s_0'|,|\eta_0-\eta_0'|\}.
+\]
+In particular, the graph
+$y_u(T')=\Upsilon_{T'}(s_0,\eta_0)$ satisfies
+\[
+|\Upsilon_{T'}(s_0,\eta_0)
+-\Upsilon_{T'}(s_0',\eta_0')|
+\le
+\frac{C_N}{1-q}
+\max\{|s_0-s_0'|,|\eta_0-\eta_0'|\}.
+\]
+Its codimension is $\dim L^u=n_+$.
 This proves the claim with $\varrho/2$ in place of $\varrho$. (The graph is in fact $C^1$ by the
 standard theory of invariant manifolds, but only the Lipschitz property is used below.)
 
@@ -4516,9 +4635,70 @@ This is \eqref{eq:pd-lp} with
 \[
 f=Q+\mathcal R(\xi_\star+\cdot),\qquad g=\mathcal E(\xi_\star+\cdot).
 \]
-The hypotheses of Step 4 hold: $DQ$ is small near $0$, by Step 2 the derivatives of $\mathcal R$
-and $\mathcal E$ are small for large $\tau$ and uniformly Lipschitz, and
-$f(0,0,\tau),g(0,0,\tau)\to0$. Since $x-z=\beta^{-1}\xi-\eps P_Lz+\eta$, a trajectory with
+The hypotheses of Step 4 hold. To see the required derivative
+bound explicitly, fix $\delta>0$ and choose $r_y>0$ so small that
+\[
+\sup_{|y|\le r_y}\|DQ(y)\|\le\frac{\delta}{3}.
+\]
+Apply Step 2 on the compact set
+$K=\overline B_L(\xi_\star,r_y)$.
+It gives $r_\eta>0$, $c>0$, and $C_K<\infty$ such that,
+for sufficiently large $\tau$, on
+$K\times\{|\eta|\le r_\eta\}$,
+\[
+\|D_{(\xi,\eta)}\mathcal R\|
++\|D_{(\xi,\eta)}\mathcal E\|
+\le C_K\bigl(\beta^{-1}+\beta^2e^{-c\beta}\bigr)
+\longrightarrow0.
+\]
+Here $\beta^{-1}$ controls the derivative of
+$(\eps^2/t^2)\xi$, since
+$\eps^2/t^2=1/(t\beta)$ and $t\ge1/2$ for large $\tau$.
+The exponential term controls the derivatives of the off-$S$
+contributions; the second-derivative estimate
+$O(\beta^2e^{-c\beta})$ from Step 2 also gives uniform
+Lipschitz bounds for these first derivatives.
+
+Now set $\varrho_\delta=\min\{r_y,r_\eta\}$ and choose
+$T_\delta$ large enough that
+\[
+C_K\bigl(\beta^{-1}+\beta^2e^{-c\beta}\bigr)
+\le\frac{\delta}{3}
+\qquad(\tau\ge T_\delta).
+\]
+Since
+\[
+f=Q+\mathcal R(\xi_\star+\cdot),
+\qquad
+g=\mathcal E(\xi_\star+\cdot),
+\]
+we obtain, on the required neighborhood,
+\[
+\begin{aligned}
+\|D_{(y,\eta)}f\|
++\|D_{(y,\eta)}g\|
+&\le \|DQ(y)\|
++\|D\mathcal R\|+\|D\mathcal E\|\\
+&\le \frac{2\delta}{3}
+\le\delta.
+\end{aligned}
+\]
+In particular, the coupling derivative satisfies
+\[
+\sup_{|y|,|\eta|\le\varrho_\delta}
+\|D_\eta f(y,\eta,\tau)\|
+\le
+\sup_{K\times\{|\eta|\le r_\eta\}}
+\|D_\eta\mathcal R\|
+\le\frac{\delta}{3},
+\qquad \tau\ge T_\delta.
+\]
+Moreover, Step 2 gives uniform continuity of the derivatives,
+and
+$f(0,0,\tau),g(0,0,\tau)\to0$.
+Thus all hypotheses of Step 4 are satisfied.
+
+Since $x-z=\beta^{-1}\xi-\eps P_Lz+\eta$, a trajectory with
 $(y,\eta)\to0$ has $x_t\to z$, and the profile basin consists exactly of the initial points whose
 $(y,\eta)$ tend to $0$.
 
@@ -5367,8 +5547,8 @@ samples (by seed) the nearest training image in feature space is an endpoint of 
 (the pair whose segment is nearest in pixels).
 The pixel average of a pair is itself a feature-space copy of its nearer endpoint for $97\%$ of the
 pairs, so a cosine above $0.5$ does not separate a copy of one endpoint from a blend. The share of
-samples that are nearer in feature space to the pair's pixel average than to either endpoint does:
-it is $0.170$ at both bandwidths ($[0.136,0.210]$ and $[0.143,0.202]$) for off-support samples,
+samples that are nearer in feature space to the pair's pixel average than to either endpoint, with
+cosine to it above $0.5$, does: it is $0.170$ at both bandwidths ($[0.136,0.210]$ and $[0.143,0.202]$) for off-support samples,
 against at most $0.001$ for on-support ones. Most off-support samples are thus copies of one
 training image under a perceptual criterion, and about one in six looks more like a blend of two.
 
@@ -5379,8 +5559,8 @@ largest cosine to a network's $2000$ training images has median $0.41$, and $5.3
 (by draw) exceed $0.5$, so $0.5$ is close to the $95\%$ quantile of this null ($0.503$, pooled over
 the three draws). At the $99\%$ quantile, $0.608$, the copy share of the off-support samples is $0.560$
 ($[0.511,0.609]$) at $h=4$ and $0.571$ ($[0.532,0.609]$) at $h=6$, against at least $0.998$ of the
-on-support samples, and the share nearer the pair's pixel average than either endpoint is $0.082$ and
-$0.077$. Over the thresholds $0.3$ to $0.95$ the off-support copy share falls from $1.00$ to $0$
+on-support samples, and the share nearer the pair's pixel average than either endpoint and above
+the threshold is $0.082$ and $0.077$. Over the thresholds $0.3$ to $0.95$ the off-support copy share falls from $1.00$ to $0$
 ($0.82$--$0.86$ at $0.45$, $0.51$ at $0.65$, $0.22$--$0.24$ at $0.8$), and it never exceeds the
 on-support share. The statement that most off-support samples are feature-space copies
 therefore holds for thresholds up to the $99\%$ quantile of held-out images, which flags $1\%$ of
@@ -5707,8 +5887,7 @@ centroid has exactly these atoms as nearest atoms, the trajectory lies within $0
 profile $\beta P_L(x-tz)$ on the span $L$ of the face is bounded by $5$. Every source is
 classified, no class changes after $\tilde\tau=10^3$ at $2$ and $5\,w_c$ or for the rectangle and the
 box, and the centre fractions equal those of Table~\ref{tab:spectral} for the rectangle and the box
-and agree within sampling error for the triangle and the simplex, whose atoms come from a singular
-value decomposition that linear-algebra libraries may return rotated.
+and agree within sampling error for the triangle and the simplex.
 
 \paragraph{A certified sink test.}
 \label{apx:certsink}

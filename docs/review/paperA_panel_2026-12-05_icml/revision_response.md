@@ -2,9 +2,12 @@
 
 Source: `editorial_decision.md` (Major Revision, rule F2). Changes to `paper_theory/main.tex` are
 Edit-tool edits only (no sed/python rewrites). Items S8, S20 and S21 (2026-12-06) also needed reruns
-(CPU, and GPU 6 for SSCD); their scripts and outputs are listed in those rows. No theorem statement or proof
-was changed; the main-text statements added under R3 restate the appendix theorems, and the proof
-sketches were shortened, not altered. Nothing committed.
+(CPU, and GPU 6 for SSCD); their scripts and outputs are listed in those rows. No theorem statement
+was changed. One proof was rewritten by the author: App. C.7 Steps 4–5 (S5), with the same
+statement and argument and the constants made explicit. The main-text statements added under R3
+restate the appendix theorems, and the proof sketches were shortened, not altered. Nothing
+committed. Table numbers below refer to the build of 2026-12-05; the current build (2026-12-07,
+86 pp) renumbers some tables.
 
 Status codes: **done**, **partly**, **not done** (with reason).
 
@@ -27,19 +30,19 @@ Status codes: **done**, **partly**, **not done** (with reason).
 | S1 abstract for general reader | partly | Rewritten around the question, the sign rule and the two-atom threshold; appendix theorem numbers (B.5/B.7) removed. Still a theory-dense abstract. |
 | S2 schedule classes in prior work | done | Contribution 3 names Liu–Zuazua's square-integrable-in-log-time class; new = jumps and slow approach. |
 | S3 exact threshold only two-atom/symmetric | done | Contribution 2 and §5.4: elsewhere the matrix w_c is sufficient, not exact. The fold-case proof is the author's decision (not attempted). |
-| S4 RK4 a sanity check | done | §7: "sanity check that cannot fail", listed after the checks that could fail. |
-| S5 Lyapunov–Perron constants | not done | Changes a proof; for the author. |
+| S4 RK4 a sanity check | done | §7: "sanity check that cannot fail", introduced by "Apart from these" so it is not one of the checks that could fail (2026-12-07). |
+| S5 Lyapunov–Perron constants | done | Author's revision of App. C.7 Steps 4–5: constants named ($K_0$, $C_N$, $C_\chi$, $C_{\mathrm{cut}}$), $\delta\le 1/(16C_NC_{\mathrm{cut}}K_0)$ fixed once before $\varrho,T$, contraction factor $q\le1/16$, fixed point $\le3\varrho/8$, graph Lipschitz constant $C_N/(1-q)$; Step 5 derives $\sup\|D_\eta f\|\le\delta/3$ from Step 2 via $C_K(\beta^{-1}+\beta^2e^{-c\beta})$. Theorem 5.4 unchanged. |
 | S6 near-threshold law formal | done | Fig 2(b) caption (both layouts) and §7 say "formal". |
 | S7 which checks could fail; CIFAR uncertified; certification of Γ(0) ≺ 0 | done | §7 Exact fields. |
-| S8 reproducibility gaps (Table 14 orientation, d = 8/32 script, partial check, path map) | done (2026-12-06) | (a) Orientation fixed by construction: `simplex_fixed` (Helmert basis, triangle vertices at 30° + 120°k) in `spectral_criterion_check.py`; Table 14, the face masses, the per-source certified checks and the 65,536-source simplex sampling rerun on it (`results/theory_spectral_20261206/`). Changes: triangle 0.0010/0.1396/0.6865 → 0.0015/0.1406/0.6777, simplex 5w_c 0.0186 → 0.0205, edge midpoints 0.41 → 0.42, simplex blends 0.953/0.981/0.001 → 0.954/0.979/0.002; certified bounds unchanged; every reading unchanged; the old values and the orientation spread are kept in App. F.2. (b) `paperA_e7_learned_composition_nd.py` declared the script for the d = 8/32 grid; the table is computed by `paperA_e7_summarize_nd.py`, which reproduces every entry. (c) Critical-tie check finished by backward integration (`critical_tie_embedded_backward.py`); see the App. C.9 paragraph. (d) `submit/build.py` now ships every `results/` folder the paper names at the same relative path and fails the build if one is missing; the Artifacts paragraph says so and names the new folders. |
+| S8 reproducibility gaps (Table 14 orientation, d = 8/32 script, partial check, path map) | done (2026-12-06) | (a) Orientation fixed by construction: `simplex_fixed` (Helmert basis, triangle vertices at 30° + 120°k) in `spectral_criterion_check.py`; Table 14, the face masses, the per-source certified checks and the 65,536-source simplex sampling rerun on it (`results/theory_spectral_20261206/`). Changes: triangle 0.0010/0.1396/0.6865 → 0.0015/0.1406/0.6777, simplex 5w_c 0.0186 → 0.0205, edge midpoints 0.41 → 0.42, simplex blends 0.953/0.981/0.001 → 0.954/0.979/0.002; certified bounds unchanged; every reading unchanged; the old values and the orientation spread are kept in App. F.2, and the stale F.2 clause about SVD-rotated atoms is removed (2026-12-07). (b) `paperA_e7_learned_composition_nd.py` declared the script for the d = 8/32 grid; the table is computed by `paperA_e7_summarize_nd.py`, which reproduces every entry. (c) Critical-tie check finished by backward integration (`critical_tie_embedded_backward.py`); see the App. C.9 paragraph. (d) `submit/build.py` now ships every `results/` folder the paper names at the same relative path and fails the build if one is missing; the Artifacts paragraph says so and names the new folders. |
 | S9 qualify "spectral test decides" | done | Abstract: "decide whether a hyperbolic profile attracts an open set of sources". |
-| S10 Prop D.1(a) standard | done | Contribution 4 and App D call (a) a standard property of Lipschitz flows; (b) is the new part. No DiPerna–Lions citation added (not in refs.bib). |
-| S11 "analogous to" Pham et al. | done | Contribution 4, §3 Terms, Table 3 (notation). |
-| S12 Hopfield mixture states | not done | No page room; consider for the camera-ready. |
+| S10 Prop D.1(a) standard | done | Contribution 4 and App D call (a) a standard property of Lipschitz flows; (b) is the new part. App D cites Hartman (2002, Ch. V), already in refs.bib (2026-12-07). |
+| S11 "analogous to" Pham et al. | done | Contribution 4, §3 Terms and the notation table (Table 4 in the current build) give both differences: of the exact field, and only under a signed combination of fields (§3 completed 2026-12-07). |
+| S12 Hopfield mixture states | done | Related work ("Memorisation by the empirical optimum"; App. A.2 in the ICML/ICLR layouts, so no page cost): Amit, Gutfreund & Sompolinsky (1985) odd/even mixture states, Krotov & Hopfield (2016), Ambrogioni (2024); the analogy is stated as spectral, not mechanism-level. Three bib entries added. |
 | S13 Benton et al. sufficient | done | §6, both layouts. |
 | S14 product target is a positive prior | done | §2 adds that the blend arises because the conjunction does not sample its product target. |
 | S15 SSCD 0.170 in the main text | done | §7 Learned fields: 0.168/0.276 off-support, 0.170 nearer a pair average in SSCD space. |
-| S16 fixed-step not a mitigation | done | §1, App A.1 and Impact Statement cite both outcomes (logit coding lands on the blend, a rounding effect; blow-up coding leaves it). |
+| S16 fixed-step not a mitigation | done | §1, App A.1 and Impact Statement cite both outcomes (logit coding lands on the blend, a rounding effect; blow-up coding leaves it). The ICML §1 paragraph now says the landing is by rounding (2026-12-07). |
 | S17 deployed settings / B for CIFAR | partly | Per-record noised conditioning vs shared-label CFG named in §1; B for the CIFAR-10 kernel-tracking bandwidths not computed. |
 | S18 ratio criteria cannot flag midpoints | done | §1 and App A.1 (97% of pair averages flagged as an endpoint copy by SSCD). |
 | S19 ρ√(d/M) | done | App A.1, with the clustering step under label noise. |
@@ -52,6 +55,27 @@ quantity (done); autoguidance as practised marked not covered in Table 1 (done);
 before §5.1 (done, R3 box). Not changed: the Liu & Zuazua v1-title note in `refs.bib` (author to
 confirm against arXiv v1) and the placement of the AI-use statement (ICML 2027 call not checked).
 R3 minor (SSCD numbers concern label-noise sampling, not composition): done in §7.
+
+## After the re-review of 2026-12-07 (Minor Revision, rule B5)
+
+The re-review (`docs/review/paperA_rereview_2026-12-07_icml/`) found four regressions; all fixed:
+
+- NEW-1: §9 says "the two-atom conjunction" again.
+- NEW-2: Contribution 2 states the hypotheses of Cor. C.13 (the two examples are the nearest
+  neighbours of their midpoint; log-odds B, 0, −B in the ICML layout, "set by the conditions'
+  log-odds" in the TMLR layout).
+- NEW-3: App. A.1 points to the §1 paragraph "What transfers to trained samplers".
+- NEW-4: the SSCD blend share is defined with its threshold everywhere (nearer the pair average
+  than either endpoint, with cosine to it above 0.5), in §7, App. F.1 (both the definition and the
+  0.608 calibration sentence) and the TMLR practice bullet. Numbers unchanged; §7 now points to
+  App. F.1 instead of the table.
+
+Open, author's call: S1 abstract glosses; Fig. 2(b) panel title "starts linearly"; S17 B value;
+Liu & Zuazua title; AI-use placement.
+
+Builds (2026-12-07): A_icml 86 pp, Conclusion ends on the last line of p8, AI Use from p9;
+A_iclr 91, A_tmlr 95, A_arxiv 95; supp_A 88.8 MB; no `??`; `verify_paper_numbers.py` 976 passed;
+notation lint clean.
 
 ## Builds and gates (2026-12-05)
 
