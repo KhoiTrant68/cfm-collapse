@@ -6,7 +6,7 @@
 - **Revision Date**: 2026-12-03 (`paper_mechanism/main.tex`, `refs.bib`, `neurips_checklist.tex`; not committed)
 - **Target**: NeurIPS 2027 (author decision of 2026-12-03). The NeurIPS 2026 style file is kept until the 2027 one exists.
 
-Locations are LaTeX labels and section names of the NeurIPS build (`submit/pdf/B_neurips.pdf`, 61 pages as of 2026-12-07; main text pages 1-9, Conclusion in Section 6, the held-out test in Section 4.2).
+Locations are LaTeX labels and section names of the NeurIPS build (`submit/pdf/B_neurips.pdf`, 62 pages as of 2026-12-07 (round 4); main text pages 1-9, Conclusion in Section 6, the held-out test in Section 4.2).
 
 ## Round-2 changes (re-review of 2026-12-05)
 
@@ -40,7 +40,19 @@ The second re-review (`docs/review/paperB_rereview_2026-12-07_neurips/verificati
 | NEW-7 | Introduction: the detector comparison now uses the like-for-like numbers (AUC 0.990 at σ = 0.585 against 0.983 for the late contraction; paired interval in Table `tab:auc`). |
 | R11 | Appendix A.2: "disjoint halves" attributed to Kadkhodaie et al. only. |
 
-Open, author's decision: R1 footer (style file); R7 equivalence margin; S4 (Lemma B.3 overlaps Proposition "Regular learned fields"(a) of the companion paper, now undisclosed: restore a neutral disclosure or remove the overlap); S1 (Section 5 layout); S5 (GPU hours, Q8); S9 (checkpoint release); S3 (geometric-mean =L, small compute); R6 (quality check of the recipe-matched model); S2/S14 (consider); R3 (A.2 "not a like-for-like comparison" against the main-text reading).
+## Round-4 changes (R7, author decision of 2026-12-07)
+
+The author chose a confirmatory run with equivalence margins fixed before it (options in `docs/review/paperB_rereview_2026-12-07_neurips/R7_decision.tex`, option 4).
+
+| Item | Change |
+|---|---|
+| R7 (b) | `scripts/mechanism/paperB_r7_prereg.py` wrote `results/paperB_rr_20261207/PREREG.{json,md}` at 2026-12-07 15:15:14 UTC, before either run existed (the script refuses to run otherwise; `paperB_r7_confirm.py` asserts that both result files are newer). Margin rule: in every cell where both 2000-image models' paired intervals exclude 0 (35 of 48 cells: =L at 5 levels, landing at 22 level/criterion pairs, half-landing log ratio at 8 criterion/axis pairs), m = ½ × the mean of their two seen-minus-unseen differences, a quantity that does not involve the public model. Test: the public model's paired 95% interval lies in [−m, m]; every cell reported. sha256 of PREREG.json `3246abf6…4730`, PREREG.md `2da4e84e…cea`. |
+| R7 run | `scripts/mechanism/run_paperB_r7.sh` on GPU 6: public model, both arms, latent seed 2, 2000 latents (200 per class), reference sets as in Table 1 (7.5 and 5.3 min). `paperB_r7_confirm.py` → `CONFIRM.{json,md}`. |
+| R7 result | All 35 informative cells inside their margins (=L 5/5, landing 22/22, half-landing 8/8). No =L interval excludes 0. With 4× the latents, 11 of 48 intervals exclude 0, all positive and all in landing: landing shares +0.01 to +0.06 (largest +0.056 [0.033, 0.080] at s = 1, d1/d2 < 0.5, margin 0.47), half-landing levels 4-8% higher on the seen set (1/3 criterion: s = 0.59 against 0.56, log ratio +0.044 [0.016, 0.070]). The 13 uninformative cells have intervals within ±0.004. |
+| R7 (c) | Abstract, contribution 2, Section 4.2, conclusion: "detect no difference in pixel space" replaced by "inside an equivalence margin fixed before a confirmatory run", with =L within 0.06 and landing seen-higher by at most 0.06 (against up to 1.00 for the 2000-image models). Section 3 "and equally for unseen images" → "to within 0.02 at s = 1 (95% interval, 2000 latents)". Section 4.2 "lands equally from equal hand-overs" → "at the same rate on both sets … point values, without an interval". Abstract "give the same result" → "show no larger difference". Table 1 caption, limitations (third seed for both arms of the public model; effect below the margin bounded, not excluded) and checklist Q7 point to the new run. Appendix F: new paragraph and Table `tab:r7-confirm`; the 3-of-40 sentence now says the confirmatory run resolves the few-point effect. |
+| Gates | `verify_paper_numbers.py` 1036 pass (60 new checks against `CONFIRM.json`); notation lint clean; B_neurips 62 pp., References start on p. 9; no `??`. B_iclr: Conclusion on p. 9, but the broader-impact statement now runs about 7 lines onto p. 10. |
+
+Open, author's decision: R1 footer (style file); S4 (Lemma B.3 overlaps Proposition "Regular learned fields"(a) of the companion paper; author decision of 2026-12-07: kept as is, no disclosure); S1 (Section 5 layout); S5 (GPU hours, Q8); S9 (checkpoint release); S3 (geometric-mean =L, small compute); R6 (quality check of the recipe-matched model); S2/S14 (consider); R3 (A.2 "not a like-for-like comparison" against the main-text reading).
 
 Not changed: S1 (Figure `fig:posterior` is in the appendix in every layout; the row below is corrected), S4 (independence of the two papers is the author's decision; see the note below), S5 (Q8 stays [No]), S2/S3/S14 (consider). New computations: `results/paperB_20261203/` (E3 runs on GPU 6, `scripts/mechanism/run_paperB_e3.sh`), `SEEN_UNSEEN_STATS.md`, `HANDOVER.md`, `FEATURE_COPIES.md`. No theorem or proof was changed; in the 9-page layout Sections 3-4 (setting, Theorem `thm:relerr`, Theorem `thm:transfer`) were moved unchanged to Appendix A.
 
@@ -71,7 +83,7 @@ The paper is reframed around its one transferable contribution, the held-out (se
 
 **R6 — recipe confound.** Done with a new model (E5): the same architecture trained with the subset recipe (10 Mimg, no augmentation) on all 50000 images behaves like the public model (all samples new; =L gap at s=5 +0.024 [−0.034, 0.084]; half land 0.53 vs 0.54). On these models the contrast follows training-set size, not training length or augmentation (abstract, Section 5.2, Table 1 bottom row, limitations). One run per recipe and no sizes between 2000 and 50000: stated as such.
 
-**R7 — paired differences, intervals, equivalence.** Done: Table `tab:seen-unseen` now gives seen, unseen and Δ with a paired bootstrap 95% interval (4000 resamples over latents) at s=1 and s=5; Appendix `app:swap-rep` gives the intervals at every level and criterion. The sameness wording is replaced by "no difference detected at a resolution of about 7 points" / "within ±0.08" (the latter now restricted to =L; round 3 also rewords "appear equally", "reaches it equally" and the Bertrand-axis reading, and states the 3-of-40 uncorrected exclusions in Section 4.2); we state that no equivalence margin was fixed in advance, so R7 remains partly addressed.
+**R7 — paired differences, intervals, equivalence.** Done: Table `tab:seen-unseen` now gives seen, unseen and Δ with a paired bootstrap 95% interval (4000 resamples over latents) at s=1 and s=5; Appendix `app:swap-rep` gives the intervals at every level and criterion. The sameness wording is replaced by "no difference detected at a resolution of about 7 points" / "within ±0.08" (the latter now restricted to =L; round 3 also rewords "appear equally", "reaches it equally" and the Bertrand-axis reading, and states the 3-of-40 uncorrected exclusions in Section 4.2). **Round 4 (2026-12-07):** equivalence margins were fixed in `PREREG.json` before a confirmatory run (public model, latent seed 2, 2000 latents), at half the mean difference of the two 2000-image models in each informative cell; all 35 informative cells lie inside their margins, and a seen-higher landing difference of at most +0.06 is resolved and reported (see Round-4 changes). Table 1's own run (seed 0) still had no margin fixed before it, and its caption says so.
 
 **R8 — pre-stated readings.** Done: Section 5.2 states the two pre-stated readings and that neither held; Table `tab:seen-unseen` puts the pre-stated column (=L at s=1) first and marks s=5 and landing with † as exploratory; limitations repeat it.
 
@@ -112,7 +124,7 @@ The paper is reframed around its one transferable contribution, the held-out (se
 ## Answers to seat questions (short)
 - **EIC Q1 (venue/cycle)**: NeurIPS 2027.
 - **EIC Q2 / Domain Q1 (what changes for prior work)**: no claim that prior conclusions change; see R3.
-- **Methodology Q1 (equivalence)**: no margin was pre-specified; we report intervals and a resolution (R7).
+- **Methodology Q1 (equivalence)**: no margin was pre-specified for the first run; a confirmatory run with margins fixed in advance (half the 2000-image models' differences) puts all 35 testable cells inside them (R7, Round-4 changes).
 - **Methodology Q2 (fold variance)**: five folds run (R9).
 - **Methodology Q3 (hand-over)**: recorded (S7).
 - **Perspective Q1 (what the swap adds to MI)**: the noise level at which the training set matters (R12).

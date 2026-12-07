@@ -1,0 +1,236 @@
+% R7 (re-review B, 2026-12-07): equivalence margin for the seen/unseen control.
+% Decision note for the author. Nothing here has been applied to paper_mechanism/main.tex.
+% Numbers: results/paperB_rr_20261206/PAIRED_ALL.md (paired bootstrap, 500 latents, 4000 resamples).
+% Build: tectonic R7_decision.tex
+\documentclass[11pt,a4paper]{article}
+\usepackage{fontspec}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{enumitem}
+\usepackage{booktabs,tabularx}
+\usepackage{xcolor}
+\usepackage{fancyvrb}
+\usepackage[hidelinks]{hyperref}
+\setlength{\parskip}{4pt}
+\setlength{\parindent}{0pt}
+\sloppy
+\newcommand{\file}[1]{\texttt{#1}}
+\newcommand{\eqL}{$=$L}
+\newenvironment{draft}{\par\smallskip\begin{minipage}{\linewidth}\small\color{black!80}\hrule\smallskip}{\smallskip\hrule\end{minipage}\par\smallskip}
+
+\title{R7 (B, NeurIPS 2027): ngưỡng tương đương\\cho phép thử seen/unseen}
+\author{Ghi chú để tác giả quyết định}
+\date{2026-12-07}
+
+\begin{document}
+\maketitle
+
+\section{Hiện trạng}
+
+\textbf{Tiêu chí panel đã cam kết từ Phase~1 (REV-R7, must\_fix).} R7 chỉ được FULLY\_ADDRESSED khi đủ cả bốn điều kiện:
+\begin{enumerate}[label=(\alph*),nosep]
+\item có hiệu seen$-$unseen ghép cặp kèm khoảng tin cậy;
+\item có \textbf{ngưỡng tương đương} mà lý do chọn \emph{không phụ thuộc vào hiệu quan sát được}. Ngưỡng đó phải được cố định trước, hoặc rút ra từ một đại lượng bên ngoài, ví dụ ``a fraction of the memorising models' seen-minus-unseen gap'';
+\item mọi câu ``giống nhau'' về mô hình public phải được khoảng tin cậy nằm trong ngưỡng đó đỡ, nếu không thì phải viết lại thành ``no difference detected at resolution X'';
+\item các con số nhất quán với nhau.
+\end{enumerate}
+Phần \emph{made\_worse} của tiêu chí ghi rõ: một ngưỡng được ``reverse-engineered from the observed interval'' sẽ bị coi là lập luận vòng.
+
+\textbf{Kết quả re-review 2026-12-07: PARTIALLY\_ADDRESSED}, residual should\_fix.
+\begin{itemize}[nosep]
+\item (a) và (d) đã đạt (Table~1 và các Table 20--22).
+\item (b) chưa có.
+\item (c) chưa đạt vì còn sót câu ``giống nhau''.
+\item Panel \emph{không} chấp nhận lý lẽ ``adding one now would be post hoc''. Lý do: chính tiêu chí (b) đã chấp nhận ngưỡng rút ra từ đại lượng bên ngoài, còn (c) thì không cần ngưỡng.
+\end{itemize}
+R7 không quyết định verdict (verdict Major là do footer của R1). Nhưng khi R1 được giải quyết bằng style 2027, R7 sẽ là mục must\_fix duy nhất còn PARTIALLY.
+
+\textbf{Đã sửa sau re-review (vòng 3):} giới hạn ``$\pm0.08$'' chỉ còn áp cho \eqL{}; câu ``3 of the 40 level-wise intervals exclude 0'' đã đưa vào §4.2; sửa ``appear almost as often'' và ``at the same level, within the resolution of the comparison''. Caption Table~1 và mục Limitations nói rõ không cố định ngưỡng trước.
+
+\textbf{Câu ``giống nhau'' còn sót} (\file{paper\_mechanism/main.tex}). Ba câu đầu áp dụng cho mọi phương án; dòng thứ tư đã đạt.
+\begin{itemize}[nosep]
+\item l.191--192 (abstract): ``five disjoint seen subsets and a deduplicated test set give the same result.''
+\item l.273 (§3): ``and equally for unseen images at equal reference density.''
+\item l.1349 (§4.2): ``The public model lands equally from equal hand-overs ($0.76$ and $0.76$ \ldots)'' (chỉ có điểm, không có khoảng tin cậy).
+\item l.367 và l.425 đã có ``within the resolution of the comparison'', nên đạt.
+\end{itemize}
+
+\section{Ngưỡng neo vào mô hình ghi nhớ: tính thử trên số liệu có sẵn}
+
+\textbf{Quy tắc} (đúng ví dụ trong tiêu chí (b) của panel). Với mỗi ô, tức một mức swap $s$ và một đại lượng (\eqL{}, tỉ lệ landing theo một tiêu chí, hoặc log tỉ số half-landing), đặt
+\[
+m=f\times\tfrac12\bigl(\Delta_{2000,\text{first}}+\Delta_{2000,\text{second}}\bigr),
+\]
+tức là một phần $f$ của khoảng cách seen$-$unseen trung bình của hai mô hình 2000 ảnh. Đây là hai mô hình có khoảng một nửa số mẫu là ảnh mới, nên là mốc ghi nhớ ``nhẹ'' nhất trong bài. Chỉ xét các ô \emph{có thông tin}, tức các ô mà khoảng tin cậy của cả hai mô hình 2000 ảnh đều loại $0$. Ở các ô còn lại, ngay cả mô hình ghi nhớ cũng không tách được seen với unseen, nên chỉ báo độ phân giải. Một ô đạt tương đương khi khoảng $95\%$ ghép cặp nằm trọn trong $[-m,m]$. Cách này bảo thủ hơn TOST ở mức $5\%$, vốn dùng khoảng $90\%$.
+
+\textbf{Ngưỡng này độc lập với hiệu của mô hình public}, vì nó lấy từ mô hình khác. Tuy vậy, nó được \emph{chọn sau khi đã thấy} số liệu của public, và việc chọn $f$ là một lựa chọn. Bảng dưới cho thấy kết luận thay đổi thế nào theo $f$. Số ô đạt trên tổng số ô có thông tin, tính trên \file{PAIRED\_ALL.md} (script tạm \file{r7\_sens.py} trong scratchpad, chưa đưa vào repo):
+
+\begin{center}\small
+\begin{tabular}{@{}llccc@{}}
+\toprule
+mô hình & $f$ & \eqL{} (5 ô: $s=5,2,1,0.5,0.2$) & landing (22 ô, 4 tiêu chí) & half-landing (8 ô)\\
+\midrule
+public & $1/4$ & $0/5$ & $22/22$ & $8/8$\\
+public & $1/3$ & $2/5$ ($s=5,2$) & $22/22$ & $8/8$\\
+public & $1/2$ & $3/5$ ($s=5,2,1$) & $22/22$ & $8/8$\\
+\midrule
+$50000$, subset recipe & $1/3$ & $1/5$ ($s=5$) & $22/22$ & $8/8$\\
+$50000$, subset recipe & $1/2$ & $2/5$ ($s=5,2$) & $22/22$ & $8/8$\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{Đọc bảng:}
+\begin{itemize}[nosep]
+\item \textbf{Landing và half-landing} là số đo chính của bài (``land from every swap level'' so với ``only from $s\approx0.15$''). Ở đây mô hình public tương đương ở \emph{mọi} ô có thông tin, kể cả với $f=1/4$. Lý do là khoảng cách của mô hình ghi nhớ rất lớn (landing tới $+1.00$, log tỉ số half-landing $2.3$--$3.8$), còn khoảng tin cậy của public chỉ tới $0.10$ (landing) và $0.13$ (log tỉ số). Kết luận này vững.
+\item \textbf{\eqL{}} thì khác. Khoảng cách của mô hình 2000 ảnh ở \eqL{} nhỏ: $+0.126$ và $+0.062$ ở $s=1$, $+0.058$ và $+0.032$ ở $s=0.5$. Vì vậy ngưỡng hẹp, và tương đương ở $s=1$ chỉ đạt khi $f=1/2$, sát nút ($0.042$ so với $0.047$). Ở $s=0.5$ và $0.2$, \eqL{} không đạt với bất kỳ $f$ nào, chỉ báo được độ phân giải.
+\item Hai khoảng cách 2000 ảnh ở \eqL{}, $s=1$ chênh nhau gấp đôi ($0.126$ và $0.062$). Nếu dùng giá trị nhỏ hơn thay cho trung bình, $f=1/2$ cho $m=0.031$, và $s=1$ không đạt.
+\end{itemize}
+
+\section{Các phương án}
+
+\subsection*{Phương án 1: không thêm ngưỡng, chỉ sửa câu chữ cho đạt (c)}
+\textbf{Thay đổi:} chỉ sửa ba câu còn sót ở mục~1 sang dạng ``no difference detected''. Bản nháp:
+\begin{draft}
+\begin{Verbatim}[fontsize=\small]
+l.191-192: ... and five disjoint seen subsets and a deduplicated test set detect
+           no difference either.
+l.273:     ... and at the same level for unseen images at equal reference
+           density, within the resolution of the comparison (Section~...).
+l.1349:    The public model lands from equal hand-overs at the same rate on
+           both sets ($0.76$ and $0.76$ for ...; we give no interval for the
+           binned comparison) ...
+\end{Verbatim}
+\end{draft}
+\begin{itemize}[nosep]
+\item \textbf{Được:} không có số mới, không có lựa chọn $f$ nào để bị bắt bẻ. Đúng quan điểm ``post hoc'' của tác giả.
+\item \textbf{Mất:} (b) vẫn thiếu, nên R7 vẫn PARTIALLY. Theo tiêu chí Phase~1, chỉ sửa câu chữ mà không có ngưỡng thì vẫn là PARTIALLY.
+\end{itemize}
+
+\subsection*{Phương án 2: thêm ngưỡng neo mô hình ghi nhớ ($f=1/2$), nói rõ chọn sau khi chạy}
+\textbf{Thay đổi:}
+\begin{itemize}[nosep]
+\item Thêm câu và bảng tóm tắt vào Appendix (\verb|app:swap-rep|).
+\item Sửa caption Table~1 và mục Limitations.
+\item Sửa các câu ``giống nhau'' cho khớp: landing và half-landing được nói ``equivalent within the margin''; \eqL{} ở $s\ge1$ cũng vậy; \eqL{} ở $s\le0.5$ giữ dạng ``resolution''.
+\end{itemize}
+Bản nháp cho caption hoặc appendix:
+\begin{draft}
+\begin{Verbatim}[fontsize=\small]
+No equivalence margin was fixed before the run. Afterwards, without reference to
+the public model's differences, we set the margin in each cell to half the mean
+seen-minus-unseen difference of the two 2000-image models (half of whose own
+samples are new), and read only the cells in which both of their intervals
+exclude 0. On the public model every paired 95% interval of the landing share
+(22 cells) and of the half-landing log ratio (8 cells) lies inside this margin,
+and so does =L at s = 5, 2 and 1; at s = 0.5 and 0.2 the =L intervals do not,
+and there we report only the resolution. With a quarter instead of a half, the
+landing and half-landing cells still pass and no =L cell does.
+\end{Verbatim}
+\end{draft}
+\begin{itemize}[nosep]
+\item \textbf{Được:} đáp ứng (b) theo đúng chữ của panel (``derived from an external quantity''). Câu ``giống nhau'' về landing trở thành khẳng định có căn cứ, mạnh hơn ``no difference detected''.
+\item \textbf{Mất:} reviewer vẫn có thể nói $f$ được chọn sau khi chạy. Bảng độ nhạy ở trên là câu trả lời, nhưng nó cũng cho thấy kết luận về \eqL{} ở $s=1$ sát nút và phụ thuộc vào $f$.
+\end{itemize}
+
+\subsection*{Phương án 3: ngưỡng tuyệt đối theo dao động giữa các lần chạy ($0.06$)}
+\textbf{Thay đổi:} lấy ngưỡng là độ lệch lớn nhất giữa năm fold seen (tới $6$ điểm \eqL{}, đã có trong Limitations l.1593).
+
+Với $m=0.06$:
+\begin{itemize}[nosep]
+\item \eqL{} của public đạt ở $s\le1$ nhưng \emph{không} đạt ở $s=5$ ($0.072$) và $s=2$ ($0.064$);
+\item landing có 4 ô không đạt ($0.072$, $0.062$, $0.074$, $0.096$);
+\item ngưỡng này không áp được cho log tỉ số half-landing.
+\end{itemize}
+\begin{itemize}[nosep]
+\item \textbf{Được:} dễ giải thích (``nhỏ hơn mức dao động khi đổi tập seen'').
+\item \textbf{Mất:} ngưỡng lấy từ chính mô hình public, nên dễ bị coi là không ``external''. Kết quả lẫn lộn và yếu hơn phương án 2. Không khuyến nghị.
+\end{itemize}
+
+\subsection*{Phương án 4: cố định ngưỡng \emph{trước}, rồi chạy xác nhận trên latent mới}
+\textbf{Thay đổi:}
+\begin{enumerate}[nosep]
+\item Ghi quy tắc của phương án~2 vào một file có ngày (ví dụ \file{results/paperB\_rr\_2026120X/PREREG.md}) \emph{trước khi chạy}. File gồm:
+  \begin{itemize}[nosep]
+  \item hệ số $f=1/2$;
+  \item các ngưỡng cụ thể đã tính từ hai mô hình 2000 ảnh;
+  \item danh sách ô có thông tin;
+  \item tiêu chí: khoảng $95\%$ nằm trọn trong $[-m,m]$;
+  \item điều sẽ viết nếu một ô không đạt.
+  \end{itemize}
+\item Chạy lại mô hình public, cả hai nhánh, trên latent seed mới chưa dùng ($2$; seed $1$ đã dùng cho nhánh seen), với \file{--n-per-class 200} ($2000$ latent):
+\begin{draft}
+\begin{Verbatim}[fontsize=\small]
+n3_swap.py --network .../edm-cifar10-32x32-cond-vp.pkl --seed 2 --n-per-class 200
+           --indices results/paperB_20261201/reference_sets/public_seen1000_indices.npy
+           --out results/paperB_rr_2026120X/public_seen_s2
+n3_swap.py ... --seed 2 --n-per-class 200
+           --data results/paperB_20261201/reference_sets/cifar10_test.npz
+           --out results/paperB_rr_2026120X/public_unseen_s2
+\end{Verbatim}
+\end{draft}
+Mỗi nhánh 500 latent mất khoảng 2,5 phút trên một GPU (log \file{paperB\_20261203/public\_*.log}). Với 2000 latent, ước khoảng 10 phút một nhánh, tổng khoảng 20--30 phút trên GPU~6. Cần chỉnh \file{paperB\_paired\_all\_levels.py}, hoặc viết script nhỏ, để đọc hai thư mục mới.
+\item Báo cáo ``confirmatory, margin fixed before the run'' song song với seed~0 (500 latent, giữ nguyên là phân tích chính).
+\end{enumerate}
+\textbf{Dự kiến:} với $2000$ latent, khoảng tin cậy hẹp đi khoảng một nửa (\eqL{} ở $s=1$: khoảng $\pm0.02$ so với ngưỡng $0.047$). Landing và \eqL{} ở $s\ge1$ nhiều khả năng đạt. \eqL{} ở $s=0.5$ ($m=0.022$) có thể đạt, còn ở $s=0.2$ ($m=0.010$) khó đạt. Đây chỉ là dự kiến, không phải kết quả.
+\begin{itemize}[nosep]
+\item \textbf{Được:} ngưỡng thực sự cố định trước dữ liệu mà nó kiểm. Điều này trả lời thẳng lý lẽ ``post hoc'' và đáp ứng (b) theo cách chặt nhất. Nó cũng thêm một latent seed cho nhánh unseen, đúng chỗ mà Limitations đang thừa nhận còn thiếu.
+\item \textbf{Mất:} tốn khoảng nửa giờ GPU, một script nhỏ, rồi build lại và cập nhật số. Kết quả có thể không đạt ở một vài ô; khi đó phải báo đúng như vậy, đúng như file PREREG đã ghi.
+\end{itemize}
+
+\section{So sánh nhanh}
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}lXXXl@{}}
+\toprule
+Phương án & Ngưỡng & Rủi ro bị bắt bẻ & Công sức & R7 dự kiến\\
+\midrule
+1 chỉ câu chữ & không & thấp & sửa 3 câu & PARTIALLY\\
+2 neo ghi nhớ, sau khi chạy & $f=1/2$ mô hình 2000 ảnh & $f$ chọn sau; \eqL{} $s=1$ sát nút & 1 đoạn + caption + Limitations & FULLY (có thể)\\
+3 dao động giữa lần chạy & $0.06$ & không ``external''; kết quả lẫn lộn & như 2 & PARTIALLY/FULLY\\
+4 cố định trước + chạy mới & như 2, ghi trước & thấp & $\sim$30 phút GPU + script & FULLY\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\textbf{Khuyến nghị (tác giả quyết).} Chọn \textbf{phương án~4}, và dùng luôn bảng độ nhạy của phương án~2 làm phân tích phụ trên seed~0. Lý do:
+\begin{itemize}[nosep]
+\item Phương án 4 giữ được nguyên tắc ``không đặt ngưỡng sau khi thấy kết quả'' mà tác giả đã nêu.
+\item Nó vẫn đáp ứng (b).
+\item Chi phí rất nhỏ.
+\end{itemize}
+Nếu không muốn chạy thêm, chọn \textbf{phương án~2}, viết rõ ``set after the run'' và kèm độ nhạy theo $f$. Dù chọn phương án nào, ba câu còn sót ở mục~1 nên được sửa.
+
+\section{Danh sách sửa theo từng phương án}
+
+\begin{description}[style=nextline,leftmargin=1.5em]
+\item[Phương án 1]
+\begin{itemize}[nosep]
+\item \file{paper\_mechanism/main.tex}: sửa l.191--192, l.273, l.1349.
+\item Thư phản hồi: các hàng R7 (l.18, l.37, l.74) và l.43, l.115.
+\item Build lại B\_neurips, B\_iclr, B\_tmlr, supp\_B; chạy các cổng kiểm tra.
+\item Kiểm tra trang: phần References của B\_neurips phải bắt đầu ở trang 9.
+\end{itemize}
+\item[Phương án 2]
+Như phương án 1, cộng thêm:
+\begin{itemize}[nosep]
+\item một đoạn và một bảng nhỏ trong \verb|app:swap-rep|;
+\item caption Table~1 (l.1212--1213);
+\item Limitations (l.1589--1592);
+\item script tính ngưỡng đưa vào \file{scripts/mechanism/} và \file{supp\_B};
+\item thêm các con số mới vào \file{verify\_paper\_numbers.py}.
+\end{itemize}
+\item[Phương án 4]
+Như phương án 2, cộng thêm:
+\begin{itemize}[nosep]
+\item file PREREG có ngày, viết trước khi chạy;
+\item hai lần chạy trên GPU~6;
+\item một thư mục kết quả mới và một đoạn ``confirmatory'' trong appendix;
+\item một câu trong §4.2 nếu tác giả muốn nêu ở phần chính;
+\item sửa Limitations l.1605 (``one latent seed'').
+\end{itemize}
+\end{description}
+
+Sau khi tác giả chọn, tôi làm đúng các bước trên và không commit.
+
+\end{document}

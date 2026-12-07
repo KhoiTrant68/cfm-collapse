@@ -15,6 +15,7 @@ import csv
 import glob
 import gzip
 import json
+import math
 import pathlib
 
 import numpy as np
@@ -1370,6 +1371,50 @@ check("B subset recipe: level-wise intervals excluding 0", 1, _excl("sub50000")[
 _e = [e for e in _pa["public"]["landing"]["1/3"] if e["s"] == 1.0][0]
 check("B public landing 1/3 s=1 diff", 0.040, round(_e["diff"], 3), 1e-9)
 check("B subset recipe half log ratio CI lo", -0.09, round(_pa["sub50000"]["half"]["1/3|nominal"]["ci"][0], 2), 1e-9)
+
+# R7 confirmatory run (margins fixed in PREREG.json before the run)
+_cf = json.loads(pathlib.Path("results/paperB_rr_20261207/CONFIRM.json").read_text())
+_cr = {(r["kind"], r["cell"]): r for r in _cf["rows"]}
+check("B R7 confirm: informative cells", 35, sum(r["informative"] for r in _cf["rows"]), 0)
+check("B R7 confirm: cells", 48, len(_cf["rows"]), 0)
+check("B R7 confirm: informative cells inside margin", 35, sum(bool(r["pass"]) for r in _cf["rows"]), 0)
+check("B R7 confirm: intervals excluding 0", 11, sum(1 for r in _cf["rows"] if r["ci"][0] > 0 or r["ci"][1] < 0), 0)
+check("B R7 confirm: excluding 0 all positive landing/half", 1.0, float(all(
+    r["ci"][0] > 0 and r["kind"] != "eqL" for r in _cf["rows"] if r["ci"][0] > 0 or r["ci"][1] < 0)), 0)
+check("B R7 confirm: max |CI| =L (abstract 0.06)", 1.0, float(max(
+    max(abs(r["ci"][0]), abs(r["ci"][1])) for r in _cf["rows"] if r["kind"] == "eqL") <= 0.06), 0)
+check("B R7 confirm: max landing diff (abstract 0.06)", 0.056, round(max(
+    r["diff"] for r in _cf["rows"] if r["kind"] == "landing"), 3), 1e-9)
+check("B R7 confirm: uninformative |CI| <= 0.004", 1.0, float(max(
+    max(abs(r["ci"][0]), abs(r["ci"][1])) for r in _cf["rows"] if not r["informative"]) <= 0.004 + 1e-12), 0)
+_x = _cr[("landing", "0.5|s=1")]
+check("B R7 confirm: landing 0.5 s=1 diff", 0.056, round(_x["diff"], 3), 1e-9)
+check("B R7 confirm: landing 0.5 s=1 CI lo", 0.033, round(_x["ci"][0], 3), 1e-9)
+check("B R7 confirm: landing 0.5 s=1 CI hi", 0.080, round(_x["ci"][1], 3), 1e-9)
+check("B R7 confirm: landing 0.5 s=1 margin", 0.47, round(_x["margin"], 2), 1e-9)
+_x = _cr[("half", "1/3|nominal")]
+check("B R7 confirm: half 1/3 log ratio", 0.044, round(_x["diff"], 3), 1e-9)
+check("B R7 confirm: half 1/3 CI lo", 0.016, round(_x["ci"][0], 3), 1e-9)
+check("B R7 confirm: half 1/3 CI hi", 0.070, round(_x["ci"][1], 3), 1e-9)
+check("B R7 confirm: half 1/3 seen", 0.59, round(_x["seen"], 2), 1e-9)
+check("B R7 confirm: half 1/3 unseen", 0.56, round(_x["unseen"], 2), 1e-9)
+check("B R7 confirm: half ratio 4-8%", 1.0, float(all(
+    0.04 <= math.exp(r["diff"]) - 1 <= 0.085 for r in _cf["rows"] if r["kind"] == "half" and r["ci"][0] > 0)), 0)
+check("B R7 confirm: excluded landing diffs in [0.01, 0.06]", 1.0, float(all(
+    0.01 <= r["diff"] <= 0.06 for r in _cf["rows"] if r["kind"] == "landing" and r["ci"][0] > 0)), 0)
+_x = _cr[("eqL", "s=1")]
+check("B R7 confirm: =L s=1 |CI| <= 0.02 (sec 3 text)", 1.0, float(max(abs(_x["ci"][0]), abs(_x["ci"][1])) <= 0.0215), 0)
+for _k, _v in {("eqL", "s=5"): (0.012, -0.019, 0.042, 0.133), ("eqL", "s=2"): (0.024, -0.007, 0.053, 0.122),
+               ("eqL", "s=1"): (0.002, -0.017, 0.021, 0.047), ("eqL", "s=0.5"): (-0.002, -0.014, 0.010, 0.023),
+               ("eqL", "s=0.2"): (-0.002, -0.009, 0.005, 0.010),
+               ("landing", "1/3|s=5"): (0.000, 0.000, 0.000, 0.428), ("landing", "1/3|s=2"): (0.001, -0.001, 0.003, 0.485),
+               ("landing", "1/3|s=1"): (0.024, 0.007, 0.041, 0.499), ("landing", "1/3|s=0.5"): (0.034, 0.010, 0.058, 0.487),
+               ("landing", "1/3|s=0.2"): (0.017, 0.004, 0.030, 0.217)}.items():
+    _r = _cr[_k]
+    check(f"B R7 tab {_k[0]} {_k[1]} diff", _v[0], _r["diff"], 6e-4)
+    check(f"B R7 tab {_k[0]} {_k[1]} CI lo", _v[1], _r["ci"][0], 6e-4)
+    check(f"B R7 tab {_k[0]} {_k[1]} CI hi", _v[2], _r["ci"][1], 6e-4)
+    check(f"B R7 tab {_k[0]} {_k[1]} margin", _v[3], _r["margin"], 6e-4)
 
 _ct = json.loads(pathlib.Path(
     "results/paperA_proofs_20261203/wc_case/critical_tie_embedded_check_backward.json").read_text())["intervals"]
