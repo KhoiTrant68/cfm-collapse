@@ -731,8 +731,10 @@ for _v in ("cfm_v", "cfm_v_tis", "cfm_v_sep", "cfm_x_s", "distill_x_s"):
     check(f"{_v} B=1: max |occ(1e-3) - occ(1e-5)| (3 dp)", 0.0,
           max(abs(round(_a[r][0], 3) - round(_b[r][0], 3)) for r in _a), 0)
 
-# Table rows: every cell of tab:learned-composition against the recomputation.
-_tab = tex[tex.index(r"\newcommand{\lctable}"):tex.index(r"\label{tab:learned-composition}")]
+# Table rows: every cell of tab:learned-composition against the recomputation. The label sits
+# above the \lctable definition, so the rows are read from the definition to its first use.
+_lc0 = tex.index(r"\newcommand{\lctable}")
+_tab = tex[_lc0:tex.index(r"{\lctable}", _lc0 + len(r"\newcommand{\lctable}"))]
 _names = {"exact": "exact", "velocity CFM": "cfm_v", r"\quad log-uniform $1-t$": "cfm_v_tis",
           r"\quad separate unconditional": "cfm_v_sep", "data, rescaled input": "cfm_x_s",
           "distillation (control)": "distill_x_s", r"\quad rescaled input": "cfm_v_s",
@@ -1430,6 +1432,177 @@ check("tie 1.5w_c width", 0.169, round(_cw[(True, 1.5, 0.0, 1.0, 8)]["width"], 3
 check("tie 1.5w_c width c_perp=0.4", 0.159, round(_cw[(True, 1.5, 0.4, 1.0, 8)]["width"], 3), 1e-9)
 check("tie forward ok for tau_f<=6, w<=w_c", 1.0, float(all(
     r["forward_ok"] for r in _ct if r["wfac"] <= 1.0 and r["tau_f"] <= 6 and r["tau_s"] == 1.0 and r["width"] > 1e-9)), 0)
+
+print("\nRevision 2026-12-09 (A panel 2026-12-08): per-seed counts, negative prompts, finite cutoff")
+_texA = pathlib.Path("paper_theory/main.tex").read_text(encoding="utf-8")
+_R9 = pathlib.Path("results/paperA_rev_20261209")
+
+
+def _table_rows(label, src=_texA):
+    """Body rows (cells split on &) of the table whose \\label is `label`."""
+    i = src.index(rf"\label{{{label}}}")
+    body = src[src.index(r"\midrule", i) + len(r"\midrule"):src.index(r"\bottomrule", i)]
+    return [[c.strip() for c in ln.strip().rstrip("\\").split("&")] for ln in body.splitlines()
+            if "&" in ln]
+
+
+def _sig3(x):
+    """Three significant digits, rounded half up, as printed in tab:negprompt."""
+    from decimal import Decimal, ROUND_HALF_UP
+    d = Decimal(repr(x))
+    q = Decimal(1).scaleb(d.adjusted() - 2)
+    return float(d.quantize(q, rounding=ROUND_HALF_UP))
+
+
+# Per-seed counts of Table tab:learned-perseed against table2_per_seed.json, and the means of
+# tab:learned-main recomputed from them.
+_psj = json.loads((_R9 / "table2_per_seed.json").read_text(encoding="utf-8"))
+_ps = _psj["rows"]
+_psd = {(r["target"], r["w"], r["column"]): r for r in _ps}
+_ps_cols = ("velocity", "velocity, oracle", "data", "data, oracle")
+_tgt = {r"two atoms, $B=1$: midpoint": "two atoms, B=1: midpoint", r"triangle, $B=2$: centre": "triangle, B=2: centre",
+        "triangle: edge midpoints": "triangle: edge midpoints"}
+_n_ps, _t = 0, None
+for _cells in _table_rows("tab:learned-perseed"):
+    _t = _tgt.get(_cells[0], _t)
+    _w = _cells[1].strip("$")
+    # The exact column: the exact field's count of the same sources, equal for every column of a row.
+    _ex = {_psd[(_t, _w, _col)].get("exact") for _col in _ps_cols if (_t, _w, _col) in _psd}
+    _good = (_cells[2] == "--" and _ex == {None}) or (len(_ex) == 1 and _cells[2].strip("$") == str(next(iter(_ex))))
+    ok, fail = ok + _good, fail + (not _good)
+    if not _good:
+        print(f"  BAD per-seed exact {_t} {_w}: paper={_cells[2]} file={_ex}")
+    for _col, _c in zip(_ps_cols, _cells[3:]):
+        if _c == "--":
+            continue
+        _r = _psd.get((_t, _w, _col))
+        _paper = [int(x) for x in _c.strip("$").split(",")]
+        _good = _r is not None and _paper == _r["counts"]
+        ok, fail, _n_ps = ok + _good, fail + (not _good), _n_ps + 1
+        if not _good:
+            print(f"  BAD per-seed {_t} {_w} {_col}: paper={_paper} file={_r and _r['counts']}")
+print(f"  per-seed cells checked: {_n_ps}")
+check("per-seed: B=1 2w_c data mean", 0.083, round(_psd[("two atoms, B=1: midpoint", "2w_c", "data")]["mean"], 3), 1e-9)
+check("per-seed: B=1 2w_c data sd", 0.166, round(_psd[("two atoms, B=1: midpoint", "2w_c", "data")]["pop_sd"], 3), 1e-9)
+check("per-seed: B=1 2w_c velocity-oracle sd", 0.152,
+      round(_psd[("two atoms, B=1: midpoint", "2w_c", "velocity, oracle")]["pop_sd"], 3), 1e-9)
+# The worst case 1/(2 sqrt 2048) = 0.01105 exceeds 0.011, so the captions bound only the fractions
+# shown: every per-seed count and every seed mean of Table tab:learned-main.
+_fr = [c / 2048 for r in _ps for c in r["counts"]] + [r["mean"] for r in _ps]
+check("per-seed: binomial s.e. of every fraction shown <= 0.011", 1.0,
+      float(max(math.sqrt(p * (1 - p) / 2048) for p in _fr) <= 0.011), 0)
+check("per-seed: binomial s.e. of 4096 sources <= 0.008", 1.0, float(math.sqrt(0.25 / 4096) <= 0.008), 0)
+
+# What "follow" means (R8): differences between a seed and the exact field's count of the same
+# sources, as quoted in Section 7 (both branches) and in the caption of tab:learned-perseed.
+_tol, _grid = _psj["tolerances"], _psj["grid"]
+check("per-seed: sources check, arrays", 610, _psj["meta"]["source_check"]["arrays_checked"], 0)
+check("per-seed: sources check, order violations <= 1", 1.0,
+      float(_psj["meta"]["source_check"]["order_violations"] <= 1), 0)
+check("follow: Table 2 cells, data oracle, max |seed - exact|", 24, _tol["data_oracle_table2_max"], 0)
+check("follow: B in {1,2}, full grid, max", 59, _tol["data_oracle_B12_max"], 0)
+check("follow: triangle without seed 0 at 5w_c, max", 35, _tol["data_oracle_triangle_max_without_seed0_5wc"], 0)
+check("follow: B=3 seeds 1-4, max", 72, _tol["data_oracle_B3_max_without_seed0"], 0)
+check("follow: B=3 seed 0 empty up to r", 5.0, _tol["data_oracle_B3_seed0_zero_up_to_r"], 0)
+# The printed fractions are the 3-decimal ceilings of these counts over 2048.
+for _n, _f in ((24, 0.012), (59, 0.029), (35, 0.018), (72, 0.036)):
+    check(f"follow: {_n}/2048 has ceiling {_f}", _f, math.ceil(_n / 2048 * 1000) / 1000, 0)
+_g = lambda col, tgt, r: next(g for g in _grid if g["column"] == col and g["target"] == tgt and g["r"] == r)  # noqa: E731
+check("follow: triangle seed 0 at 5w_c is 112 above", 112, _g("data, oracle", "triangle, B=2: centre", 5.0)["diff"][0], 0)
+check("follow: triangle has one cell beyond 35", 1, sum(abs(d) > 35 for g in _grid if g["column"] == "data, oracle"
+                                                     and g["target"] == "triangle, B=2: centre" for d in g["diff"]), 0)
+# B = 3: seeds 1 and 4 are empty only just above w_c (r <= 1.5), where the exact count is at most 72;
+# seeds 2 and 3 are never empty where the exact count is positive; seed 0 is empty up to 5 w_c.
+_b3 = [g for g in _grid if g["column"] == "data, oracle" and g["target"] == "two atoms, B=3"]
+_empty = {i: sorted(g["r"] for g in _b3 if g["exact"] > 0 and g["counts"][i] == 0) for i in range(5)}
+check("follow: B=3 seed 1 empty only just above w_c", 1.0, float(bool(_empty[1]) and max(_empty[1]) <= 1.5), 0)
+check("follow: B=3 seed 4 empty only just above w_c", 1.0, float(bool(_empty[4]) and max(_empty[4]) <= 1.5), 0)
+check("follow: B=3 seeds 2 and 3 never empty", 1.0, float(not _empty[2] and not _empty[3]), 0)
+check("follow: B=3 exact count where seeds 1, 4 are empty <= 72", 1.0,
+      float(max(g["exact"] for g in _b3 if g["r"] in set(_empty[1]) | set(_empty[4])) <= 72), 0)
+# The velocity network with the same input comes this close only in some seeds and strengths.
+_vd = [abs(d) for g in _grid if g["column"] == "velocity, oracle" for d in g["diff"]]
+check("follow: velocity oracle sometimes within 24", 1.0, float(any(d <= 24 for d in _vd)), 0)
+check("follow: velocity oracle sometimes beyond 59", 1.0, float(any(d > 59 for d in _vd)), 0)
+check("follow: exact B=1 2w_c same sources", 834, _psd[("two atoms, B=1: midpoint", "2w_c", "data, oracle")]["exact"], 0)
+check("follow: exact B=1 5w_c same sources", 1798, _psd[("two atoms, B=1: midpoint", "5w_c", "data, oracle")]["exact"], 0)
+check("follow: exact triangle 2w_c same sources", 283, _psd[("triangle, B=2: centre", "2w_c", "data, oracle")]["exact"], 0)
+for _s in (r"end within $0.012$ of the exact field's fraction of the same",
+           r"within $0.036$ in four of five seeds at $B=3$",
+           r"data predictors end within $0.029$ of the exact",
+           r"within $0.018$ on the triangle except in one seed at $5w_c$",
+           r"ends within $24$ sources ($0.012$) of the",
+           r"stays within $59$",
+           r"on the triangle within $35$ ($0.018$)",
+           r"($112$ above, and still rising as $\eps$ decreases;",
+           r"At $B=3$ seeds $1$ to $4$ stay within $72$ ($0.036$)",
+           r"and seed~$0$ leaves it empty up to $5w_c$",
+           r"``data, oracle'' is within $0.012$ of the exact"):
+    in_tex(_s)
+
+# Negative prompts on an unconditional base: Table tab:negprompt and the main-text numbers.
+_np = json.loads((_R9 / "negative_prompt_region.json").read_text(encoding="utf-8"))
+_npd = {(r["B_pos"], r["B_neg"], r["s"]): r["s_neg_intervals"] for r in _np["rows"]}
+check("negprompt: every interval passed the pointwise check", 1.0,
+      float(all(r["pointwise_check"] for r in _np["rows"]) and all(
+          c["sink"] == (any(a < c["s_neg"] < b for a, b in _npd.get((c["B_pos"], c["B_neg"], c["s"]), [])))
+          for c in _np["checks"] if (c["B_pos"], c["B_neg"], c["s"]) in _npd)), 0)
+_np_cols = ((2.0, 0.25), (2.0, 1.0), (3.0, 0.5))
+_n_np = 0
+for _cells in _table_rows("tab:negprompt"):
+    _s = float(_cells[0].strip("$"))
+    for (_bp, _bn), _c in zip(_np_cols, _cells[1:]):
+        _iv = _npd[(_bp, _bn, _s)]
+        if _c == "none":
+            _good = _iv == []
+        else:
+            _lo, _hi = (float(x) for x in _c.strip("$").strip("()").split(","))
+            _good = len(_iv) == 1 and _sig3(_iv[0][0]) == _lo and _sig3(_iv[0][1]) == _hi
+        ok, fail, _n_np = ok + _good, fail + (not _good), _n_np + 1
+        if not _good:
+            print(f"  BAD negprompt s={_s} B={_bp},{_bn}: paper={_c} file={_iv}")
+print(f"  negprompt cells checked: {_n_np}")
+check("negprompt text: (3.41, 6.06) at s=0.91 (lo)", 3.41, _sig3(_npd[(2.0, 0.25, 0.91)][0][0]), 1e-9)
+check("negprompt text: (3.41, 6.06) at s=0.91 (hi)", 6.06, _sig3(_npd[(2.0, 0.25, 0.91)][0][1]), 1e-9)
+check("negprompt text: recipe s_neg=4 inside the s=0.91 interval", 1.0,
+      float(_npd[(2.0, 0.25, 0.91)][0][0] < 4 < _npd[(2.0, 0.25, 0.91)][0][1]), 0)
+check("negprompt text: (11.3, 88.3) at s=3 (lo)", 11.3, _sig3(_npd[(2.0, 0.25, 3.0)][0][0]), 1e-9)
+check("negprompt text: (11.3, 88.3) at s=3 (hi)", 88.3, _sig3(_npd[(2.0, 0.25, 3.0)][0][1]), 1e-9)
+_eq = {(r["B_pos"], r["B_neg"]): r["s_runs_where_s_neg_equal_s_blends"] for r in _np["equal_scales"]}
+check("negprompt: equal scales never blend at (2, 1/4)", 0, len(_eq[(2.0, 0.25)]), 0)
+check("negprompt: equal scales never blend at (3, 1/2)", 0, len(_eq[(3.0, 0.5)]), 0)
+check("negprompt: equal scales at (2, 1) blend on [0.97, 1.06]", 1.0,
+      float(_eq[(2.0, 1.0)] == [[0.97, 1.06]]), 0)
+check("negprompt text: equal-scale grid [0.05, 10] step 0.01", 1.0,
+      float(all(r["grid"] == "0.05:0.01:10" for r in _np["equal_scales"])), 0)
+
+# Finite-cutoff mass near the midpoint: Table tab:finite-cutoff, the Limitations numbers and
+# the heuristic of the appendix paragraph.
+_fc = json.loads((_R9 / "finite_cutoff_midpoint.json").read_text(encoding="utf-8"))["rows"]
+_fcd = {(round(r["h"], 3), r["eps"]): r for r in _fc}
+_n_fc, _h = 0, None
+for _cells in _table_rows("tab:finite-cutoff"):
+    _h = float(_cells[0].strip("$")) if _cells[0] else _h
+    _e = 10.0 ** int(_cells[2].strip("$").replace("10^{", "").replace("}", ""))
+    _r = _fcd[(_h, _e)]
+    _vals = [float(_cells[k].strip("$")) for k in (3, 4, 5)]
+    _want = [_r["x_star"], _r["fraction_within_0.05"], _r["estimate_2Phi(B eps)-1"]]
+    _good = all(abs(a - float(f"{b:.4g}")) <= 1e-12 * max(1.0, abs(b)) for a, b in zip(_vals, _want))
+    ok, fail, _n_fc = ok + _good, fail + (not _good), _n_fc + 1
+    if not _good:
+        print(f"  BAD finite cutoff h={_h} eps={_e}: paper={_vals} file={_want}")
+print(f"  finite-cutoff rows checked: {_n_fc}")
+for (_hh, _ee), _txt in {(0.05, 1e-3): 0.32, (0.05, 1e-4): 0.033, (0.05, 1e-5): 0.0033,
+                         (0.2, 1e-3): 0.017, (0.2, 1e-4): 0.0015, (0.2, 1e-5): 0.00013}.items():
+    _v = _fcd[(_hh, _ee)]["fraction_within_0.05"]
+    check(f"finite cutoff text h={_hh} eps={_ee:g} (2 s.f.)", _txt, float(f"{_v:.2g}"), 1e-9)
+check("finite cutoff heuristic within 1.4% of every x*", 1.0, float(max(
+    abs((r["B"] - math.log(1 / r["eps"]) + 0.5 * math.log(r["B"])) * r["eps"] / 0.95 / r["x_star"] - 1)
+    for r in _fc) <= 0.014), 0)
+check("finite cutoff h=0.05: x* within 5% of B eps", 1.0, float(max(
+    abs(r["x_star"] / (r["B"] * r["eps"]) - 1) for r in _fc if abs(r["h"] - 0.05) < 1e-12) <= 0.05), 0)
+check("finite cutoff h=0.2: fraction below 2Phi(B eps)-1", 1.0, float(all(
+    r["fraction_within_0.05"] < r["estimate_2Phi(B eps)-1"] for r in _fc if abs(r["h"] - 0.2) < 1e-12)), 0)
 
 print(f"\n{ok} checks passed, {fail} failed")
 raise SystemExit(1 if fail else 0)
