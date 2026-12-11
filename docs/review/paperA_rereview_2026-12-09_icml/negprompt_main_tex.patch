@@ -1,0 +1,348 @@
+diff --git a/paper_theory/main.tex b/paper_theory/main.tex
+index 8529dea..da787b1 100644
+--- a/paper_theory/main.tex
++++ b/paper_theory/main.tex
+@@ -185,8 +185,10 @@ between them strictly inside the range of the others. The conjunction of composi
+ qualifies: if its two conditions have log-odds $\pm2B$, it sends positive probability to the
+ midpoint, a blend, exactly when the guidance weight exceeds $w_c=1/\sinh^2B$. A negative prompt on
+ an unconditional base blends only if it favours the positive prompt's example less, and only for a
+-bounded range of negative scales. In any dimension, eigenvalue signs decide whether a blend
+-attracts an open set of sources, except at degenerate profiles. Under hard conditioning, the
++bounded interval of negative scales. In any dimension, eigenvalue signs decide, at each
++nondegenerate profile (a rescaled limit of the approach to a blend), whether an open set of initial
++points approaches the blend there; if every profile is nondegenerate and a face condition holds,
++they decide whether the blend has positive probability. Under hard conditioning, the
+ training regime of classifier-free guidance, a two-field average already blends, and for labels
+ shared by many examples only local results hold. Our trained velocity networks miss the blends;
+ whether trained compositional samplers reach them is open.
+@@ -203,8 +205,10 @@ examples, a point to which they are the nearest, some subtracted field must have
+ between them strictly inside the range of the other fields. The conjunction of compositional
+ generation qualifies and sends positive probability to the midpoint of two examples above an
+ explicit threshold; a negative prompt on an unconditional base qualifies only if it favours the
+-positive prompt's example less, and only for a bounded range of negative scales. At hyperbolic
+-profiles a spectral test classifies such blends in any dimension. Under hard conditioning, the training regime of classifier-free guidance, a fixed
++positive prompt's example less, and only for a bounded interval of negative scales. In any
++dimension, a spectral test decides at each hyperbolic profile whether an open set of initial points
++approaches the blend there, and, if every profile is hyperbolic and a face condition holds, whether
++the blend has positive probability. Under hard conditioning, the training regime of classifier-free guidance, a fixed
+ average of two fields already blends, and so does the conjunction (Appendix~\ref{apx:pf-hardconj}). A network with integrable Lipschitz bounds has
+ an atomless endpoint law, and in $d\le2$ a trained network reproduces such a blend reliably only
+ when given an input centred at a tie known in advance; whether trained compositional samplers reach
+@@ -306,7 +310,7 @@ threshold tends to zero.
+   one of them subtracted; at a two-atom tie the subtracted field must have intermediate prior
+   log-odds, which a negative prompt against the other atom lacks (Prop.~\ref{prop:twoatom},
+   Table~\ref{tab:signrule}). The conjunction qualifies; a negative prompt on an unconditional base
+-  qualifies only for a bounded band of negative scales (Sec.~\ref{sec:conjunction}).
++  qualifies only for a bounded interval of negative scales (Sec.~\ref{sec:conjunction}).
+ \item \textbf{Thresholds.} For two training examples nearest to their midpoint, with log-odds
+   $B,0,-B$, the conjunction gives the midpoint positive probability exactly above $w_c=1/\sinh^2B$, in every training set (Thm.~\ref{thm:composition},
+   Cor.~\ref{cor:wc-exact}); at a hyperbolic profile a spectral test decides whether a blend attracts
+@@ -390,7 +394,7 @@ conjunction of fields with different supports is covered only by local results
+   field must have intermediate prior log-odds, which a negative prompt against the other atom lacks
+   (Prop.~\ref{prop:twoatom}). The conjunction of compositional generation qualifies; a negative
+   prompt on an unconditional base qualifies only if it favours the positive prompt's example less,
+-  and then for a bounded band of negative scales (Section~\ref{sec:conjunction}). Under hard
++  and then for a bounded interval of negative scales (Section~\ref{sec:conjunction}). Under hard
+   conditioning a two-field average already blends.
+ \item \textbf{Thresholds.} For two training examples that are the nearest neighbours of their
+   midpoint, the conjunction gives the midpoint positive probability exactly above a threshold $w_c$
+@@ -513,7 +517,7 @@ label-noise reference, and a sizeable fraction ends off the training images
+   a combination with constant coefficients does so only when an intermediate field is subtracted.
+   The conjunction is one such combination, and there the blend arises for conditions that conflict
+   at a tie, favouring different examples; a positive prompt with a milder negative prompt that
+-  favours the same example is another, and it blends only for a bounded band of negative scales
++  favours the same example is another, and it blends only for a bounded interval of negative scales
+   (Section~\ref{sec:conjunction}). The two-atom conjunction threshold is exponentially
+   small in the confidence $B$ of each condition, and $w>w_c$ exactly when $B>\operatorname{asinh}(1/\sqrt w)$;
+   whether the guidance strengths of a deployed sampler exceed it depends on its $B$, which we do not
+@@ -1585,7 +1589,7 @@ grouped; $B$ and $F$ are as in \eqref{eq:tie-logodds} and \eqref{eq:tie-profile}
+ \item At a profile $\zeta_\star$, $F'(\zeta_\star)=1-\sum_kc_k\tanh^2\bigl(\zeta_\star+B(p_k)\bigr)$.
+   If every prior whose $B(p_k)$ lies strictly between $\min_kB(p_k)$ and $\max_kB(p_k)$ has a
+   nonnegative coefficient, then $F'>0$ at every profile, and $\Pr(X_1=z)=0$.
+-\item With three distinct values $B(p_1)>B(p_2)>B(p_3)$, if $c_2\ge0$, $c_1\le0$ or $c_3\le0$,
++\item With three distinct values $B(p_1)>B(p_2)>B(p_3)$, if $c_2\ge0$, or $c_1\le0$, or $c_3\le0$,
+   then $F'>0$ at every profile, and $\Pr(X_1=z)=0$.
+ \item The conjunction, $c_1=c_3=\tfrac{1+w}2$, $c_2=-w$, $B(p_1)=-B(p_3)=B>0$, $B(p_2)=0$, has a
+   profile with $F'<0$ exactly when $w>1/\sinh^2B$.
+@@ -1611,20 +1615,22 @@ nondecreasing and Theorem~\ref{thm:wc} shows that the sources reaching $z$ form
+ \paragraph{Negative prompts.} The recipe
+ $v_{\mathrm{unc}}+s(v_{\mathrm{pos}}-v_{\mathrm{unc}})-s_{\mathrm{neg}}(v_{\mathrm{neg}}-v_{\mathrm{unc}})$,
+ $s,s_{\mathrm{neg}}>0$, with a positive prompt favouring $a$, can blend only if
+-$0<B(p_{\mathrm{neg}})<B(p_{\mathrm{pos}})$ (Proposition~\ref{prop:twoatom}(b)), and then only for a
+-bounded set of negative scales at each $s$ (Appendix~\ref{apx:negprompt}): at
++$0<B(p_{\mathrm{neg}})<B(p_{\mathrm{pos}})$ and $1-s+s_{\mathrm{neg}}>0$ (Proposition~\ref{prop:twoatom}(b)), and then only for
++one bounded interval of negative scales at each $s$ (Proposition~\ref{prop:negprompt}): at
+ $B(p_{\mathrm{pos}})=2$, $B(p_{\mathrm{neg}})=\tfrac14$ it is $(3.41,6.06)$ at $s=0.91$, which contains
+ a recipe with midpoint probability $0.316$, and equal scales $s_{\mathrm{neg}}=s\le10$ never blend there.
+ \else
+ \paragraph{Negative prompts.} A negative prompt on an unconditional base,
+ $v_{\mathrm{unc}}+s(v_{\mathrm{pos}}-v_{\mathrm{unc}})-s_{\mathrm{neg}}(v_{\mathrm{neg}}-v_{\mathrm{unc}})$
+ with $s,s_{\mathrm{neg}}>0$ and a positive prompt favouring $a$, can blend only if
+-$0<B(p_{\mathrm{neg}})<B(p_{\mathrm{pos}})$, by Proposition~\ref{prop:twoatom}(b). Then
++$0<B(p_{\mathrm{neg}})<B(p_{\mathrm{pos}})$ and its unconditional coefficient $1-s+s_{\mathrm{neg}}$ is positive, by Proposition~\ref{prop:twoatom}(b). Then
+ $F=H+s_{\mathrm{neg}}\Delta$ with $H(\zeta)=(1-s)\tanh\zeta+s\tanh(\zeta+B(p_{\mathrm{pos}}))$ and
+ $\Delta(\zeta)=\tanh\zeta-\tanh(\zeta+B(p_{\mathrm{neg}}))<0$, so $\zeta$ is
+ a profile exactly when $s_{\mathrm{neg}}=G(\zeta):=-H(\zeta)/\Delta(\zeta)$, and there $F'=-\Delta G'$. The recipe
+-has a sink profile, and blends, exactly for the values that $G$ takes where it decreases, a bounded
+-set for each $s$; other values give probability $0$ unless a profile is degenerate. At
++has a sink profile, and blends, exactly for the values that $G$ takes where it decreases. These
++form one bounded open interval for each $s$, possibly empty, and every other value gives
++probability $0$ except at most two, where a profile is degenerate
++(Proposition~\ref{prop:negprompt}). At
+ $B(p_{\mathrm{pos}})=2$, $B(p_{\mathrm{neg}})=\tfrac14$ this set is $(3.41,6.06)$ at $s=0.91$, which
+ contains the recipe that sends $0.316$ to the midpoint, and $(11.3,88.3)$ at $s=3$; equal scales
+ $s_{\mathrm{neg}}=s\le10$ never blend there (Appendix~\ref{apx:negprompt}).
+@@ -1649,7 +1655,7 @@ Recipe at the tie of $a$ and $b$ & Intermediate field & Blend of $a$ and $b$?\\
+ Guidance on one condition; negative prompt by substitution, $v_{\mathrm{neg}}+s\,(v_{\mathrm{pos}}-v_{\mathrm{neg}})$ & none: two fields & no, probability $0$ (Thm.~\ref{thm:twofields})\\
+ Conjunction $(1+w)\tfrac12(v_a+v_b)-w\,v_{\mathrm{unc}}$, $B(p)=B,0,-B$ & unconditional, $B=0$, subtracted & yes: positive probability exactly when $w>w_c$ \eqref{eq:wc}, in every dataset (Gaussian source; Thm.~\ref{thm:spectral}(a), Prop.~\ref{prop:twoatom}(c), Cor.~\ref{cor:wc-exact})\\
+ Positive prompt for $a$, negative prompt for $b$, unconditional base, $v_{\mathrm{unc}}+s\,(v_{\mathrm{pos}}-v_{\mathrm{unc}})-s_{\mathrm{neg}}(v_{\mathrm{neg}}-v_{\mathrm{unc}})$ & subtracted field is the extreme one & no, probability $0$ (Prop.~\ref{prop:twoatom}(b))\\
+-Negative prompt that favours $a$ less than the positive prompt, $0<B(p_{\mathrm{neg}})<B(p_{\mathrm{pos}})$ & negative prompt, subtracted & yes, for a bounded set of $s_{\mathrm{neg}}$ at each $s$ (Section~\ref{sec:conjunction}, Appendix~\ref{apx:negprompt})\\
++Negative prompt that favours $a$ less than the positive prompt, $0<B(p_{\mathrm{neg}})<B(p_{\mathrm{pos}})$ & negative prompt, subtracted & yes, for one bounded interval of $s_{\mathrm{neg}}$ at each $s$, possibly empty (Prop.~\ref{prop:negprompt})\\
+ Negative prompt that does not distinguish $a$ from $b$, $B(p_{\mathrm{neg}})=0$ & grouped with the unconditional field, whatever its sign & nothing changes at this tie\\
+ Three fields at $B=3,2,1$, the middle one subtracted & $B=2$, more decided than the added field at $B=1$ & a sink profile can exist: intermediate is not the same as less decided\\
+ Conjunction of $N$ conditions on the regular simplex, at an edge midpoint & the other $N-2$ conditions have $B(p)=0$ and join the unconditional field & (c) with $B/2$ for $B$ and $2(1+w)/N-1$ for $w$: positive probability for $w>N/(2\tanh^2(B/2))-1$, probability $0$ at or below it (Thm.~\ref{thm:wc}, which allows any priors off the edge); $1.368\,w_c$ for the triangle at $B=2$ (Thm.~\ref{thm:spectral})\\
+@@ -2050,14 +2056,14 @@ types, three to five seeds and $d\le2$; text-conditioned samplers are untested.
+ With positive priors, mixtures, two-field combinations and bounded nonnegative schedules only
+ reweight the training examples as $t\to1$. Among combinations with constant coefficients, leaving
+ the training set needs three or more fields with a subtracted one, intermediate at a two-atom tie,
+-as in the conjunction above $w_c$ \eqref{eq:wc} and a negative prompt within a bounded band of
++as in the conjunction above $w_c$ \eqref{eq:wc} and a negative prompt within a bounded interval of
+ scales. Under hard conditioning a two-field average already blends. These statements concern the
+ regression target, not what a trained sampler returns.
+ \else
+ With positive priors, among combinations of exact fields of the unmodified data with constant
+ coefficients and no added noise, leaving the training set needs three or more fields with a
+ subtracted one, as in the conjunction of conditions and a negative prompt on an unconditional base
+-within a bounded band of negative scales; under hard conditioning an average of two fields already
++within a bounded interval of negative scales; under hard conditioning an average of two fields already
+ blends. For fields whose priors are
+ positive on a common finite support, positive field mixtures, every fixed affine combination of
+ two fields and guidance with bounded nonnegative schedules of bounded variation end on training
+@@ -2101,7 +2107,7 @@ averaging, guidance with $w\in[-1,0)$ and bounded nonnegative guidance schedules
+ variation give no guarantee against replication, because
+ they only reweight the training examples as $t\to1$, with some mass near a blend at a positive
+ cutoff (Section~\ref{sec:limitations}), and the blends reached by signed combinations of three
+-or more fields, such as the conjunction of conditions or a negative prompt within a band of
++or more fields, such as the conjunction of conditions or a negative prompt within an interval of
+ scales, are combinations of training records. Randomising the conditioning reduces copying in
+ trained models~\citep{somepalli2023copying}, and so does withholding guidance
+ early~\citep{jain2025attraction}, which with a fixed onset is a schedule in the class of
+@@ -2285,6 +2291,7 @@ Rem.~\ref{rem:two-atom-reduction} (two atoms in $\R^d$) & \ref{apx:pf-compositio
+ Thm.~\ref{thm:spectral} & \ref{apx:pf-spectral} & blow-up coordinates, off-tie bound, Lyapunov--Perron graph; profile potential and face condition\\
+ Rem.~\ref{rem:generic} & \ref{apx:pf-spectral} & parametric transversality\\
+ Prop.~\ref{prop:twoatom} & \ref{apx:pf-twoatom} & Thm.~\ref{thm:spectral} on a line; the identity $F'=1-\sum_kc_km_k^2$ and a quadratic vanishing at the extreme means\\
++Prop.~\ref{prop:negprompt} (negative prompts) & \ref{apx:negprompt} & profiles as level sets of $G=-H/\Delta$; Descartes' rule for a quartic; Step~1 of Prop.~\ref{prop:twoatom}, Thm.~\ref{thm:spectral}(a)\\
+ Thms.~\ref{thm:wc-null}, \ref{thm:wc}, Cor.~\ref{cor:wc-exact} ($w=w_c$) & \ref{apx:pf-wc} & Steps~3 of Thm.~\ref{thm:spectral} and~7 of Thm.~\ref{thm:composition} pin the profile; a cone estimate gives a Lipschitz graph\\
+ Props.~\ref{prop:certsink}, \ref{prop:certbasin} (certified sinks) & \ref{apx:certsink} & a ball on which $\Gamma\prec0$, made invariant by $|\mathcal R|$ alone; Lemma~\ref{lem:gamma-lip}\\
+ Prop.~\ref{prop:handoff}, Cor.~\ref{cor:handoff}, Prop.~\ref{prop:retention} (handoff) & \ref{apx:pf-handoff} & logit dynamics (Lemma~\ref{lem:logit-dynamics}); a comparison envelope; barriers in the profile\\
+@@ -5956,27 +5963,109 @@ and $-4$, unconditional coefficient $4.09$) gives $0.316$.
+ 
+ \paragraph{Negative prompts on an unconditional base.}
+ \label{apx:negprompt}
+-For the recipe of Section~\ref{sec:conjunction}, $F=H+s_{\mathrm{neg}}\Delta$ with
++The recipe of Section~\ref{sec:conjunction} combines the unconditional, positive and negative
++fields with coefficients $1-s+s_{\mathrm{neg}}$, $s$ and $-s_{\mathrm{neg}}$, which sum to one. By
++Proposition~\ref{prop:twoatom}(b) it can blend $a$ and $b$ only if
++$0<B(p_{\mathrm{neg}})<B(p_{\mathrm{pos}})$ and $1-s+s_{\mathrm{neg}}>0$. The next result describes
++the negative scales that blend in that case. Write $r_+=e^{2B(p_{\mathrm{pos}})}$ and
++$r_-=e^{2B(p_{\mathrm{neg}})}$, and for $x>0$ put
++\begin{align*}
++g_s(x)&=\frac{h_s(x)\,(1+r_-x)}{2(r_--1)\,x\,(1+r_+x)},\qquad h_s(x)=r_+x^2+(2s-1)(r_+-1)x-1,\\
++Q_s(x)&=r_-r_+^2x^4+2r_-r_+x^3+\kappa_sx^2+2r_+x+1,\qquad \kappa_s=r_+^2+r_--2s(r_+-1)(r_+-r_-).
++\end{align*}
++
++\begin{proposition}[Negative prompts blend on one bounded interval of scales]
++\label{prop:negprompt}
++\emph{Setting.} The recipe
++$v_{\mathrm{unc}}+s(v_{\mathrm{pos}}-v_{\mathrm{unc}})-s_{\mathrm{neg}}(v_{\mathrm{neg}}-v_{\mathrm{unc}})$
++with $s,s_{\mathrm{neg}}>0$, at the midpoint $z$ of two atoms $a,b$ with $\nn(z)=\{a,b\}$, with
++$B(p_{\mathrm{pos}})>B(p_{\mathrm{neg}})>0$; $g_s$ and $Q_s$ are as above.
++
++\emph{Conclusion.}
++\begin{enumerate}[label=(\alph*),leftmargin=2em]
++\item If $Q_s$ does not have two simple positive zeros, in particular if $\kappa_s\ge0$, the recipe
++  has one profile for each $s_{\mathrm{neg}}$. It has $F'>0$, and $\Pr(X_1=z)=0$, except when
++  $Q_s$ has a double zero $x_0>0$ and $s_{\mathrm{neg}}=g_s(x_0)$.
++\item Otherwise let $x_1<x_2$ be the positive zeros of $Q_s$, and
++  $I_s=\bigl(g_s(x_2),g_s(x_1)\bigr)$, a bounded open interval. For $s_{\mathrm{neg}}\in I_s$ the
++  recipe has exactly three profiles, all hyperbolic, the middle one with $F'<0$, and the endpoint
++  law from $\pi_0$ has an atom at $z$. For $s_{\mathrm{neg}}\notin\overline{I_s}$ it has one profile,
++  with $F'>0$, and $\Pr(X_1=z)=0$. At the two endpoints of $I_s$ a profile is degenerate.
++\end{enumerate}
++\end{proposition}
++
++\begin{proof}
++\pfstep{Step 1 (profiles are level sets of $G$).} With the coefficients above,
++\eqref{eq:tie-profile} reads $F=H+s_{\mathrm{neg}}\Delta$, where
+ $H(\zeta)=(1-s)\tanh\zeta+s\tanh(\zeta+B(p_{\mathrm{pos}}))$ and
+-$\Delta(\zeta)=\tanh\zeta-\tanh(\zeta+B(p_{\mathrm{neg}}))<0$. With $G=-H/\Delta$,
+-$G'=-(H'\Delta-H\Delta')/\Delta^2$, and at a profile, where $s_{\mathrm{neg}}=G$,
+-$F'=H'-H\Delta'/\Delta=-\Delta G'$. As $\zeta\to\pm\infty$, $H\to\pm1$ while $H'$, $\Delta$ and
+-$\Delta'$ decay like $e^{-2|\zeta|}$, so $G'$ has the sign of $H\Delta'$, which is positive at both
+-ends: $G$ increases outside a compact interval, its decreasing stretches lie inside it, and the
+-values it takes there form a bounded set for each $s$. \texttt{negative\_prompt\_region.py}
+-evaluates $G$ at $600001$ points of $[-30,30]$, takes the union of its ranges over the decreasing
+-stretches, and checks every interval with a root finder at its middle and $2\%$ beyond each end
+-(Table~\ref{tab:negprompt}). Equal scales $s_{\mathrm{neg}}=s$, on a grid of step $0.01$ in
+-$[0.05,10]$, blend only at $B(p_{\mathrm{pos}}),B(p_{\mathrm{neg}})=2,1$ and $s\in[0.97,1.06]$. The
+-recipe above with probability $0.316$ lies in the interval of its row.
++\[
++\Delta(\zeta)=\tanh\zeta-\tanh\bigl(\zeta+B(p_{\mathrm{neg}})\bigr)
++=-\frac{\sinh B(p_{\mathrm{neg}})}{\cosh\zeta\,\cosh(\zeta+B(p_{\mathrm{neg}}))}<0 .
++\]
++Hence $\zeta$ is a profile exactly when $s_{\mathrm{neg}}=G(\zeta):=-H(\zeta)/\Delta(\zeta)$, and at
++a profile $F'=H'+s_{\mathrm{neg}}\Delta'=H'-H\Delta'/\Delta=-\Delta G'$, which has the sign of $G'$.
++
++\pfstep{Step 2 ($G$ in the variable $x=e^{2\zeta}$).} From
++$\tanh\zeta=\frac{x-1}{x+1}$ and $\tanh(\zeta+B(p_{\mathrm{pos}}))=\frac{r_+x-1}{r_+x+1}$,
++$H=h_s(x)/\bigl((1+x)(1+r_+x)\bigr)$. From $\cosh\zeta=\frac{1+x}{2\sqrt x}$,
++$\cosh(\zeta+B(p_{\mathrm{neg}}))=\frac{1+r_-x}{2\sqrt{r_-x}}$ and
++$\sinh B(p_{\mathrm{neg}})=\frac{r_--1}{2\sqrt{r_-}}$, Step~1 gives $G(\zeta)=g_s(x)$. Since
++$dx/d\zeta=2x>0$, $G'(\zeta)$ has the sign of $g_s'(x)$. Write
++$u(x)=h_s(x)(1+r_-x)=\sum_{k=0}^3u_kx^k$, with $u_0=-1$, $u_1=(2s-1)(r_+-1)-r_-$,
++$u_2=r_++r_-(2s-1)(r_+-1)$, $u_3=r_-r_+$, and $v(x)=r_+x^2+x$. Then
++\[
++g_s'=\frac{u'v-uv'}{2(r_--1)v^2},\qquad
++u'v-uv'=\sum_{k=0}^3u_k\bigl((k-2)r_+x^{k+1}+(k-1)x^k\bigr)=Q_s(x),
++\]
++the coefficient of $x^2$ being $u_2-r_+u_1=\kappa_s$. So $G'(\zeta)$ has the sign of $Q_s(x)$.
++
++\pfstep{Step 3 (at most two critical points).} Every coefficient of $Q_s$ except $\kappa_s$ is
++positive, so its coefficients change sign at most twice, and by Descartes' rule $Q_s$ has at most
++two positive zeros, counted with multiplicity. As $Q_s(0)=1$ and $Q_s(x)\to\infty$, either
++$Q_s\ge0$ on $(0,\infty)$ with at most one (double) zero, or $Q_s$ has two simple zeros
++$x_1<x_2$, is negative on $(x_1,x_2)$ and positive off $[x_1,x_2]$.
++
++\pfstep{Step 4 (shape of $g_s$ and conclusion).} Since $h_s(0)=-1$ and the numerator of $g_s$ has
++degree three, $g_s(x)\to-\infty$ as $x\downarrow0$ and $g_s(x)\to\infty$ as $x\to\infty$. In the
++first case of Step~3, $g_s$ increases strictly, so each $s_{\mathrm{neg}}$ has one profile, and by
++Steps~1 and~2 it has $F'>0$ unless it sits at a double zero of $Q_s$. In the second case $g_s$
++increases on $(0,x_1]$, decreases strictly on $[x_1,x_2]$ and increases on $[x_2,\infty)$, so
++$g_s\bigl((x_1,x_2)\bigr)=I_s$. A value in $I_s$ is taken once on each of the three pieces, with
++$F'>0$, $F'<0$ and $F'>0$ in turn; a value outside $\overline{I_s}$ is taken once, off
++$[x_1,x_2]$, with $F'>0$; an endpoint of $I_s$ is taken at $x_1$ or $x_2$, where $F'=0$. By Step~1
++of the proof of Proposition~\ref{prop:twoatom}, $\Gamma=F'\nu\nu^\top$ on $L$. A profile with
++$F'<0$ is therefore a hyperbolic sink, and Theorem~\ref{thm:spectral}(a) gives the atom at $z$.
++When every profile has $F'>0$, the same Step~1 gives $\Pr(X_1=z)=0$.
++\end{proof}
++
++Since $Q_s$ has positive coefficients when $\kappa_s\ge0$, no negative scale blends for
++$s\le(r_+^2+r_-)/\bigl(2(r_+-1)(r_+-r_-)\bigr)$, which is $0.525$, $0.591$ and $0.505$ for the three
++pairs of Table~\ref{tab:negprompt}; this matches its first row. For equal scales
++$s_{\mathrm{neg}}=s$, multiplying $F$ by $(1+x)(1+r_+x)(1+r_-x)$ gives the cubic
++\[
++r_-r_+x^3+\bigl(2s(r_+-r_-)-r_+r_-+r_++r_-\bigr)x^2+\bigl(2s(r_+-r_-)-r_+-r_-+1\bigr)x-1,
++\]
++whose positive zeros are the profiles. A sink profile needs three of them, hence alternating signs,
++$r_++r_--1<2s(r_+-r_-)<r_+r_--r_+-r_-$, which is impossible when $(r_+-2)(r_--2)\le3$. At
++$B(p_{\mathrm{neg}})=\tfrac14$, $r_-<2$, so equal scales never blend there, at any $s>0$.
++
++\texttt{negative\_prompt\_region.py} computes Table~\ref{tab:negprompt} without
++Proposition~\ref{prop:negprompt}: it evaluates $G$ at $600001$ points of $[-30,30]$, takes the
++union of its ranges over the decreasing stretches, and checks every interval with a root finder at
++its middle and $2\%$ beyond each end. Every cell agrees with $g_s$ at the zeros of $Q_s$ to the
++three printed digits. Equal scales $s_{\mathrm{neg}}=s$, on a grid of step $0.01$ in $[0.05,10]$,
++blend only at $B(p_{\mathrm{pos}}),B(p_{\mathrm{neg}})=2,1$ and $s\in[0.97,1.06]$; they do blend for
++other pairs, for instance for $s\in(1.07,5.70)$ at $3,2$. The recipe above with probability $0.316$
++lies in the interval of its row.
+ 
+ \begin{table}[htb]
+ \caption{Negative scales $s_{\mathrm{neg}}$ at which the unconditional-base recipe
+ $v_{\mathrm{unc}}+s(v_{\mathrm{pos}}-v_{\mathrm{unc}})-s_{\mathrm{neg}}(v_{\mathrm{neg}}-v_{\mathrm{unc}})$
+ has a sink profile at a two-atom tie, so that the midpoint has positive probability, for three
+-pairs of restricted log-odds $B(p_{\mathrm{pos}}),B(p_{\mathrm{neg}})$. Outside the closure of an
+-interval the probability is $0$ unless a profile is degenerate. Each set is one open interval,
+-rounded to three digits.}
++pairs of restricted log-odds $B(p_{\mathrm{pos}}),B(p_{\mathrm{neg}})$. By
++Proposition~\ref{prop:negprompt} each set is one open interval or empty; outside its closure the
++probability is $0$, and at its endpoints a profile is degenerate. Endpoints rounded to three
++digits.}
+ \label{tab:negprompt}
+ \centering\small
+ \begin{tabular}{@{}rlll@{}}
+diff --git a/scripts/checks/verify_paper_numbers.py b/scripts/checks/verify_paper_numbers.py
+index 81e3da7..8542b89 100644
+--- a/scripts/checks/verify_paper_numbers.py
++++ b/scripts/checks/verify_paper_numbers.py
+@@ -1576,6 +1576,81 @@ check("negprompt: equal scales at (2, 1) blend on [0.97, 1.06]", 1.0,
+ check("negprompt text: equal-scale grid [0.05, 10] step 0.01", 1.0,
+       float(all(r["grid"] == "0.05:0.01:10" for r in _np["equal_scales"])), 0)
+ 
++
++# Closed form of Proposition prop:negprompt: I_s = (g_s(x_2), g_s(x_1)) with x_1 < x_2 the positive
++# zeros of the quartic Q_s, independent of the grid computation in negative_prompt_region.py.
++def _np_closed(b_pos, b_neg, s):
++    rp, rm = math.exp(2 * b_pos), math.exp(2 * b_neg)
++    kappa = rp**2 + rm - 2 * s * (rp - 1) * (rp - rm)
++    zs = np.roots([rm * rp**2, 2 * rm * rp, kappa, 2 * rp, 1])
++    xs = sorted(z.real for z in zs if abs(z.imag) < 1e-9 * max(1.0, abs(z)) and z.real > 0)
++    if len(xs) < 2 or xs[1] - xs[0] < 1e-12:
++        return None
++
++    def g(x):
++        return (rp * x**2 + (2 * s - 1) * (rp - 1) * x - 1) * (1 + rm * x) / (2 * (rm - 1) * x * (1 + rp * x))
++    return float(g(xs[1])), float(g(xs[0]))
++
++
++def _np_sstar(b_pos, b_neg):
++    rp, rm = math.exp(2 * b_pos), math.exp(2 * b_neg)
++    return (rp**2 + rm) / (2 * (rp - 1) * (rp - rm))
++
++
++_n_cf = 0
++for _cells in _table_rows("tab:negprompt"):
++    _s = float(_cells[0].strip("$"))
++    for (_bp, _bn), _c in zip(_np_cols, _cells[1:]):
++        _iv = _np_closed(_bp, _bn, _s)
++        if _c == "none":
++            _good = _iv is None
++        else:
++            _lo, _hi = (float(x) for x in _c.strip("$").strip("()").split(","))
++            _good = _iv is not None and _sig3(_iv[0]) == _lo and _sig3(_iv[1]) == _hi
++        ok, fail, _n_cf = ok + _good, fail + (not _good), _n_cf + 1
++        if not _good:
++            print(f"  BAD negprompt closed form s={_s} B={_bp},{_bn}: paper={_c} closed form={_iv}")
++print(f"  negprompt cells checked against the closed form: {_n_cf}")
++for (_bp, _bn), _want in zip(_np_cols, (0.525, 0.591, 0.505)):
++    check(f"negprompt text: s_* at {_bp},{_bn}", _want, round(_np_sstar(_bp, _bn), 3), 1e-9)
++check("negprompt: s_* > 0.5 for every column (first row 'none')", 1.0,
++      float(all(_np_sstar(_bp, _bn) > 0.5 for _bp, _bn in _np_cols)), 0)
++check("negprompt: (r_+ - 2)(r_- - 2) <= 3 at (2, 1/4)", 1.0,
++      float((math.exp(4) - 2) * (math.exp(0.5) - 2) <= 3), 0)
++
++
++def _np_equal_run(b_pos, b_neg, lo=0.01, hi=50.0, n=50001):
++    """The run of s on which s_neg = s blends (closed form), ends refined by bisection."""
++    def inside(s):
++        iv = _np_closed(b_pos, b_neg, s)
++        return iv is not None and iv[0] < s < iv[1]
++    grid = np.linspace(lo, hi, n)
++    flags = [inside(s) for s in grid]
++    if not any(flags):
++        return None
++    i0, i1 = flags.index(True), n - 1 - flags[::-1].index(True)
++    assert all(flags[i0:i1 + 1]), "more than one run"
++
++    def edge(a, b):  # inside(a) != inside(b)
++        fa = inside(a)
++        for _ in range(60):
++            m = 0.5 * (a + b)
++            a, b = (m, b) if inside(m) == fa else (a, m)
++        return 0.5 * (a + b)
++    return edge(grid[i0 - 1], grid[i0]), edge(grid[i1], grid[i1 + 1])
++
++
++_r32 = _np_equal_run(3.0, 2.0)
++check("negprompt text: equal scales at (3, 2) blend from s=1.07", 1.07, round(_r32[0], 2), 1e-9)
++check("negprompt text: equal scales at (3, 2) blend up to s=5.70", 5.70, round(_r32[1], 2), 1e-9)
++check("negprompt: equal scales never blend at (2, 1/4), closed form, s in (0, 50]", 1.0,
++      float(_np_equal_run(2.0, 0.25) is None), 0)
++check("negprompt: equal scales never blend at (3, 1/2), closed form, s in (0, 50]", 1.0,
++      float(_np_equal_run(3.0, 0.5) is None), 0)
++for _s in (r"Every cell agrees with $g_s$ at the zeros of $Q_s$ to the",
++           r"$0.525$, $0.591$ and $0.505$", r"$s\in(1.07,5.70)$ at $3,2$"):
++    in_tex(_s)
++
+ # Finite-cutoff mass near the midpoint: Table tab:finite-cutoff, the Limitations numbers and
+ # the heuristic of the appendix paragraph.
+ _fc = json.loads((_R9 / "finite_cutoff_midpoint.json").read_text(encoding="utf-8"))["rows"]

@@ -148,8 +148,8 @@ def main() -> None:
         y = (bottom + side + 0.27) / H
         fig.add_artist(Line2D([xa, xb], [y, y], color=color, lw=0.8))
         fig.text((xa + xb) / 2, y + 0.012, text, ha="center", va="bottom", fontsize=7.5, color=INK)
-    header(0, 1, r"plain input $(x,t,y)$: midpoint nearly empty", COLORS["atom"])
-    header(2, 3, r"rescaled input $\operatorname{asinh}(tx/\varepsilon^2)$: near exact", LEARNED)
+    header(0, 1, r"plain input $(x,t,y)$", COLORS["atom"])
+    header(2, 3, r"rescaled input $\operatorname{asinh}(tx/\varepsilon^2)$", LEARNED)
 
     assert_inside_canvas(fig)
     OUT.parent.mkdir(parents=True, exist_ok=True)

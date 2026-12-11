@@ -186,17 +186,20 @@ def main():
     x0 = sources_1d()
     source_check = check_sources_1d(x0)
     rows = []
-    for r in (2, 5):
+    # Every two-atom and triangle-centre row of Table 2 (the B = 2, B = 3 and triangle 5, 10 w_c rows
+    # were added in the 2026-12-10 revision).
+    for B, r in ((1, 2), (1, 5), (2, 2), (3, 2), (3, 5)):
         for col, (folder, var) in COLS_1D.items():
-            c = [count(occ_from_summary(d, "L3", 1.0, float(r), f"occ_{DELTA}"))
+            c = [count(occ_from_summary(d, "L3", float(B), float(r), f"occ_{DELTA}"))
                  for d in seed_dirs(folder, var)]
-            rows.append({"target": "two atoms, B=1: midpoint", "w": f"{r}w_c", "column": col,
-                         "source": f"{folder}/{var}", "exact": exact_count_1d(x0, 1.0, float(r)),
+            rows.append({"target": f"two atoms, B={B}: midpoint", "w": f"{r}w_c", "column": col,
+                         "source": f"{folder}/{var}", "exact": exact_count_1d(x0, float(B), float(r)),
                          **summarise(c)})
-    for col, (folder, var) in COLS_2D.items():
-        c = [count(occ_from_summary(d, "L3", 2.0, 2.0, f"occ_{DELTA}")) for d in seed_dirs(folder, var)]
-        rows.append({"target": "triangle, B=2: centre", "w": "2w_c", "column": col,
-                     "source": f"{folder}/{var}", "exact": exact_count_2d(2.0), **summarise(c)})
+    for r in (2, 5, 10):
+        for col, (folder, var) in COLS_2D.items():
+            c = [count(occ_from_summary(d, "L3", 2.0, float(r), f"occ_{DELTA}")) for d in seed_dirs(folder, var)]
+            rows.append({"target": "triangle, B=2: centre", "w": f"{r}w_c", "column": col,
+                         "source": f"{folder}/{var}", "exact": exact_count_2d(float(r)), **summarise(c)})
     for r in (2, 5):
         for col in ("velocity", "data, oracle"):
             folder, var = COLS_2D[col]
@@ -209,9 +212,11 @@ def main():
     b3 = ("two atoms, B=3",)
     seed0_b3 = [g for g in grid if g["column"] == "data, oracle" and g["target"] == "two atoms, B=3"]
     tol = {
-        # Section 7: the cells of Table 2 (two atoms at 2 and 5 w_c, triangle centre at 2 w_c).
+        # Table 19 caption: the rows of Table 2 at B in {1, 2} and the triangle centre at 2 w_c.
         "data_oracle_table2_max": max(abs(r["counts"][i] - r["exact"]) for r in rows
                                       if r["column"] == "data, oracle" and "exact" in r
+                                      and (r["target"].startswith(("two atoms, B=1", "two atoms, B=2"))
+                                           or (r["target"].startswith("triangle") and r["w"] == "2w_c"))
                                       for i in range(len(r["counts"]))),
         # B = 3, every seed but seed 0, every r.
         "data_oracle_B3_max_without_seed0": max_abs(grid, "data, oracle", b3,

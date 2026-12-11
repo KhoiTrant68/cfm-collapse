@@ -16,6 +16,7 @@ import glob
 import gzip
 import json
 import math
+import os
 import pathlib
 
 import numpy as np
@@ -23,8 +24,10 @@ import pandas as pd
 
 # The pre-split paper/main.tex is gone; its numbers now live in paper A or paper B, so the
 # text checks run against both sources joined.
+# PAPER_A_TEX=paper_theory/main_conf.tex checks the shortened conference version of paper A instead.
 tex = "\n".join(pathlib.Path(p).read_text(encoding="utf-8")
-                for p in ("paper_theory/main.tex", "paper_mechanism/main.tex"))
+                for p in (os.environ.get("PAPER_A_TEX", "paper_theory/main.tex"),
+                          "paper_mechanism/main.tex"))
 reev = {f"{float(r['h']):.0f}": r
         for r in json.loads(pathlib.Path("results/exp3/_cifar_ddpm/reeval.json")
                             .read_text(encoding="utf-8"))}
@@ -914,6 +917,187 @@ for _h, _psd in ((4, 0.010), (6, 0.006)):  # population SDs quoted next to the s
 check("S10 h=0 off-atom", 0.0, _g(0)[0]["off_frac"], 0)
 check("S10 exact off-atom", 0.0, max(r["exact_off_frac"] for r in _s10.values()), 0)
 check("S10 exact final error <= 0.006", 1.0, float(max(r["exact_e_final_max"] for r in _s10.values()) <= 0.006), 0)
+# R11 control (2026-12-10 panel): the exact field through RK4 from the same sources, and the
+# networks at twice the step, at eps = 1e-4 (Section 7, App. A.4 and F.1).
+_s10runs = [json.loads(_f.read_text()) for _f in sorted(pathlib.Path(
+    "results/s10_cifar_transfer_20261108").glob("exp3_cifar_heff_h[46]_s*/ckpt_60000.json"))]
+# The h = 0 run of the same directory is not in the paper (its exact arm is the closed form).
+_c4 = lambda d: next(c for c in d["cutoffs"] if abs(c["eps"] - 1e-4) < 1e-12)  # noqa: E731
+check("R11: S10 runs read (h=4, 6; three seeds each)", 6, len(_s10runs), 0)
+check("R11: exact RK4 off-support at 1e-4, all six networks", 0.0, max(1 - _c4(d)["exact"]["on_atom_run"] for d in _s10runs), 0)
+check("R11: exact RK4 step 0.005, learned 0.02", 1.0,
+      float(all(d["dtau_exact"] == 0.005 and d["dtau"] == 0.02 for d in _s10runs)), 0)
+check("R11: exact RK4 within stability bound 2.8", 1.0, float(max(d["exact_rk4_max_beta_trcov_dtau"] for d in _s10runs) < 2.8), 0)
+_dd = max(abs(_c4(d)["learned"]["on_atom_run"] - _c4(d)["learned_2dtau"]["on_atom_run"]) for d in _s10runs)
+check("R11: 2*dtau changes off fraction by at most 0.008", 1.0, float(_dd <= 0.008), 0)
+check("R11: same nearest image at 2*dtau at least 0.97", 1.0, float(min(_c4(d)["same_atom_learned_2dtau"] for d in _s10runs) >= 0.97), 0)
+check("R11: S10 off fractions equal the 1e-4 cutoff entries", 1.0, float(all(
+    abs((1 - _c4(d)["learned"]["on_atom_run"]) - _s10[d["run"]]["off_frac"]) < 1e-6 for d in _s10runs)), 0)
+# The SSCD check uses the second integration (results/cifar_offatom_midpoints_20261125).
+_sscd = json.loads(pathlib.Path("results/paperA_e7_20261203/offsupport_sscd/summary.json").read_text())
+for _h, _k, _fr in ((4, 389, 0.169), (6, 622, 0.270)):
+    _n = sum(r["n"] for r in _sscd["per_seed"] if r["h"] == _h and r["group"] == "off_support")
+    _N = sum(r["n"] for r in _sscd["per_seed"] if r["h"] == _h and r["group"] in ("off_support", "on_support"))
+    check(f"SSCD second pass h={_h} off-support count", _k, _n, 0)
+    check(f"SSCD second pass h={_h} samples", 2304, _N, 0)
+    check(f"SSCD second pass h={_h} off fraction", _fr, round(_n / _N, 3), 1e-9)
+check("SSCD second pass cutoff 1e-4", 1e-4, _sscd["cutoff_eps"], 0)
+check("R11: exact RK4 arm used for all six (stability product > 0)", 1.0, float(min(d["exact_rk4_max_beta_trcov_dtau"] for d in _s10runs) > 0), 0)
+for _s in (r"with values in $(-1,0)$ arbitrarily close to $t=1$ without", r"only for our own networks", r"of a second integration", r"at the same step",
+           r"which we separate", r"cosine above $0.5$ to a pair average and higher than to"):
+    in_tex(_s)
+for _s in (r"doubling the networks' step moves", r"of its samples is off-support at $\eps=10^{-4}$ for any of the six networks",
+           r"samples have the same nearest training image at both steps", r"fractions $0.169$ and $0.270$" if "main_conf" in os.environ.get("PAPER_A_TEX", "") else r"a fraction $0.169$ against $0.168$"):
+    in_tex(_s)
+# --- Panel 2026-12-10, S22/S23: non-member controls (scripts/experiments/nonmember_controls.py) ---
+_nm = json.loads(pathlib.Path("results/nonmember_controls_20261210/summary.json").read_text())
+_r3 = lambda v: round(v + 1e-12, 3)
+check("S22: 99% held-out quantile 0.608", 0.608, _r3(_nm["thresholds"]["q0.99"]), 1e-9)
+for _h, _c, _v, _lo, _hi in (("4", "c=0.5", 0.048, 0.040, 0.058), ("6", "c=0.5", 0.067, 0.057, 0.078),
+                             ("4", "c=q0.99", 0.074, 0.064, 0.086), ("6", "c=q0.99", 0.116, 0.103, 0.130)):
+    _x = _nm["samples"][_h][_c]["off_and_not_copy_of_all"]
+    check(f"S22: h={_h} {_c} off and not copy, of all", _v, _r3(_x["share"]), 1e-9)
+    check(f"S22: h={_h} {_c} Wilson low", _lo, _r3(_x["wilson95"][0]), 1e-9)
+    check(f"S22: h={_h} {_c} Wilson high", _hi, _r3(_x["wilson95"][1]), 1e-9)
+    check(f"S22: h={_h} denominator 2304", 2304, _x["n"], 0)
+for _h, _lo, _hi in (("4", 0.036, 0.061), ("6", 0.049, 0.083)):
+    _ps = [v["off_and_not_copy_of_all_c=0.5"] for v in _nm["samples"][_h]["per_seed"].values()]
+    check(f"S22: h={_h} per-seed joint share min", _lo, _r3(min(_ps)), 1e-9)
+    check(f"S22: h={_h} per-seed joint share max", _hi, _r3(max(_ps)), 1e-9)
+_draws = [_nm["test"][f"draw{s}"] for s in (0, 1, 2)]
+check("S22: test images per draw", 10000, max(d["n"] for d in _draws), 0)
+for _d, _k in zip(_draws, (9999, 10000, 9998)):
+    check("S22: test images off-support (ratio test)", _k, _d["off_support"]["k"], 0)
+check("S22: test median nearest distance min", 20.6, round(min(d["median_d1"] for d in _draws), 1), 1e-9)
+check("S22: test median nearest distance max", 20.7, round(max(d["median_d1"] for d in _draws), 1), 1e-9)
+for _h, _m in ((4, 6.5), (6, 6.7)):
+    _v = []
+    for _s in (0, 1, 2):
+        _z = np.load(f"results/cifar_offatom_midpoints_20261125/exp3_cifar_heff_h{_h}_s{_s}_ckpt_60000.npz")
+        _v.append(_z["d1_2"][_z["d1_2"] > _z["d2_2"] / 3])
+    check(f"S22: off-support samples median nearest distance h={_h}", _m, round(float(np.median(np.concatenate(_v))), 1), 1e-9)
+for _d, _k in zip(_draws, (14, 17, 24)):
+    check("S23: test pair-average statistic at 0.5 (count)", _k, _d["c=0.5"]["pair_average_among_off"]["k"], 0)
+    check("S23: test pair-average statistic at 0.608 (count)", 0, _d["c=q0.99"]["pair_average_among_off"]["k"], 0)
+_sh = [d["c=0.5"]["pair_average_among_off"]["share"] for d in _draws]
+check("S23: test pair-average share min (4 dp)", 0.0014, round(min(_sh), 4), 1e-9)
+check("S23: test pair-average share max (4 dp)", 0.0024, round(max(_sh), 4), 1e-9)
+check("S23: test pair-average share pooled (main text 0.002)", 0.002, _r3(_nm["test"]["pooled_over_draws"]["c=0.5"]["pair_average_among_off"]), 1e-9)
+for _h, _a, _b in (("4", 0.170, 0.082), ("6", 0.170, 0.077)):
+    check(f"S23: samples h={_h} pair-average at 0.5", _a, _r3(_nm["samples"][_h]["c=0.5"]["pair_average_among_off"]["share"]), 1e-9)
+    check(f"S23: samples h={_h} pair-average at 0.608", _b, _r3(_nm["samples"][_h]["c=q0.99"]["pair_average_among_off"]["share"]), 1e-9)
+_nf = [d["pair_average_nofloor_among_off"]["share"] for d in _draws]
+check("S23: test pair-average without floor min", 0.455, _r3(min(_nf)), 1e-9)
+check("S23: test pair-average without floor max", 0.465, _r3(max(_nf)), 1e-9)
+check("S23: test pair-average without floor (2 dp)", 0.46, round(float(np.mean(_nf)), 2), 1e-9)
+for _h, _v, _lo, _hi in (("4", 0.290, 0.248, 0.337), ("6", 0.318, 0.283, 0.356)):
+    _x = _nm["samples"][_h]["pair_average_nofloor_among_off"]
+    check(f"S23: samples h={_h} pair-average without floor", _v, _r3(_x["share"]), 1e-9)
+    check(f"S23: samples h={_h} without floor Wilson low", _lo, _r3(_x["wilson95"][0]), 1e-9)
+    check(f"S23: samples h={_h} without floor Wilson high", _hi, _r3(_x["wilson95"][1]), 1e-9)
+for _h, _f, _n, _lo, _hi in (("4", 0.645, 0.263, 0.212, 0.321), ("6", 0.641, 0.266, 0.225, 0.311)):
+    _x = _nm["samples"][_h]["c=0.5"]
+    check(f"S23: samples h={_h} clear the 0.5 floor", _f, _r3(_x["floor_among_off"]["share"]), 1e-9)
+    check(f"S23: samples h={_h} nearer | 0.5 floor", _n, _r3(_x["nearer_given_floor_among_off"]["share"]), 1e-9)
+    check(f"S23: samples h={_h} nearer | floor Wilson low", _lo, _r3(_x["nearer_given_floor_among_off"]["wilson95"][0]), 1e-9)
+    check(f"S23: samples h={_h} nearer | floor Wilson high", _hi, _r3(_x["nearer_given_floor_among_off"]["wilson95"][1]), 1e-9)
+for _h, _n in (("4", 0.235), ("6", 0.251)):
+    check(f"S23: samples h={_h} nearer | 0.608 floor", _n, _r3(_nm["samples"][_h]["c=q0.99"]["nearer_given_floor_among_off"]["share"]), 1e-9)
+_tf = [d["c=0.5"]["floor_among_off"]["share"] for d in _draws]
+check("S23: test clear the 0.5 floor min", 0.007, _r3(min(_tf)), 1e-9)
+check("S23: test clear the 0.5 floor max", 0.008, _r3(max(_tf)), 1e-9)
+_tn = [d["c=0.5"]["nearer_given_floor_among_off"]["share"] for d in _draws]
+check("S23: test nearer | 0.5 floor min", 0.197, _r3(min(_tn)), 1e-9)
+check("S23: test nearer | 0.5 floor max", 0.300, _r3(max(_tn)), 1e-9)
+for _d, _k in zip(_draws, (23, 20, 19)):
+    check("S23: test images clearing the 0.608 floor", _k, _d["c=q0.99"]["nearer_given_floor_among_off"]["n"], 0)
+    check("S23: of those, nearer the pair average", 0, _d["c=q0.99"]["nearer_given_floor_among_off"]["k"], 0)
+for _s in (r"contrast comes from the floor: $0.645$ and $0.641$ of the off-support samples clear it, against",
+           r"$0.007$ to $0.008$ of the off-support test images, and of those that clear it $0.263$",
+           r"($[0.212,0.321]$) and $0.266$ ($[0.225,0.311]$) of the samples and $0.197$ to $0.300$ of the test",
+           r"alone: $23$, $20$ and $19$ test images clear it and none is nearer the pair average, against $0.235$ and $0.251$ of",
+           r"against $0.007$ to $0.029$ and $0.13$ to $0.37$ of the off-support",
+           r"Wilson intervals, which treat them as independent, may be too narrow",
+           r"memorisation test calls all but $1$, $0$ and $2$ of them off-support",
+           r"each completed by adding one image to a training draw"):
+    in_tex(_s)
+check("S23: test near midpoint 1/2 (all draws)", 0, sum(d["near_midpoint_1/2_among_off"]["k"] for d in _draws), 0)
+check("S23: test near hull 1/3 (all draws)", 1, sum(d["near_hull_1/3_among_off"]["k"] for d in _draws), 0)
+check("S23: off-support test images (all draws)", 29997, sum(d["off_support"]["k"] for d in _draws), 0)
+for _s in (r"so failing it does not make an", r"(median nearest distance $20.6$ to $20.7$) than the off-support samples ($6.5$ and $6.7$)",
+           r"$0.048$ ($95\%$ Wilson interval $[0.040,0.058]$; by", r"seed $0.036$ to $0.061$)", r"$0.049$ to $0.083$)", r"$0.074$ ($[0.064,0.086]$) and $0.116$",
+           r"$17$ and $24$ of the off-support test images ($0.0014$ to $0.0024$)", r"$0.455$ to $0.465$ of the test images",
+           r"$0.290$ ($[0.248,0.337]$) and $0.318$ ($[0.283,0.356]$)", r"and $1$ of $29997$",
+           r"against $0.002$ of held-out images" if "main_conf" in os.environ.get("PAPER_A_TEX", "") else r"against $0.002$ and $0$ of held-out"):
+    in_tex(_s)
+if "main_conf" not in os.environ.get("PAPER_A_TEX", ""):
+    in_tex(r"($0.46$) than of the off-support samples ($0.29$ and $0.32$)")
+# --- Panel 2026-12-10, S25: exact composite at a near-duplicate pair (scripts/experiments/cifar_neardup_composition.py) ---
+_nd = json.loads(pathlib.Path("results/cifar_composition_neardup_20261210/summary.json").read_text())
+check("S25: draw's most similar SSCD pair 1491/1514", 1.0, float(_nd["draw_most_similar_pair"]["pair"] == [1491, 1514]), 0)
+check("S25: draw's largest SSCD cosine", 0.805, _r3(_nd["draw_most_similar_pair"]["sscd_cos"]), 1e-9)
+_P = _nd["pairs"]
+check("S25: two near-duplicate pairs", 2, len(_P), 0)
+for _p, _c, _dpx in zip(_P, (0.960, 0.932), (7.22, 8.18)):
+    check(f"S25: pair {_p['in_draw']}+{_p['partner']} SSCD cosine", _c, _r3(_p["sscd_cos"]), 1e-9)
+    check(f"S25: pair {_p['in_draw']}+{_p['partner']} pixel distance", _dpx, round(_p["pixel_dist"], 2), 1e-9)
+    check(f"S25: instance size 2001", 2001, _p["instance_index_partner"] + 1, 0)
+    _m = _p["runs"]["main"]
+    check(f"S25: margin above 4.7^2", 1.0, float(_m["margin_sq"] > 4.7 ** 2), 0)
+    check(f"S25: B=1 (w_c 0.724)", 0.724, _r3(_m["w_c"]), 1e-9)
+    _rows = {r["ratio"]: r for r in _m["rows"]}
+    check(f"S25: no midpoint below w_c", 0.0, max(_rows[x]["midpoint"] for x in (0.0, 0.5, 0.9)), 0)
+    check(f"S25: no unresolved", 0.0, max(r["unresolved"] for r in _m["rows"]), 0)
+    check(f"S25: no other atoms", 0.0, max(abs(r["other_atoms"]) for r in _m["rows"]), 1e-12)
+_want = {0: (0.037, 0.125, 0.107, 0.086), 1: (0.039, 0.357, 0.869, 0.992)}
+for _k, _vals in _want.items():
+    _rows = {r["ratio"]: r for r in _P[_k]["runs"]["main"]["rows"]}
+    for _x, _v in zip((1.1, 2.0, 5.0, 10.0), _vals):
+        check(f"S25: pair {_k + 1} midpoint fraction at {_x} w_c", _v, _r3(_rows[_x]["midpoint"]), 1e-9)
+# tighter tolerances: same class for every source on the first pair
+_i, _j = _P[0]["instance_index_in_draw"], _P[0]["instance_index_partner"]
+_A = {r["ratio"]: r["classes"] for r in json.loads(pathlib.Path(f"results/cifar_composition_neardup_20261210/main/pair_{_i}_{_j}_B1.json").read_text())["rows"]}
+_B = json.loads(pathlib.Path(f"results/cifar_composition_neardup_20261210/rtol1e-8/pair_{_i}_{_j}_B1.json").read_text())
+check("S25: tight-tolerance run ratios 0.9,1.1,2,5", 1.0, float([r["ratio"] for r in _B["rows"]] == [0.9, 1.1, 2.0, 5.0]), 0)
+check("S25: tight-tolerance run rtol 1e-8, atol 1e-11", 1.0, float(_B["rtol"] == 1e-8 and _B["atol"] == 1e-11), 0)
+check("S25: same class for every source at tight tolerance", 1.0, float(all(r["classes"] == _A[r["ratio"]] for r in _B["rows"])), 0)
+# every source reaches a pair handoff, and every handoff passes the post-handoff test with the solver's class
+for _p in _P:
+    _i, _j = _p["instance_index_in_draw"], _p["instance_index_partner"]
+    for _name in _p["runs"]:
+        _d = json.loads(pathlib.Path(f"results/cifar_composition_neardup_20261210/{_name}/pair_{_i}_{_j}_B1.json").read_text())
+        check(f"S25: every source reaches a pair handoff ({_p['partner']}, {_name})", 1.0, float(all(h is not None for r in _d["rows"] for h in r["handoff"])), 0)
+    _hb = json.loads(pathlib.Path(f"results/cifar_composition_neardup_20261210/handoff_bound_train{_p['partner']}/summary.json").read_text())["totals"]
+    for _grp in {k.split(":")[0] for k in _hb}:
+        check(f"S25: handoffs certified and agree ({_p['partner']}, {_grp})", _hb[f"{_grp}:handoffs"], _hb.get(f"{_grp}:certified_agree", -1), 0)
+_b0, _b1 = _P[0]["blend_scores"], _P[1]["blend_scores"]
+check("S25: pair 1 midpoint cosine to a", 0.98, round(_b0["cos_a"], 2), 1e-9)
+check("S25: pair 1 midpoint cosine to b", 0.98, round(_b0["cos_b"], 2), 1e-9)
+check("S25: pair 2 midpoint cosines 0.948, 0.962", 1.0, float(sorted([_r3(_b1["cos_a"]), _r3(_b1["cos_b"])]) == [0.948, 0.962]), 0)
+_thr = json.loads(pathlib.Path("results/paperA_sscd_threshold_20261206/summary.json").read_text())["calibrated"]
+_q999 = _thr["0.999"]["threshold"]
+check("S25: 99.9% quantile 0.874", 0.874, _r3(_q999), 1e-9)
+check("S25: near-duplicate midpoints copies of both at the 99.9% quantile", 1.0, float(min(_b0["cos_a"], _b0["cos_b"], _b1["cos_a"], _b1["cos_b"]) > _q999), 0)
+check("S25: second pair's midpoint a copy of one image only at 0.95", 1.0, float(min(_b1["cos_a"], _b1["cos_b"]) <= 0.95 < max(_b1["cos_a"], _b1["cos_b"])), 0)
+_far = [min(x["cos_a"], x["cos_b"]) for x in _nd["selected_pairs_of_the_paper"]]
+check("S25: selected-pair midpoints, cosine to the farther image at most 0.80", 0.80, round(max(_far), 2), 1e-9)
+check("S25: no selected-pair midpoint a copy of both at the 99.9% quantile", 0, sum(f > _q999 for f in _far), 0)
+check("S25: six of eight selected-pair midpoints copies of both at 0.5", 6, sum(x["copy_of_both"]["0.5"] for x in _nd["selected_pairs_of_the_paper"]), 0)
+check("S25: six of eight selected-pair midpoints copies of both at the 95% quantile", 6, sum(x["copy_of_both"]["q0.95"] for x in _nd["selected_pairs_of_the_paper"]), 0)
+check("S25: near-duplicate midpoints copies of both at 0.5, q0.95, q0.99", 1.0, float(all(all(b["copy_of_both"][k] for k in ("0.5", "q0.95", "q0.99")) for b in (_b0, _b1))), 0)
+check("S25: midpoint cosines above 0.94", 1.0, float(min(_b0["cos_a"], _b0["cos_b"], _b1["cos_a"], _b1["cos_b"]) > 0.94), 0)
+check("S25: other training images at most 0.49", 1.0, float(max(_b0["max_cos_other"], _b1["max_cos_other"]) <= 0.49), 0)
+check("S25: copy of both at every threshold", 1.0, float(all(all(b["copy_of_both"].values()) for b in (_b0, _b1))), 0)
+check("S25: ratio test calls the midpoint off-support", 1.0, float(_b0["ratio_test_off_support"] and _b1["ratio_test_off_support"]), 0)
+check("S25: six of eight selected-pair midpoints copies of both at 0.608", 6, sum(s["copy_of_both"]["q0.99"] for s in _nd["selected_pairs_of_the_paper"]), 0)
+for _s in (r"is 1491/1514, at cosine" + "\n" + r"$0.805$", r"at cosine $0.960$ and $0.932$ and pixel distance $7.22$ and $8.18$",
+           r"farther than $4.7\,r$ from its midpoint", r"$0.125$, $0.107$ and $0.086$ for the first pair and $0.039$, $0.357$, $0.869$ and $0.992$",
+           r"first pair and $0.948$ and $0.962$ to those", r"cosine to the farther image is at", r"against $0.948$ and",
+           r"at cosine at most $0.80$ to the farther image",
+           r"(\texttt{neardup\_handoff\_bound.py})", r"midpoint has SSCD cosine $0.98$ to both images of the first pair",
+           r"at most $0.49$ to every other training image", r"the eight selected pairs copies",
+           r"sends $0.125$ and $0.357$ of", r"SSCD cosine above $0.94$ to both images"):
+    in_tex(_s)
 _pos = _g(4) + _g(6)
 _r1 = lambda v: round(v + 1e-12, 1)
 check("S10 off median min", 6.2, _r1(min(r["e_final_off_median"] for r in _pos)), 1e-9)
@@ -944,7 +1128,9 @@ for _f in sorted(pathlib.Path("results/s10_cifar_transfer_20261108").glob("*/per
     _e = _z["e_learned"][:, -1].astype(np.float64)
     _rd = max(_rd, float(np.max(np.abs(_z[f"learned_d1_{_k}"].astype(np.float64) - _e) / _e)))
 check("S10 final error = d1 within 0.2%", 1.0, float(_rd <= 0.002), 0)
-for s in (r"leaves $0.168$ of the samples at $h=4$ and $0.276$ at $h=6$ off" + "\n" + r"the training images",
+for s in (r"leaves $0.168$ of the samples at $h=4$ and $0.276$ at $h=6$ outside" + "\n"
+          + (r"the memorisation test of Section~\ref{sec:intervention-tests}" if "main_conf" in os.environ.get("PAPER_A_TEX", "")
+             else r"a nearest-neighbour memorisation test (nearest image more than $\tfrac13$ as far as the second"),
           r"three seeds, $0.012$ and $0.008$; the population values are $0.010$ and $0.006$", r"at most $0.006$", r"$6.2$--$7.1$", r"$2.5$--$2.9$",
           r"AUC $0.985$ at $h=4$ and", r"median $1.08$ at $h=0$", r"within $0.2\%$ for every sample",
           r"$7.2$--$8.0$ against", r"AUC $0.97$ and $0.95$ at $h=4$ and $6$ by" + "\n" + r"$t\approx0.53$"):
@@ -1460,7 +1646,8 @@ _psj = json.loads((_R9 / "table2_per_seed.json").read_text(encoding="utf-8"))
 _ps = _psj["rows"]
 _psd = {(r["target"], r["w"], r["column"]): r for r in _ps}
 _ps_cols = ("velocity", "velocity, oracle", "data", "data, oracle")
-_tgt = {r"two atoms, $B=1$: midpoint": "two atoms, B=1: midpoint", r"triangle, $B=2$: centre": "triangle, B=2: centre",
+_tgt = {r"two atoms, $B=1$: midpoint": "two atoms, B=1: midpoint", r"two atoms, $B=2$: midpoint": "two atoms, B=2: midpoint",
+        r"two atoms, $B=3$: midpoint": "two atoms, B=3: midpoint", r"triangle, $B=2$: centre": "triangle, B=2: centre",
         "triangle: edge midpoints": "triangle: edge midpoints"}
 _n_ps, _t = 0, None
 for _cells in _table_rows("tab:learned-perseed"):
@@ -1482,6 +1669,14 @@ for _cells in _table_rows("tab:learned-perseed"):
         if not _good:
             print(f"  BAD per-seed {_t} {_w} {_col}: paper={_paper} file={_r and _r['counts']}")
 print(f"  per-seed cells checked: {_n_ps}")
+# Every row of the JSON is printed in Table tab:learned-perseed (the 2026-12-10 revision added the
+# B = 2, B = 3 and triangle 5, 10 w_c rows).
+_printed = set()
+_t = None
+for _cells in _table_rows("tab:learned-perseed"):
+    _t = _tgt.get(_cells[0], _t)
+    _printed.add((_t, _cells[1].strip("$")))
+check("per-seed: every JSON row is printed", 1.0, float({(r["target"], r["w"]) for r in _ps} <= _printed), 0)
 check("per-seed: B=1 2w_c data mean", 0.083, round(_psd[("two atoms, B=1: midpoint", "2w_c", "data")]["mean"], 3), 1e-9)
 check("per-seed: B=1 2w_c data sd", 0.166, round(_psd[("two atoms, B=1: midpoint", "2w_c", "data")]["pop_sd"], 3), 1e-9)
 check("per-seed: B=1 2w_c velocity-oracle sd", 0.152,
@@ -1499,7 +1694,8 @@ _tol, _grid = _psj["tolerances"], _psj["grid"]
 check("per-seed: sources check, arrays", 610, _psj["meta"]["source_check"]["arrays_checked"], 0)
 check("per-seed: sources check, order violations <= 1", 1.0,
       float(_psj["meta"]["source_check"]["order_violations"] <= 1), 0)
-check("follow: Table 2 cells, data oracle, max |seed - exact|", 24, _tol["data_oracle_table2_max"], 0)
+check("follow: Table 19 rows B in {1,2} and triangle 2w_c, data oracle, max |seed - exact|", 24,
+      _tol["data_oracle_table2_max"], 0)
 check("follow: B in {1,2}, full grid, max", 59, _tol["data_oracle_B12_max"], 0)
 check("follow: triangle without seed 0 at 5w_c, max", 35, _tol["data_oracle_triangle_max_without_seed0_5wc"], 0)
 check("follow: B=3 seeds 1-4, max", 72, _tol["data_oracle_B3_max_without_seed0"], 0)
@@ -1527,17 +1723,85 @@ check("follow: velocity oracle sometimes beyond 59", 1.0, float(any(d > 59 for d
 check("follow: exact B=1 2w_c same sources", 834, _psd[("two atoms, B=1: midpoint", "2w_c", "data, oracle")]["exact"], 0)
 check("follow: exact B=1 5w_c same sources", 1798, _psd[("two atoms, B=1: midpoint", "5w_c", "data, oracle")]["exact"], 0)
 check("follow: exact triangle 2w_c same sources", 283, _psd[("triangle, B=2: centre", "2w_c", "data, oracle")]["exact"], 0)
-for _s in (r"end within $0.012$ of the exact field's fraction of the same",
-           r"within $0.036$ in four of five seeds at $B=3$",
-           r"data predictors end within $0.029$ of the exact",
+check("follow: triangle overshoot 112/2048 printed as 0.055", 0.055, round(112 / 2048, 3), 0)
+for _s in (r"data predictors end within $0.029$ of the exact",
+           r"on the triangle except one seed at $5w_c$ ($0.055$",
+           r"at $B=3$ seed~$0$ leaves the midpoint empty up to $5w_c$ and seeds~$1$ and~$4$ just above $w_c$",
+           r"put $0.048$ of their sources at the midpoint at $w=0$",
            r"within $0.018$ on the triangle except in one seed at $5w_c$",
-           r"ends within $24$ sources ($0.012$) of the",
+           r"$24$ sources ($0.012$) of the exact count in every seed",
+           r"which reproduces every learned entry of",
            r"stays within $59$",
            r"on the triangle within $35$ ($0.018$)",
            r"($112$ above, and still rising as $\eps$ decreases;",
            r"At $B=3$ seeds $1$ to $4$ stay within $72$ ($0.036$)",
-           r"and seed~$0$ leaves it empty up to $5w_c$",
-           r"``data, oracle'' is within $0.012$ of the exact"):
+           r"and seed~$0$ leaves it empty up to $5w_c$"):
+    in_tex(_s)
+
+# Table tab:learned-main repeats cells of tab:learned-composition (checked above against the runs);
+# every repeated cell must equal its full-grid cell (panel R13 added the B=2, B=3 and 5w_c rows).
+_lcrows = {"exact": "exact", "velocity": "velocity CFM", "velocity, oracle": r"\quad rescaled input",
+           "data": "data, plain input", "data, oracle": "data, rescaled input"}
+_full, _cfg = {}, None
+_lc0 = tex.index(r"\newcommand{\lctable}")
+_lctab = tex[_lc0:tex.index(r"{\lctable}", _lc0 + len(r"\newcommand{\lctable}"))]
+for _line in _lctab.splitlines():
+    _cells = [c.strip() for c in _line.rstrip("\\").split("&")]
+    if len(_cells) != 8:
+        continue
+    _cfg = {"$B=1$": "B=1", "$B=2$": "B=2", "$B=3$": "B=3", "triangle": "tri"}.get(_cells[0], _cfg)
+    for _r, _c in zip(("0", "1", "1.1", "2", "5", "10"), _cells[2:]):
+        _full[(_cfg, _cells[1], _r)] = _c
+_tmain, _n2 = None, 0
+_tcfg = {"two atoms, $B=1$: midpoint": "B=1", "two atoms, $B=2$: midpoint": "B=2",
+         "two atoms, $B=3$: midpoint": "B=3", "triangle, $B=2$: centre": "tri"}
+for _cells in _table_rows("tab:learned-main", tex):
+    _c0 = _cells[0].replace(r"\ificml", "").replace(r"\else", "").strip()
+    if _c0.startswith("triangle: edge"):
+        _tmain = None
+        continue
+    _tmain = _tcfg.get(_c0, _tmain if _c0 == "" else None)
+    if _tmain is None or len(_cells) != 7:
+        continue
+    _r = _cells[1].strip("$").replace("w_c", "") or "1"
+    for _col, _c in zip(("exact", "velocity", "velocity, oracle", "data", "data, oracle"), _cells[2:]):
+        _want = _full.get((_tmain, _lcrows[_col], _r))
+        _good = _want is not None and _want == _c
+        ok, fail, _n2 = ok + _good, fail + (not _good), _n2 + 1
+        if not _good:
+            print(f"  BAD tab:learned-main {_tmain} {_r}w_c {_col}: paper={_c} full grid={_want}")
+print(f"  tab:learned-main cells matched to the full grid: {_n2}")
+
+# Triangle endpoints off every atom and the centre (Section 7 and App. app:learned-composition).
+_bm = json.loads(pathlib.Path("results/theory_basin_map_20261121/summary.json").read_text(encoding="utf-8"))
+_off = _bm["learned_edge_counts"]["summary"]["cfm_v"]["off_atoms_and_centre_0.1_at_eps_1e-5_mean_sd"]
+for _r, _m, _sd in (("2", 0.16, 0.06), ("5", 0.70, 0.26), ("10", 0.79, 0.38)):
+    check(f"triangle standard net off atoms/centre {_r}w_c mean", _m, round(_off[_r][0], 2), 1e-9)
+    check(f"triangle standard net off atoms/centre {_r}w_c sd", _sd, round(_off[_r][1], 2), 1e-9)
+_offx = _bm["learned_edge_counts"]["summary"]["cfm_x_s"]["off_atoms_and_centre_0.1_at_eps_1e-5_mean_sd"]["2"]
+check("triangle data-predicting net off atoms/centre 2w_c mean", 0.16, round(_offx[0], 2), 1e-9)
+check("triangle data-predicting net off atoms/centre 2w_c sd", 0.16, round(_offx[1], 2), 1e-9)
+for _s in (r"they end on average $0.70$ and $0.79$ of",
+           r"$0.16\pm0.06$, $0.70\pm0.26$ and $0.79\pm0.38$"):
+    in_tex(_s)
+
+# The exact label-noise field at the networks' cutoff eps = 1e-4 (App. app:kernel-protocol): a sample
+# t a_i + eps Z is off-support under the 1/3 criterion only if eps |Z - a_i| >= g/4, g the least
+# distance between two training images of the draw; with |a_i| <= A that needs |Z| >= g/(4 eps) - A.
+_gmin, _amax = [], []
+for _sd in range(3):
+    _X = np.load(f"results/paperA_e7_20261203/offsupport_sscd/cifar2000_seed{_sd}.npz")["X"].astype(np.float64)
+    _nx = np.einsum("ij,ij->i", _X, _X)
+    _D = _nx[:, None] + _nx[None, :] - 2 * _X @ _X.T
+    np.fill_diagonal(_D, np.inf)
+    _gmin.append(float(np.sqrt(max(_D.min(), 0))))
+    _amax.append(float(np.sqrt(_nx.max())))
+check("exact field at eps=1e-4: least image distance >= 7.24", 1.0, float(min(_gmin) >= 7.24), 0)
+check("exact field at eps=1e-4: max |a_i| <= 52", 1.0, float(max(_amax) <= 52), 0)
+_u = 7.24 / (4 * 1e-4) - 52 - math.sqrt(3072)
+check("exact field at eps=1e-4: |Z| needed > 1.8e4", 1.0, float(7.24 / (4 * 1e-4) - 52 > 1.8e4), 0)
+check("exact field at eps=1e-4: Gaussian tail exp(-u^2/2) < exp(-1e8)", 1.0, float(_u ** 2 / 2 > 1e8), 0)
+for _s in (r"which has probability below $e^{-10^8}$ for", r"$|Z|>1.8\times10^4$", r"$g\ge7.24$"):
     in_tex(_s)
 
 # Negative prompts on an unconditional base: Table tab:negprompt and the main-text numbers.
@@ -1575,6 +1839,81 @@ check("negprompt: equal scales at (2, 1) blend on [0.97, 1.06]", 1.0,
       float(_eq[(2.0, 1.0)] == [[0.97, 1.06]]), 0)
 check("negprompt text: equal-scale grid [0.05, 10] step 0.01", 1.0,
       float(all(r["grid"] == "0.05:0.01:10" for r in _np["equal_scales"])), 0)
+
+
+# Closed form of Proposition prop:negprompt: I_s = (g_s(x_2), g_s(x_1)) with x_1 < x_2 the positive
+# zeros of the quartic Q_s, independent of the grid computation in negative_prompt_region.py.
+def _np_closed(b_pos, b_neg, s):
+    rp, rm = math.exp(2 * b_pos), math.exp(2 * b_neg)
+    kappa = rp**2 + rm - 2 * s * (rp - 1) * (rp - rm)
+    zs = np.roots([rm * rp**2, 2 * rm * rp, kappa, 2 * rp, 1])
+    xs = sorted(z.real for z in zs if abs(z.imag) < 1e-9 * max(1.0, abs(z)) and z.real > 0)
+    if len(xs) < 2 or xs[1] - xs[0] < 1e-12:
+        return None
+
+    def g(x):
+        return (rp * x**2 + (2 * s - 1) * (rp - 1) * x - 1) * (1 + rm * x) / (2 * (rm - 1) * x * (1 + rp * x))
+    return float(g(xs[1])), float(g(xs[0]))
+
+
+def _np_sstar(b_pos, b_neg):
+    rp, rm = math.exp(2 * b_pos), math.exp(2 * b_neg)
+    return (rp**2 + rm) / (2 * (rp - 1) * (rp - rm))
+
+
+_n_cf = 0
+for _cells in _table_rows("tab:negprompt"):
+    _s = float(_cells[0].strip("$"))
+    for (_bp, _bn), _c in zip(_np_cols, _cells[1:]):
+        _iv = _np_closed(_bp, _bn, _s)
+        if _c == "none":
+            _good = _iv is None
+        else:
+            _lo, _hi = (float(x) for x in _c.strip("$").strip("()").split(","))
+            _good = _iv is not None and _sig3(_iv[0]) == _lo and _sig3(_iv[1]) == _hi
+        ok, fail, _n_cf = ok + _good, fail + (not _good), _n_cf + 1
+        if not _good:
+            print(f"  BAD negprompt closed form s={_s} B={_bp},{_bn}: paper={_c} closed form={_iv}")
+print(f"  negprompt cells checked against the closed form: {_n_cf}")
+for (_bp, _bn), _want in zip(_np_cols, (0.525, 0.591, 0.505)):
+    check(f"negprompt text: s_* at {_bp},{_bn}", _want, round(_np_sstar(_bp, _bn), 3), 1e-9)
+check("negprompt: s_* > 0.5 for every column (first row 'none')", 1.0,
+      float(all(_np_sstar(_bp, _bn) > 0.5 for _bp, _bn in _np_cols)), 0)
+check("negprompt: (r_+ - 2)(r_- - 2) <= 3 at (2, 1/4)", 1.0,
+      float((math.exp(4) - 2) * (math.exp(0.5) - 2) <= 3), 0)
+
+
+def _np_equal_run(b_pos, b_neg, lo=0.01, hi=50.0, n=50001):
+    """The run of s on which s_neg = s blends (closed form), ends refined by bisection."""
+    def inside(s):
+        iv = _np_closed(b_pos, b_neg, s)
+        return iv is not None and iv[0] < s < iv[1]
+    grid = np.linspace(lo, hi, n)
+    flags = [inside(s) for s in grid]
+    if not any(flags):
+        return None
+    i0, i1 = flags.index(True), n - 1 - flags[::-1].index(True)
+    assert all(flags[i0:i1 + 1]), "more than one run"
+
+    def edge(a, b):  # inside(a) != inside(b)
+        fa = inside(a)
+        for _ in range(60):
+            m = 0.5 * (a + b)
+            a, b = (m, b) if inside(m) == fa else (a, m)
+        return 0.5 * (a + b)
+    return edge(grid[i0 - 1], grid[i0]), edge(grid[i1], grid[i1 + 1])
+
+
+_r32 = _np_equal_run(3.0, 2.0)
+check("negprompt text: equal scales at (3, 2) blend from s=1.07", 1.07, round(_r32[0], 2), 1e-9)
+check("negprompt text: equal scales at (3, 2) blend up to s=5.70", 5.70, round(_r32[1], 2), 1e-9)
+check("negprompt: equal scales never blend at (2, 1/4), closed form, s in (0, 50]", 1.0,
+      float(_np_equal_run(2.0, 0.25) is None), 0)
+check("negprompt: equal scales never blend at (3, 1/2), closed form, s in (0, 50]", 1.0,
+      float(_np_equal_run(3.0, 0.5) is None), 0)
+for _s in (r"Every cell agrees with $g_s$ at the zeros of $Q_s$ to the",
+           r"$0.525$, $0.591$ and $0.505$", r"$s\in(1.07,5.70)$ at $3,2$"):
+    in_tex(_s)
 
 # Finite-cutoff mass near the midpoint: Table tab:finite-cutoff, the Limitations numbers and
 # the heuristic of the appendix paragraph.

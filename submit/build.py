@@ -22,6 +22,7 @@ Usage:  python submit/build.py            (all targets)
 Exit code 0 only if every requested target built and passed its checks.
 """
 import ast
+import importlib.util
 import re
 import shutil
 import subprocess
@@ -135,6 +136,12 @@ TARGETS = {
     "A_iclr": {"src": "paper_theory", "edit": edit_iclr, "anon": True, "zip": False},
     "A_icml": {"src": "paper_theory", "edit": edit_icml, "anon": True, "zip": False},
     "B_iclr": {"src": "paper_mechanism", "edit": edit_iclr, "anon": True, "zip": False},
+    # Parallel conference version of A with a shortened appendix (main_conf.tex, built as main.tex);
+    # main.tex stays the full source for A_tmlr, A_arxiv, A_iclr and A_icml.
+    "A_icml_conf": {"src": "paper_theory", "main": "main_conf.tex", "edit": edit_icml,
+                    "anon": True, "zip": False},
+    "A_iclr_conf": {"src": "paper_theory", "main": "main_conf.tex", "edit": edit_iclr,
+                    "anon": True, "zip": False},
 }
 
 
@@ -153,7 +160,8 @@ def build_paper(name, notes):
         shutil.rmtree(dst)
     dst.mkdir(parents=True)
     # Each package carries only its own venue's style files (the latexmk shim lists every file it saw).
-    layout = name.rsplit("_", 1)[1] if name.endswith(("_iclr", "_icml", "_neurips")) else "tmlr"
+    base = name[:-len("_conf")] if name.endswith("_conf") else name
+    layout = base.rsplit("_", 1)[1] if base.endswith(("_iclr", "_icml", "_neurips")) else "tmlr"
     skip = tuple(p for k, ps in VENUE_FILES.items() if k != layout for p in ps)
     for f in [f for f in PAPER_FILES if not f.startswith(skip)]:
         if f.startswith(VENUE_FILES["neurips"]) and not (src / f).exists():
@@ -162,6 +170,8 @@ def build_paper(name, notes):
             raise BuildError(f"{name}: missing {src / f}")
         shutil.copy2(src / f, dst / f)
     shutil.copytree(src / "figures", dst / "figures")
+    if cfg.get("main"):
+        shutil.copy2(src / cfg["main"], dst / "main.tex")
 
     main = (dst / "main.tex").read_text(encoding="utf-8")
     # tmlr.sty prints \openreview only with [accepted]; the placeholder id is dead weight.
@@ -188,6 +198,9 @@ def build_paper(name, notes):
     if bad:
         raise BuildError(f"{name}: " + "; ".join(bad[:10]))
     pages = re.search(r"Output written on main\.pdf \((\d+) pages", log)
+    # Keep the label numbers for scripts/checks/make_concordance_A.py (the package itself drops .aux).
+    (OUT / "aux").mkdir(exist_ok=True)
+    shutil.copy2(dst / "main.aux", OUT / "aux" / f"{name}.aux")
 
     # Keep only what LaTeX actually read, plus the .bbl (arXiv does not need the .bib).
     used = set()
@@ -296,7 +309,10 @@ RES_OMIT = {
                 "scripts/experiments/paperA_e7_offsupport_sscd.py"),
                ("paperA_proofs_20261203/cifar2000_seed0.npz",
                 "the 2000-image CIFAR-10 instance of the handoff bound as an array (36 MB)",
-                "scripts/theory/paperA_cifar_instance.py")],
+                "scripts/theory/paperA_cifar_instance.py"),
+               ("cifar_composition_neardup_20261210/data_seed0_plus_train*.npz",
+                "the two 2001-image near-duplicate CIFAR-10 instances as arrays (71 MB each)",
+                "scripts/experiments/cifar_neardup_composition.py")],
     "supp_B": [("paperB_20261201/reference_sets/cifar10_test.npz",
                 "the 10,000 CIFAR-10 test images as an array (123 MB)",
                 "scripts/mechanism/prepare_e1.py"),
@@ -410,6 +426,31 @@ def build_supp(name, notes):
     leaks = [h for h in leaks if not re.search(r"TODO|FLAG|DECISION", h.split("->")[0])]
     if leaks:
         raise BuildError(f"{name}: leak scan failed:\n  " + "\n  ".join(leaks[:30]))
+    if name == "supp_A":
+        # A_icml_conf / A_iclr_conf point to "the supplementary material" for the material they cut;
+        # the full anonymous ICML build (from main.tex, leak-scanned when it was built) carries it.
+        full = PDF_DIR / "A_icml.pdf"
+        if not full.exists():
+            raise BuildError("supp_A: build A_icml first; its PDF is the extended appendix")
+        shutil.copy2(full, dst / "extended_version.pdf")
+        # The conference PDF cites results of this extended version by number (\SUPP* macros) and
+        # the extended version maps the conference numbers (its concordance paragraph); both are
+        # written from submit/aux, so check them against the packages that were actually built.
+        problems = check_concordance("icml")
+        # A_iclr_conf prints the numbers of A_iclr (the ICLR extended version, not shipped here);
+        # check that pair too whenever both were built, so an ICLR submission cannot go stale.
+        if all((OUT / t / "main.tex").exists() for t in ("A_iclr_conf", "A_iclr")):
+            problems += check_concordance("iclr")
+        else:
+            print("[note] supp_A: A_iclr_conf/A_iclr not built, ICLR numbering not checked")
+        if problems:
+            raise BuildError("supp_A: " + "; ".join(problems))
+        with open(dst / "README.md", "a", encoding="utf-8") as fh:
+            fh.write("\n## Extended version\n\n`extended_version.pdf` is the paper with the full appendix. "
+                     "The conference PDF refers to it as the supplementary material for the copy-detection "
+                     "sweep, the fixed-step stress-test comparison, the per-source trapping test, the "
+                     "orientation scans, the post-handoff envelope and retention rule with their proofs, "
+                     "and the incomplete learned grid in d = 8 and d = 32.\n")
     zpath = OUT / f"{name}.zip"
     make_zip(dst, zpath)
     mb = zpath.stat().st_size / 1e6
@@ -587,6 +628,25 @@ gives the commands for the fresh 2,000-image spot checks and translated positive
     (dst / "README.md").write_text(
         SUPP_README.format(title=title, rows="\n".join(rows), results=results, omitted=omitted, cifar=cifar),
         encoding="utf-8")
+
+
+def check_concordance(layout):
+    """Problems with the numbers that the conference package and the extended version cite of each
+    other (scripts/checks/make_concordance_A.py), against the packages in submit/."""
+    path = ROOT / "scripts" / "checks" / "make_concordance_A.py"
+    try:
+        spec = importlib.util.spec_from_file_location("make_concordance_A", path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        pkgs = [OUT / target / "main.tex" for target in mod.PAIRS[layout]]
+        missing = [p.parent.name for p in pkgs if not p.exists()]
+        if missing:
+            return [f"build {' and '.join(missing)} first"]
+        return mod.check_packages(layout, *(p.read_text(encoding="utf-8") for p in pkgs))
+    except SystemExit as e:  # the script stops on missing labels or aux files
+        return [str(e)]
+    except Exception as e:  # a missing or broken script must fail this target, not the whole run
+        return [f"concordance check ({layout}) failed: {type(e).__name__}: {e}"]
 
 
 def open_notes():
