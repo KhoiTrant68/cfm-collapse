@@ -1081,7 +1081,7 @@ check("S25: 99.9% quantile 0.874", 0.874, _r3(_q999), 1e-9)
 check("S25: near-duplicate midpoints copies of both at the 99.9% quantile", 1.0, float(min(_b0["cos_a"], _b0["cos_b"], _b1["cos_a"], _b1["cos_b"]) > _q999), 0)
 check("S25: second pair's midpoint a copy of one image only at 0.95", 1.0, float(min(_b1["cos_a"], _b1["cos_b"]) <= 0.95 < max(_b1["cos_a"], _b1["cos_b"])), 0)
 _far = [min(x["cos_a"], x["cos_b"]) for x in _nd["selected_pairs_of_the_paper"]]
-check("S25: selected-pair midpoints, cosine to the farther image at most 0.80", 0.80, round(max(_far), 2), 1e-9)
+check("S25: selected-pair midpoints, cosine to the farther image at most 0.81", 1.0, float(max(_far) <= 0.81), 0)
 check("S25: no selected-pair midpoint a copy of both at the 99.9% quantile", 0, sum(f > _q999 for f in _far), 0)
 check("S25: six of eight selected-pair midpoints copies of both at 0.5", 6, sum(x["copy_of_both"]["0.5"] for x in _nd["selected_pairs_of_the_paper"]), 0)
 check("S25: six of eight selected-pair midpoints copies of both at the 95% quantile", 6, sum(x["copy_of_both"]["q0.95"] for x in _nd["selected_pairs_of_the_paper"]), 0)
@@ -1091,10 +1091,11 @@ check("S25: other training images at most 0.49", 1.0, float(max(_b0["max_cos_oth
 check("S25: copy of both at every threshold", 1.0, float(all(all(b["copy_of_both"].values()) for b in (_b0, _b1))), 0)
 check("S25: ratio test calls the midpoint off-support", 1.0, float(_b0["ratio_test_off_support"] and _b1["ratio_test_off_support"]), 0)
 check("S25: six of eight selected-pair midpoints copies of both at 0.608", 6, sum(s["copy_of_both"]["q0.99"] for s in _nd["selected_pairs_of_the_paper"]), 0)
-for _s in (r"is 1491/1514, at cosine" + "\n" + r"$0.805$", r"at cosine $0.960$ and $0.932$ and pixel distance $7.22$ and $8.18$",
+for _s in (r"Appendix~\ref{app:kernel-protocol} is" + "\n" + r"$0.805$", r"at cosine $0.960$ and $0.932$ and pixel distance $7.22$ and $8.18$",
            r"farther than $4.7\,r$ from its midpoint", r"$0.125$, $0.107$ and $0.086$ for the first pair and $0.039$, $0.357$, $0.869$ and $0.992$",
            r"first pair and $0.948$ and $0.962$ to those", r"cosine to the farther image is at", r"against $0.948$ and",
-           r"at cosine at most $0.80$ to the farther image",
+           r"at cosine at most $0.81$ to the farther image", r"most $0.81$, against",
+           r"their third decimal can differ",
            r"(\texttt{neardup\_handoff\_bound.py})", r"midpoint has SSCD cosine $0.98$ to both images of the first pair",
            r"at most $0.49$ to every other training image", r"the eight selected pairs copies",
            r"sends $0.125$ and $0.357$ of", r"SSCD cosine above $0.94$ to both images"):
