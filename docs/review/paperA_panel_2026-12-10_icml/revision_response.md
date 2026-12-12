@@ -128,8 +128,8 @@ Status codes: **done**; **partly** (what is missing is said); **not done** (the 
         of the test images. Among those that clear it, 0.263 and 0.266 of the samples and 0.197
         to 0.300 of the test images are nearer, so the contrast comes from the floor.
       - At 0.608, only 23, 20 and 19 test images clear the floor, and none of them is nearer,
-        against 0.235 and 0.251 of the samples. There the floor does not explain the contrast
-        alone.
+        against 0.235 and 0.251 of the samples. The text reports these counts and says that so
+        few test images do not support a comparison.
     - **Pixels.** No off-support test image lies near a pair midpoint at ratio ½, and 1 of 29997
       lies near the hull, against 0.007–0.029 and 0.13–0.37 of the samples (Table 9).
     - **Caveats in the text.** The statistic shows proximity in descriptor space, not composites
@@ -140,7 +140,7 @@ Status codes: **done**; **partly** (what is missing is said); **not done** (the 
       submission adds "against 0.002 of held-out images, which lie farther away", within the
       same 8 pages. The extended version's §7 and A.4 add the reversal without the floor.
 11. **A near-duplicate pair (S25).** No two of the 2000 images of the seed-0 draw are
-    near-duplicates: the closest SSCD pair is at cosine 0.805.
+    near-duplicates: the largest SSCD cosine between two of them is 0.805.
     - **Construction.** `cifar_neardup_composition.py` takes the two CIFAR-10 training pairs with
       the largest SSCD cosine (0.960 and 0.932; pixel distance 7.22 and 8.18) that have exactly
       one image in the draw, and adds the other image (N = 2001, one instance per pair). Each pair
@@ -161,7 +161,7 @@ Status codes: **done**; **partly** (what is missing is said); **not done** (the 
       - The memorisation test calls it off-support.
       - At cosine 0.5 and 0.608 the descriptor also calls six of the eight distinct selected
         pairs' midpoints copies of both, although their cosine to the farther image is at most
-        0.80. At the 99.9% quantile it calls none of them a copy of both.
+        0.81. At the 99.9% quantile it calls none of them a copy of both.
     - **Where.** A new paragraph in App. F.2 and one sentence added to the A.1 item "Whether a
       blend leaks" (both sources).
 
@@ -180,7 +180,7 @@ Status codes: **done**; **partly** (what is missing is said); **not done** (the 
 | **R9** scope of non-transfer | done | **Abstract:** "Our standard velocity MLPs (d ≤ 2) miss the blends". **Contribution 4:** "Our standard velocity MLPs in d ≤ 2 miss the blend; networks reach its basin in more than one seed only with an oracle input centred at a known tie, and even then not in every seed". **Impact Statement:** "(two MLP types, d ≤ 2)". **§8:** "Blend runs use two MLP types in d ≤ 2". **Data-predictor exception:** the Table 2 caption says "data: predicts X₁ (one seed blends at B = 1, 2w_c)". The sentence "The dichotomy does not transfer to the networks we trained" is removed from §1. | p1, p2, p8, p9 |
 | **R10** copying metric; per-record exposure | done | "What the answer changes" says: "the share of outputs that copy some training record tends to one, and only the endpoint weights, which set how often each record is returned, change". App. A.1 gives the per-record exposure summary: n_eff = 1/Σᵢ(pᵢ^(h)(y))², the most exposed record is returned with probability at least 1/n_eff, and the CIFAR-10 mean of n_eff over the 48 conditions. **Impact Statement:** the dual-use sentence is symmetric, "this raises the exposure of the favoured records, as label noise lowers it by spreading the weights (Theorem 4.2), and as t → 1 neither changes the share of outputs that copy some record". | p2, p9, p17 |
 | **R11** learned error versus truncation | done (the requested control, from the existing runs) | **The control.** The runs that give the §7 fractions (`exp_c_cifar_transfer.py`, summarised by `summarize_s10_cifar.py`) integrate each network by RK4 in τ = −log(1 − t) with step 0.02, from 16 shared sources at each of the 48 conditions. From the same sources and in the same runs, they integrate the exact field by RK4 in τ with step 0.005, in double precision. Along every path the exact field stays within RK4's stability bound, with β tr Cov · dτ ≤ 0.44 < 2.8. At ε = 10⁻⁴, under the same criterion (nearest image within ⅓ of the second nearest), the exact field puts **none** of its samples off support for any of the six networks (h = 4 and h = 6, three seeds each). The run directory also holds an h = 0 network that the paper does not use; its exact arm is the closed form, not RK4, and it is excluded from the text and the checks. **Discretisation.** Integrated with step 0.04, the networks' off-support fractions change by at most 0.008 (largest change 0.0078, at h = 6, seed 0), and at least 0.97 of the samples have the same nearest training image at both steps. **Analytic bound** (App. F.1, "The exact field at the same cutoff"): at ε = 10⁻⁴ the exact field has the interpolant's law Σᵢ pᵢ N(t aᵢ, ε² I). An off-support sample needs \|Z\| > 1.8 × 10⁴ (g ≥ 7.24, \|aᵢ\| ≤ 52), which has probability below e^{−10⁸}. **Text.** §7: "The exact field, integrated by RK4 from the same sources, puts none outside it (probability below e^{−10⁸}), and doubling the networks' step moves their fractions by at most 0.008 (Appendix F.1), so the gap is the networks' fit, not truncation or discretisation." App. A.4 says the same. (The test is the memorisation test of S22; the extended version gives the law behind the bound in place.) The concession in A.4 that contradicted F.1 is removed. **Copy shares.** The SSCD copy shares come from a second integration of the same networks at the same step and cutoff (389 and 622 of 2304 off support, against 0.168 and 0.276 in the first), and §7, A.4 and F.1 now say so. **Consistency.** "What the answer changes" said the fit, the cutoff and the discretisation are not separated; it now says "which we separate only for our own networks (Section 7; Appendix F.2)", and the same clause in §1 was dropped. All of these numbers are checked by the verifier against the run files. | p8; p22; p72 |
-| **R12** conditioning regime of the cited reductions | done | **Checked against the full texts:** Somepalli et al. (2023a, LAION-10k fine-tuning of SD 2.1) and Jain et al. (2025, CVPR, static and dynamic transition points). **App. A.1, rewritten:** both studies report a percentile of an SSCD similarity, not the copy share. Somepalli et al. prompt with the training captions. Their Gaussian-noise arm (noise on the text embedding during training) gives positive priors. Random caption replacement does so only at prompts its replacement law can produce, which we do not check. Jain et al. sample unconditionally up to a fixed time t₀, which is guidance weight w = −1 in our parametrisation, and then guide with a fixed weight. They do this at LAION training captions and at an Imagenette class template. The exact fields are Lipschitz on [0, t₀], so the flow map preserves null sets, and from t₀ the schedule is one of Theorem 5.2(c). The same argument covers their opposite guidance before t₀, because that is also a fixed combination of exact fields. A transition time that depends on the trajectory, as in their dynamic variant, is not covered. **Condition stated:** positive priors, or a prompt that identifies one training image under hard conditioning, by Theorem 5.2(b) and its time-dependent extension in App. C.5, which starts at any t₀. **Classification of the runs:** the condition holds for the Gaussian-noise arm; it holds for the LAION-caption runs only if those captions identify one image, which we have not checked; it fails for the Imagenette template, where we prove only local results (Table 1, last column). **Impact Statement:** says the same in four lines: "fixed guidance, or guidance withheld up to a fixed time" leaves the limiting target on the training set under that condition. It adds that neither study measures the copy share. The §1 paragraph draws the inference only under positive priors. For the author: see point 1 below. | p9; p16 |
+| **R12** conditioning regime of the cited reductions | done | **Checked against the full texts:** Somepalli et al. (2023a, LAION-10k fine-tuning of SD 2.1) and Jain et al. (2025, CVPR, static and dynamic transition points). **App. A.1, rewritten:** both studies report a percentile of an SSCD similarity, not the copy share. Somepalli et al. prompt with the training captions. Their Gaussian-noise arm (noise on the text embedding during training) gives positive priors. Random caption replacement does so only at prompts its replacement law can produce, which we do not check. Jain et al. sample unconditionally up to a fixed time t₀, which is guidance weight w = −1 in our parametrisation, and then guide with a fixed weight. They do this at LAION training captions and at an Imagenette class template. The exact fields are Lipschitz on [0, t₀], so the flow map preserves null sets, and from t₀ the schedule is one of Theorem 5.2(c). The same argument covers their opposite guidance before t₀, because that is also a fixed combination of exact fields. The junction at t₀ is written out in a new paragraph of App. C.5, "Guidance that starts at a time t₀", to which A.1 points (2026-12-12). A transition time that depends on the trajectory, as in their dynamic variant, is not covered. **Condition stated:** positive priors, or a prompt that identifies one training image under hard conditioning, by Theorem 5.2(b) and its time-dependent extension in App. C.5, which starts at any t₀. **Classification of the runs:** the condition holds for the Gaussian-noise arm; it holds for the LAION-caption runs only if those captions identify one image, which we have not checked; it fails for the Imagenette template, where we prove only local results (Table 1, last column). **Impact Statement:** says the same in four lines: "fixed guidance, or guidance withheld up to a fixed time" leaves the limiting target on the training set under that condition. It adds that neither study measures the copy share. The §1 paragraph draws the inference only under positive priors. For the author: see point 1 below. | p9; p16 |
 | **R13** learned results without selection | done | **Table 2 rows added:** B = 2 (2w_c), B = 3 (2w_c, 5w_c), and the triangle centre at 5w_c and 10w_c. All are copied from Table 18 and the per-seed file. **Table 19:** gives every new row per seed. **Wording:** "reliably" is replaced by "in more than one seed only … and even then not in every seed" in the Table 2 title, Contribution 4 and the Impact Statement. **§7 reports:** the standard velocity MLPs "at B = 3 put 0.048 of their sources at the midpoint at w = 0, where the exact field puts none"; on the triangle they end "on average 0.70 and 0.79 of their sources farther than 0.1 from every atom and from the centre at 5w_c and 10w_c"; "at B = 3 seed 0 leaves the midpoint empty up to 5w_c and seeds 1 and 4 just above w_c". **Table 19 caption:** scopes its tolerance to the rows where it holds (B ∈ {1, 2} and the triangle at 2w_c, within 24 of 2048 sources). | p2, p8, p9; p84 |
 
 ## Should-fix items made with new runs
@@ -304,8 +304,8 @@ Before submitting, the revised passages were reviewed adversarially four times.
      too narrow, and that the by-seed ranges show the spread.
    - **Adopted minor findings:**
      - "The contrast comes from the floor" was inferred, not shown. The script now writes the
-       statistic's two factors, which confirm the inference at 0.5 and qualify it at 0.608
-       (summary item 10), and the text says so.
+       statistic's two factors, which confirm the inference at 0.5. At 0.608 the text reports
+       the counts only (summary item 10).
      - The pixel comparison now gives the midpoint column too (0.007–0.029), not only the hull
        column.
      - "Failing it says only that a sample is not a pixel copy" was stronger than a relative
@@ -315,7 +315,7 @@ Before submitting, the revised passages were reviewed adversarially four times.
        al.'s criterion.
      - The A.1 item said the near-duplicate pairs were "added to a training draw". It now says
        each pair is completed by adding one image.
-     - The distinct-pair midpoints' cosine to the farther image (at most 0.80) is now given,
+     - The distinct-pair midpoints' cosine to the farther image (at most 0.81) is now given,
        which separates them from the near-duplicates (0.948 and 0.98).
      - In the TMLR build, App. A.4's sentence is printed inside §7. There it pointed to §7 for
        a definition that only the conference layout prints. It now defines the test in place.
@@ -404,6 +404,32 @@ Before submitting, the revised passages were reviewed adversarially four times.
     change of at most 0.008 at twice the step, and the same nearest image for at least 0.97 of the
     samples;
   - the second pass's SSCD counts (389 and 622 of 2304) and its cutoff.
+- **Changes of 2026-12-12 (after the author's check).** Three follow-up patches, applied in this
+  order on top of the fixes of 2026-12-11; each touches both sources:
+  - `numbers_sscd_s25.patch`: one value per SSCD number. The text keeps the stored values, which
+    were computed on a GPU, and adds that on a CPU their third decimal can differ, which can also
+    reorder pairs whose cosines differ by less than 0.001. It therefore no longer names the most
+    similar pair of the seed-0 draw (1491/1514 on the GPU, 482/1596 on the CPU) and gives only the
+    largest cosine, 0.805. The bound on the distinct-pair midpoints' cosine to the farther image
+    is now 0.81 (the largest value is 0.8019), in the Limitations and in App. F.2. A new check
+    tests that bound against the run's JSON.
+  - `s23_wording.patch`: App. F.1 no longer says that at cosine 0.608 "the floor does not explain
+    it alone". It reports that 23, 20 and 19 test images clear the floor and none of them is
+    nearer the pair average than either endpoint, against 0.235 and 0.251 of the samples, and
+    that so few test images do not support a comparison.
+  - `r12_r2_text.patch`, with text approved by the author:
+    - R12: a new paragraph of App. C.5, "Guidance that starts at a time t₀". For coefficients in a
+      bounded set the fields are Lipschitz in x uniformly on [0, t₀], so the flow map to t₀ is
+      bi-Lipschitz. On [t₀, 1) the schedule agrees with one that Theorem 5.2(c) admits on [0, 1),
+      whose null exceptional set is carried onto the one at t₀ by the same kind of map, and its
+      preimage at time 0 is null. The A.1 item points to it.
+    - R2: the h → 0 sentence of App. F.2 now says that {x₀ : |εx₀| = 0.05} is Gaussian-null and
+      that the fraction tends to 2Φ(0.05/ε) − 1 by dominated convergence.
+
+  With the seed draws, 1648 checks pass on main.tex and 1647 on main_conf.tex; without them,
+  nine fewer are expected (1639 and 1638), as before. Every A build keeps its page count
+  (ICML submission 87, extended ICML 93), and pages 1–12 of the ICML submission are
+  text-identical, since its R12 item sits in App. A.1. `supp_A` has 1595 files in a 92.0 MB zip.
 - **Concordance.** `scripts/checks/make_concordance_A.py --check` reports "concordance up to date".
 
 ## For the author: needs your check or your answer
@@ -418,16 +444,26 @@ Before submitting, the revised passages were reviewed adversarially four times.
    This is a short new argument in prose, not a changed theorem. Please confirm that it is
    correct as stated, in particular that Theorem 5.2(c) applies to a flow started at t₀ from an
    absolutely continuous law.
+
+   *Status (2026-12-12): confirmed by the author. Uniform Lipschitz continuity on [0, t₀] and the
+   junction at t₀ are now written out in App. C.5.*
 2. **R2, the h → 0 sentence in App. F.2.** The sentence reads: "As h → 0 at fixed ε the priors tend
    to the hard ones, and on [0, 1 − ε] the fields are Lipschitz in x uniformly in h (the posterior
    mean of finitely many atoms has Jacobian t/(1−t)² times a covariance), so the flow tends to that
    of the hard average ½(v_a + v_b), which at t = 1 − ε is at εx₀ by (5); the fraction therefore
    tends to 2Φ(0.05/ε) − 1." Please check this argument.
+
+   *Status (2026-12-12): confirmed by the author. The sentence now names the Gaussian-null set
+   and dominated convergence.*
 3. **R6, the wording "null preimages of Lipschitz graphs"** for the cone estimate of Theorem C.14.
    Please check it against your proof.
+
+   *Status (2026-12-12): kept.*
 4. **Table 1, new wordings.** "finitely many endpoints (Liu & Zuazua, 2026)" for two-field
    combinations under hard shared labels. "charges a two-class tie" (also used in §1) for the
    class-label average and the conjunction.
+
+   *Status (2026-12-12): kept.*
 5. **Limitations, scope of schedules (new wording, both sources).** A reader will take the
    complement of the excluded classes as covered. With positive priors that complement is: a
    bounded, state-independent schedule that, after some fixed t₀ < 1, is of bounded variation and
@@ -443,6 +479,8 @@ Before submitting, the revised passages were reviewed adversarially four times.
 
    None of this is written as a proof in the paper. Please confirm the sentence, or tell us to
    revert to a shorter, more conservative wording.
+
+   *Status (2026-12-12): kept.*
 6. **ICLR page limit.** The ICLR submission's main text ends on p10, as before this round. Please
    check it against the ICLR 2027 limit if A goes there.
 
@@ -460,11 +498,18 @@ Before submitting, the revised passages were reviewed adversarially four times.
    0.608 the comparison rests on 19 to 23 test images per draw, and we do not interpret why none
    of them is nearer the average. Please confirm the reading, or tell us to report only the
    numbers.
+
+   *Status (2026-12-12): the 0.608 sentence now reports the numbers only (see "Changes of
+   2026-12-12"). The reading at cosine 0.5 and the "not composites" caveat are kept.*
 8. **S22, the name and reading of the test.** The 1-in-3 nearest-neighbour test is now "the
    memorisation test of Yoon et al." in App. F.1. Elsewhere it is "a (nearest-neighbour)
    memorisation test", and §7 of the submission defines it in place. The non-member paragraph
    concludes "failing it does not make an image new". Please check that the attribution to Yoon
    et al. matches how you use their criterion.
+
+   *Status (2026-12-12): kept. The text's "at most 1/3" for a memorised image matches the code,
+   which calls an image off-support when d₁ > d₂/3; a strict inequality would differ only at
+   exact ties.*
 9. **S25, the design of the near-duplicate run.** The draw has no near-duplicates. So each
    instance adds one image to the seed-0 draw, the near-duplicate partner of an image already in
    it (N = 2001), and keeps the same 512 sources and settings, with B = 1 set by the bandwidth.
@@ -474,10 +519,15 @@ Before submitting, the revised passages were reviewed adversarially four times.
    same descriptor also calls six of the eight distinct-pair midpoints copies of both at the
    calibrated thresholds. It separates them only at the 99.9% quantile, which the extended
    version states.
+
+   *Status (2026-12-12): N = 2001 is kept. A matched-size control (N = 2000) would need a new
+   GPU run and is not done.*
 10. **The 8-page §7 sentence on the baseline.** For space it reads "…against 0.002 of held-out
     images, which lie farther away." The reversal without the floor and the "not composites"
     caveat are in App. F.1 only. Two verifiers judged this not misleading. If you want the
     caveat in the main text, a line has to be cut elsewhere in §1–§9.
+
+    *Status (2026-12-12): kept.*
 
 ## Not done in this round
 
