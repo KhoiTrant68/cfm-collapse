@@ -25,6 +25,29 @@ renders on Windows from the archived results: `python scripts/figures/make_tt_fo
 Heros from MiKTeX), then run the scripts with `FIGFONTS=<dir>` and `PYTHONPATH=.;scripts`.
 The figures of 2026-11-26 were drawn that way.
 
+## Conference version (`main_conf.tex`)
+
+`main_conf.tex` is the conference submission of this paper, built as `A_icml_conf` and `A_iclr_conf`:
+the main text of `main.tex` with a shortened appendix. `main.tex` stays the full source of `A_tmlr` and
+`A_arxiv`, and its ICML and ICLR builds (`A_icml`, `A_iclr`) are the extended versions; `supp_A` ships
+`A_icml` as `extended_version.pdf`. The two files are parallel copies, so a change to the shared text is
+made in both. They cite each other by number, and both sides are written by a script from the label
+numbers that `build.py` keeps in `submit/aux/`:
+
+```
+python submit/build.py A_icml_conf A_iclr_conf A_icml A_iclr
+python scripts/checks/make_concordance_A.py      # concordance in main.tex, \SUPP* numbers in main_conf.tex
+python submit/build.py A_icml_conf A_iclr_conf A_icml A_iclr supp_A
+```
+
+`make_concordance_A.py --check` exits 1 when either file is stale. `supp_A` runs the same check for the
+ICML pair, and for the ICLR pair when `A_iclr_conf` and `A_iclr` are builds of the current sources
+(otherwise it prints a note). It stops when `A_icml_conf` or `A_icml` is missing or is not a build of
+the current sources, judged by the source hashes each build records in `submit/aux/<target>.sources.json`.
+From the repository root, the numbers of the conference version are checked with
+`PAPER_A_TEX=paper_theory/main_conf.tex PYTHONPATH=. python scripts/checks/verify_paper_numbers.py`
+(each run reads the tables of its own source, so run it with and without `PAPER_A_TEX`).
+
 ## Replay the CIFAR-10 midpoint figure
 
 From the repository root or an extracted copy of `submit/supp_A.zip`, run these CPU
@@ -149,8 +172,9 @@ Details, sources and rejected proposals: `changes_paperA_2026-11-21.md` (removed
 
 ## Status (2026-11-24)
 
-- Run `python submit/build.py A_tmlr supp_A` from the repository root to rebuild the anonymous
-  PDF and its code and data supplement.
+- Run `python submit/build.py A_tmlr A_icml_conf A_icml supp_A` from the repository root to rebuild
+  the anonymous PDF and its code and data supplement (supp_A needs the two ICML builds; see
+  "Conference version" above).
 - Round 3 (2026-11-23): statement fixes (two-field corollary needs strictly positive priors, "intermediate"
   instead of "less decided", the generic remark), Sontag cited for Caratheodory flows, the
   Guillemin and Pollack citation checked, citations of Wan, Baptista and Benton corrected. Reports and a

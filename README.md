@@ -144,9 +144,11 @@ uv run python scripts/experiments/analyze_exp1.py --cond "results/exp1/exp1_cond
 | `A_arxiv` | paper A, with authors | `submit/A_arxiv_source.zip` |
 | `B_neurips` | paper B, anonymous, NeurIPS 2026 layout (9-page main text + checklist) | `submit/pdf/B_neurips.pdf` |
 | `B_tmlr` | paper B, anonymous, full-length TMLR layout | `submit/pdf/B_tmlr.pdf` |
+| `A_icml_conf`, `A_iclr_conf` | paper A's conference version (`paper_theory/main_conf.tex`), anonymous, ICML and ICLR layouts | `submit/pdf/A_icml_conf.pdf`, `submit/pdf/A_iclr_conf.pdf` |
+| `A_icml`, `A_iclr`, `B_iclr` | the full papers in the ICML and ICLR layouts (`supp_A` ships `A_icml` as the extended version) | `submit/pdf/*.pdf` |
 | `supp_A`, `supp_B` | anonymised code and the results it reads | `submit/supp_*.zip` |
 
-Each package has comments stripped, a clean build, and a scan for names, lab paths and `TODO` notes. The scan fails the target on a leak or on a supplement over 95 MB. Open notes are listed in `submit/stripped_notes.txt`: resolve them before submitting. Before a submission, also run `PYTHONPATH=. python scripts/checks/verify_paper_numbers.py` (needs torch). Review notes of the current revision are in `docs/review/paper{A,B}_panel_2026-11-30/`.
+Each package has comments stripped, a clean build, and a scan for names, lab paths and `TODO` notes. The scan fails the target on a leak or on a supplement over 95 MB. Open notes are listed in `submit/stripped_notes.txt`: resolve them before submitting. Before a submission, also run `PYTHONPATH=. python scripts/checks/verify_paper_numbers.py` (needs torch), and for the conference version of paper A the same command with `PAPER_A_TEX=paper_theory/main_conf.tex`. Review notes of the current revision are in `docs/review/paper{A,B}_panel_2026-11-30/`.
 
 ## Layout
 

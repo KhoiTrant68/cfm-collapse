@@ -49,7 +49,7 @@ import sys
 import numpy as np
 import torch
 
-ROOT = pathlib.Path("/mnt/data/khoitm8/cfm-collapse")
+ROOT = pathlib.Path(__file__).resolve().parents[2]  # the checkout this script is in
 sys.path.insert(0, str(ROOT / "scripts/experiments"))
 from paperA_e7_offsupport_sscd import SSCD, embed, wilson  # noqa: E402
 from paperA_table9_offsupport_targets import hull_weights  # noqa: E402

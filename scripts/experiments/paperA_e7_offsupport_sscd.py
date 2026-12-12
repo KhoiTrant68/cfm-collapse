@@ -5,7 +5,8 @@ Inputs (read only):
      endpoints_last (768,3,32,32) float16 samples at eps=1e-4 (cutoff index 2), d1_2/d2_2 nearest and
      second-nearest pixel distances, pair_2 the training pair whose midpoint is nearest, d_hull_2 etc.
   Training draw of network seed s: first 2000 indices of torch.randperm(50000, manual_seed(s)) of the
-     CIFAR-10 train batches (InpaintingProblem.create(seed=s)); cached under OUT/cifar2000_seed{s}.npz.
+     CIFAR-10 train batches (InpaintingProblem.create(seed=s)); read from OUT/cifar2000_seed{s}.npz, which
+     scripts/theory/paperA_draw_geometry.py --write-draws [--batches DIR] rebuilds from the batches.
      Checked: nearest-neighbour pixel distances recomputed from that draw reproduce d1_2 to <5e-4 (float16
      rounding) for every h and seed; seeds 1, 2 do NOT match the seed-0 draw.
 SSCD: sscd_disc_mixup torchscript, 32x32 -> 224 bilinear, ImageNet normalisation, L2-normalised

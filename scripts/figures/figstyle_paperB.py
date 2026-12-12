@@ -1,4 +1,4 @@
-"""Paper B only: the colour and line roles shared by its figures (on top of figstyle.py, which paper A also uses).
+"""Paper B only: the colour and line roles shared by its figures, on top of figstyle.py.
 
 Style guide (figure audit of 2026-12-03, docs/review/figures_audit_2026-12-03_paperB.md, "Cross-figure
 consistency"):

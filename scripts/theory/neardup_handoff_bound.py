@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import pathlib
 import sys
 
@@ -29,6 +30,22 @@ def main():
     ap.add_argument("--procs", type=int, default=16)
     args = ap.parse_args()
     summary = json.loads((RUN / "summary.json").read_text())
+    # Before any work: paperA_handoff_bound.py reads every pair_*.json of a run's staging folder, and this
+    # script replaces only its own links there.
+    bad = []
+    for rec in summary["pairs"]:
+        want = f"pair_{rec['instance_index_in_draw']}_{rec['instance_index_partner']}_B1.json"
+        for name in rec["runs"]:
+            gdir = RUN / f"handoff_bound_input_train{rec['partner']}" / name
+            if (gdir.exists() or gdir.is_symlink()) and not gdir.is_dir():
+                bad.append(f"{gdir} (not a folder; the staging folder goes there)")
+            for p in sorted(gdir.glob("pair_*.json")) if gdir.is_dir() else []:
+                if p.name != want:
+                    bad.append(f"{p} (another pair file, which the bound would read as well)")
+                elif not p.is_symlink():
+                    bad.append(f"{p} (not a symbolic link; the staging link goes there)")
+    if bad:
+        raise SystemExit("remove these staging entries first:\n  " + "\n  ".join(bad))
     for rec in summary["pairs"]:
         data = np.load(rec["data"])
         X = data["X"].astype(np.float64)
@@ -41,12 +58,16 @@ def main():
             replay = {f"{i}/{j}": {str(float(r["ratio"])): {"classes": r["classes"]} for r in d["rows"]}}
             g = f"neardup_{name}"
             (replay_dir / f"{g}.json").write_text(json.dumps(replay))
-            # the run directory holds both instances' files; give the checker this instance's file only
+            # the run directory holds both instances' files; give the checker this instance's file only,
+            # through a relative link made afresh on each run, so a moved or copied checkout still resolves it
             gdir = replay_dir / name
             gdir.mkdir(exist_ok=True)
             link = gdir / src.name
-            if not link.exists():
-                link.symlink_to(src.resolve())
+            if link.is_symlink():
+                link.unlink()
+            elif link.exists():
+                raise SystemExit(f"{link} is not a symbolic link (the staging link to {src} goes there); remove it")
+            link.symlink_to(os.path.relpath(src, gdir))
             groups[g] = gdir
         hb.GROUPS = groups
         hb.REPLAY = replay_dir

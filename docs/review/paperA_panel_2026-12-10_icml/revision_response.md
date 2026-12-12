@@ -1,8 +1,11 @@
 # Paper A — response to the ICML panel of 2026-12-10
 
 - **Manuscript.** "Which Interventions Keep the Exact Conditional Flow on Its Training Set?"
-  - Submission: `paper_theory/main_conf.tex`, built as `submit/A_icml_conf/main.pdf`, 85 pages.
-  - Supplementary extended version: `paper_theory/main.tex`, built as `submit/A_icml/main.pdf`, 92 pages.
+  - Submission: `paper_theory/main_conf.tex`, built as `submit/A_icml_conf/main.pdf`, 87 pages.
+  - Supplementary extended version: `paper_theory/main.tex`, built as `submit/A_icml/main.pdf`, 93 pages.
+  - These page counts are those of the builds of commit `5022b3c` (corrected on 2026-12-11; the
+    letter first gave 85 and 92 pages, counted before the last edits of the round). The page numbers
+    in the tables below were read from those earlier builds and have not been checked again.
 - **Decision answered.** `editorial_decision.md`, Major Revision. This is round 3, after the
   2026-12-05 and 2026-12-08 panels.
 - **Scope of this round.** It covers the text-only part of the roadmap: R1–R10, R12, R13, and the
@@ -40,8 +43,8 @@
       sudo or docker access), so the runs used the remaining memory. Nothing ran on GPU 0.
   - **References.** No reference was added. Three cited papers were checked against their arXiv
     full texts for R8 and R12: Liu & Zuazua v2, Somepalli et al. (2023a) and Jain et al. (2025).
-  - **Not committed.** Nothing is committed or pushed, as this machine's policy requires. The
-    changes are in the working tree of `revise-A-panel-20261208`.
+  - **Commit.** Nothing was committed or pushed from the GPU server, as its policy requires. The
+    authors committed the changes as `5022b3c` on `main`.
 
 Status codes: **done**; **partly** (what is missing is said); **not done** (the reason is given);
 **no change** (answered in this letter only).
@@ -74,7 +77,7 @@ Status codes: **done**; **partly** (what is missing is said); **not done** (the 
    - The reproducibility statement names the three results proved only in the supplement, with
      their supplement numbers. These numbers are written by a script from the build's `.aux`
      files.
-   - The supplement opens its appendix with an auto-generated concordance: 16 shifted labels, plus
+   - The supplement opens its appendix with an auto-generated concordance: 17 shifted labels, plus
      the negative-prompt paragraph, which moves from App. C.8 to App. F.2.
 5. **Critical case (R6).** §5.3 states the exact threshold (Corollary C.15) with a two-line sketch
    of w = w_c.
@@ -170,7 +173,7 @@ Status codes: **done**; **partly** (what is missing is said); **not done** (the 
 | **R2** limit-only status | done (reframing route) | **Contribution 3:** "only reweight as t → 1 with positive priors …; at a positive cutoff some mass stays near a tie (App. F.2)". **"What the answer changes":** 0.32 of the sources within 0.05 of the midpoint at ε = 10⁻³, h = 0.05, "a mass we do not bound uniformly in h (Appendix F.2)". **§8:** the mass "grows as h decreases, tending to that of the hard average, so no bound uniform in h is small". **App. F.2:** as h → 0 at fixed ε the flow tends to that of the hard average, which at t = 1 − ε is at εx₀ by (5), so the fraction tends to 2Φ(0.05/ε) − 1, essentially one. The abstract, the Figure 1 caption and the Impact Statement state the t → 1 scope at every use; the Impact Statement adds "with some mass near a tie at a positive cutoff (Section 8)". No ranking of interventions by replication risk is drawn from the limit. No uniform finite-cutoff result is claimed. | p1, p2, p3, p8, p9; p76 |
 | **R3** one normalisation of B | done | (12) defines B(p) as the "half log-odds at the tie", and the same name is used at all six sites. The conjunction is stated for "conditions of log-odds ±2B" in the abstract, Contribution 2 and Theorem 5.3. The extended version's Contribution 2 said "log-odds B, 0, −B" and now reads the same as the submission. Table 3's row for B also defines the triangle and simplex parameter: p_{k,j} ∝ e^{B·1{j=k}}, so the half log-odds at an edge is B/2. The Table 2 caption points to that row. On the size of the error: misreading B as the full log-odds changes w_c ≈ 4e^{−2B} by a factor e^B, a factor 2 in the exponent. This equals e² only at B = 2. | p2, p7, p8; Table 3 p14 |
 | **R4** proof completeness | done | **Proofs added:** the submitted appendix now contains the full proofs of Theorem B.7 and Example A.1. **Reproducibility statement:** "Every theorem, proposition, lemma, corollary and example of this paper is proved in full in its appendices". It then names the three results proved only in the supplement, with their supplement numbers: the per-source trapping test (Proposition F.4), the post-handoff envelope (Proposition F.10 and Corollary F.11), and the retention rule (Proposition F.12), with Lemmas F.6, F.8 and F.9. These numbers are macros that `scripts/checks/make_concordance_A.py` writes from the extended build's `.aux` file, so they cannot drift. **App. F, the certified-sink paragraph and Table 16:** they now say that only the lower bounds follow there and that the trapping test is proved in the supplement. **App. F.2, handoff paragraph:** the envelope and the retention rule are cited separately. | p16; p76, p79, p81 |
-| **R5** numbering concordance | done (concordance route) | The extended version opens its appendix with "Numbering of the submitted paper". It lists every label cited in the submission whose number differs: 16 in the ICML layout and 16 in the ICLR layout, for example "Corollary C.15 is C.13". It adds the negative-prompt paragraph, App. C.8 in the submission and App. F.2 in ext. The paragraph is written by `make_concordance_A.py` from the four builds' `.aux` files. The script stops if a cited paragraph label moves without a name for it. `--check` exits 1 when the paragraph is stale; it reports "concordance up to date" for these builds. The reproducibility statement points to the paragraph by name. | ext. p14; p16 |
+| **R5** numbering concordance | done (concordance route) | The extended version opens its appendix with "Numbering of the submitted paper". It lists every label cited in the submission whose number differs: 17 in the ICML layout and 17 in the ICLR layout, for example "Corollary C.15 is C.13". It adds the negative-prompt paragraph, App. C.8 in the submission and App. F.2 in ext. The paragraph is written by `make_concordance_A.py` from the four builds' `.aux` files. The script stops if a cited paragraph label moves without a name for it. `--check` exits 1 when the paragraph is stale; it reports "concordance up to date" for these builds. The reproducibility statement points to the paragraph by name. | ext. p14; p16 |
 | **R6** Corollary C.15 in the main text | done (sketch route) | §5.3 states the corollary: for the conjunction at any two-atom tie, in any training set and dimension, the midpoint has positive probability under N(0, I_d) exactly when w > w_c (Corollary C.15). It then sketches the critical case in place: "at w_c, where ζ = 0 is nonhyperbolic, F_w ≥ κ min{ζ³, 1} on ζ ≥ 0 for some κ > 0 still pins the profile at 0, and a cone estimate puts the sources that reach z in null preimages of Lipschitz graphs (Theorem C.14)". | p7 |
 | **R7** "fixed by the number and signs" | done | "With positive priors, label noise, label averaging, guidance with w ∈ [−1, 0) and bounded nonnegative schedules of bounded variation keep the endpoint law on the training set as t → 1, and among constant-coefficient combinations only a signed one of three or more fields can leave it." This is a necessary condition, and it is stated for the endpoint law. | p2 |
 | **R8** Table 1, hard shared labels | done | The cells now read as follows. **Positive mixtures:** "class-label averaging (w = 0 below) charges a two-class tie (Thm. B.7(c))". **Guidance with w ≥ 0:** "fixed w > 0: a class atom or a tie of class atoms (Liu & Zuazua, 2026); mass at ties open". **Two-field combinations:** "finitely many endpoints (Liu & Zuazua, 2026); which carry mass open". **Conjunction:** "it charges a two-class tie for every w ≥ 0; no global result for w > 0 (Thm. B.7)". The caption defines "–" as "not covered by this paper or the cited results". **App. C.1:** "…converges, by their Theorem 2.5(i), to one of the finitely many nearest-support equilibria of the two class supports, so for every source the endpoint law is finitely supported (their Corollary 3.5). These equilibria need not be atoms; which of them are reached, and with what probability, we do not decide." **Checked against the paper (v2):** Theorem 2.5 holds for any λ ≥ 0 and unrelated supports. Corollary 3.5 gives a finitely supported terminal law. Corollary 3.7 needs nested compact supports and λ > 1 (w = λ − 1 is our mapping), and confines endpoints to the class atoms and the points with several nearest class atoms. | Table 1 p3; App. C.1 p35 |
@@ -325,10 +328,11 @@ Before submitting, the revised passages were reviewed adversarially four times.
 ## Builds and gates (2026-12-10)
 
 - **Builds.** All targets were rebuilt after the GPU pass: `A_icml_conf`, `A_iclr_conf`,
-  `A_icml`, `A_iclr`, `A_tmlr`, `A_arxiv` and `supp_A`. Page counts: 85, 91, 92, 99, 103 and 103.
+  `A_icml`, `A_iclr`, `A_tmlr`, `A_arxiv` and `supp_A`. Page counts of the builds of `5022b3c`:
+  87, 92, 93, 99, 103 and 103.
   `supp_A` has 1596 files in a 92.2 MB zip, under the 100 MB cap. It includes the three new
   scripts and their summaries, run files and handoff certificates. The two 2001-image
-  near-duplicate instances (71 MB each) are left out, as `build.py` lists, and
+  near-duplicate instances (74 MB each) are left out, as `build.py` lists, and
   `cifar_neardup_composition.py` rebuilds them. Before the GPU pass `supp_A` had 1573 files in a
   90.1 MB zip. It now includes `scripts/mechanism/exp_c_cifar_transfer.py`, which is named in the
   text for R11, and the summary and 12 small JSON files of that script's first run (`results/exp_c_cifar_transfer_20261022/`).
@@ -347,8 +351,47 @@ Before submitting, the revised passages were reviewed adversarially four times.
   - In the ICLR submission the Conclusion is on p10, as before this round.
 - **Cross-references.** No `??` and no undefined reference or citation in any build.
 - **Overfull boxes:** 1 in ICML and 7 in ICLR. All were present before this round.
+- **Fixes of 2026-12-11 (after an audit of `5022b3c`).**
+  - `verify_paper_numbers.py` stopped with a missing-file error on a clean checkout: the new check of
+    the exact field at ε = 10⁻⁴ read the three gitignored seed draws. It now reads g and A from
+    `results/paperA_e7_20261203/offsupport_sscd/draw_geometry.json`, written by
+    `scripts/theory/paperA_draw_geometry.py`. Where the draws are present it checks their hashes
+    against that file and measures g and A again. With `PAPER_A_TEX` set it now also parses the
+    conference version's tables. New checks: the text's |a_i| ≤ 52, and that the negative-prompt
+    and finite-cutoff tables print every row of their JSON files.
+  - `build.py`: the default run builds every target, in an order that puts `supp_A` after the four
+    builds it checks. A paper reaches `submit/pdf` only after its leak scan passes, together with a
+    record of the hashes of its sources. `supp_A` stops unless `A_icml_conf` and `A_icml` are builds
+    of the current sources by that record, and it scans `extended_version.pdf` again.
+  - The audit found identifying material in the supplements, which the build now rewrites or leaves
+    out:
+    - a lab path with a user name, inside a NumPy string array of
+      `spectral_orientation/atoms_cfm.npz` (NumPy's build configuration);
+    - a pip path with a user name and an editable install from a personal GitHub repository, in
+      three `environment.txt` files;
+    - the repository's name, which leads to the authors' public repository;
+    - the ids of git objects of that repository, in three `code_commit.txt` and three
+      `code_diff.patch` files of `supp_A`; they are replaced by zeros, and the README says so;
+    - in `supp_B`, two working notes in Vietnamese, one of which names a compute server, now left out, and a
+      lab path in `run_e1e2.out`;
+    - the local time zone in the dates of the PDFs, now written in UTC.
+  - The supplement scan reads the name of every file and the text of every file and of what it holds
+    packed: zip and `.npz` members to four levels, gzip, bzip2 and xz content, the strings of NumPy
+    arrays, PNG text chunks, and text in UTF-8, UTF-16, UTF-32 or Latin-1. It reads the bytes of every
+    file and member for machine paths and user names, the text and metadata of every PDF, and
+    checks every hexadecimal token against the repository's git objects. A member that cannot be
+    read fails the build. Paper B's supplement must not name paper A. Twenty-nine planted leaks,
+    one per rule and format, are all caught.
+  - Staging links are not packed. The arXiv zip no longer carries `main.pdf`, `main.log`, `main.blg`
+    or `refs.bib`. The build reads git's state with `git status --no-optional-locks`, which leaves
+    the index as it is.
+  - A clean checkout of `5022b3c` with these fixes builds `supp_A` with 1593 files in an 86.7 MB zip
+    and `supp_B` with 1457 files in a 73.2 MB zip; the nine paper PDFs are byte for byte those of
+    `5022b3c`.
 - **Numbers.** `scripts/checks/verify_paper_numbers.py`: 1629 of 1629 checks pass on main_conf.tex
-  and 1630 of 1630 on main.tex (1470 of 1470 before the GPU pass). The GPU pass added about 160
+  and 1630 of 1630 on main.tex (1470 of 1470 before the GPU pass). Since the fixes of 2026-12-11
+  the counts are 1643 and 1644 where the seed draws are present, and 1634 and 1635 on a clean
+  checkout, which reads their geometry from `draw_geometry.json`. The GPU pass added about 160
   checks: every printed S22, S23 and S25 number against `results/nonmember_controls_20261210/` and
   `results/cifar_composition_neardup_20261210/`, including the handoff certificates, the
   tight-tolerance classes, and the thresholds at which each midpoint is a copy of both. It also

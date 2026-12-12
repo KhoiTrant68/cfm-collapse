@@ -9,11 +9,12 @@ number fails loudly instead of surviving a rewrite of the surrounding prose.
 
 Exits non-zero if any check fails, so it can be run before a submission build.
 
-    uv run python scripts/checks/verify_paper_numbers.py
+    PYTHONPATH=. uv run python scripts/checks/verify_paper_numbers.py
 """
 import csv
 import glob
 import gzip
+import hashlib
 import json
 import math
 import os
@@ -1068,7 +1069,7 @@ for _p in _P:
         _d = json.loads(pathlib.Path(f"results/cifar_composition_neardup_20261210/{_name}/pair_{_i}_{_j}_B1.json").read_text())
         check(f"S25: every source reaches a pair handoff ({_p['partner']}, {_name})", 1.0, float(all(h is not None for r in _d["rows"] for h in r["handoff"])), 0)
     _hb = json.loads(pathlib.Path(f"results/cifar_composition_neardup_20261210/handoff_bound_train{_p['partner']}/summary.json").read_text())["totals"]
-    for _grp in {k.split(":")[0] for k in _hb}:
+    for _grp in sorted({k.split(":")[0] for k in _hb}):
         check(f"S25: handoffs certified and agree ({_p['partner']}, {_grp})", _hb[f"{_grp}:handoffs"], _hb.get(f"{_grp}:certified_agree", -1), 0)
 _b0, _b1 = _P[0]["blend_scores"], _P[1]["blend_scores"]
 check("S25: pair 1 midpoint cosine to a", 0.98, round(_b0["cos_a"], 2), 1e-9)
@@ -1620,7 +1621,8 @@ check("tie forward ok for tau_f<=6, w<=w_c", 1.0, float(all(
     r["forward_ok"] for r in _ct if r["wfac"] <= 1.0 and r["tau_f"] <= 6 and r["tau_s"] == 1.0 and r["width"] > 1e-9)), 0)
 
 print("\nRevision 2026-12-09 (A panel 2026-12-08): per-seed counts, negative prompts, finite cutoff")
-_texA = pathlib.Path("paper_theory/main.tex").read_text(encoding="utf-8")
+# The source chosen by PAPER_A_TEX, so the conference run parses the conference version's tables.
+_texA = pathlib.Path(os.environ.get("PAPER_A_TEX", "paper_theory/main.tex")).read_text(encoding="utf-8")
 _R9 = pathlib.Path("results/paperA_rev_20261209")
 
 
@@ -1788,20 +1790,40 @@ for _s in (r"they end on average $0.70$ and $0.79$ of",
 # The exact label-noise field at the networks' cutoff eps = 1e-4 (App. app:kernel-protocol): a sample
 # t a_i + eps Z is off-support under the 1/3 criterion only if eps |Z - a_i| >= g/4, g the least
 # distance between two training images of the draw; with |a_i| <= A that needs |Z| >= g/(4 eps) - A.
-_gmin, _amax = [], []
-for _sd in range(3):
-    _X = np.load(f"results/paperA_e7_20261203/offsupport_sscd/cifar2000_seed{_sd}.npz")["X"].astype(np.float64)
+# g and A of each draw are in draw_geometry.json (scripts/theory/paperA_draw_geometry.py). The draws
+# themselves are gitignored (25 MB each), so they are measured again only where they are present.
+_E7 = pathlib.Path("results/paperA_e7_20261203/offsupport_sscd")
+_dgj = json.loads((_E7 / "draw_geometry.json").read_text(encoding="utf-8"))
+_dg = _dgj["draws"]
+check("draw_geometry.json covers seeds 0, 1, 2", 1.0,
+      float(all(type(r["seed"]) is int for r in _dg) and sorted(r["seed"] for r in _dg) == [0, 1, 2]), 0)
+_gmin = [r["g_min"] for r in _dg]
+_amax = [r["a_max"] for r in _dg]
+check("draw_geometry.json: overall g and A are those of the draws", 1.0,
+      float(bool(_dg) and _dgj["g_min"] == min(_gmin) and _dgj["a_max"] == max(_amax)), 0)
+for _r in _dg:
+    _p = _E7 / f"cifar2000_seed{_r['seed']}.npz"
+    if not _p.exists():
+        print(f"  --  {_p.name} absent (gitignored): g and A of seed {_r['seed']} as in draw_geometry.json")
+        continue
+    _z = np.load(_p)
+    _X, _idx = _z["X"], _z["idx"]
+    check(f"seed {_r['seed']} draw: the draw that draw_geometry.json describes", 1.0, float(
+        hashlib.sha256(np.ascontiguousarray(_X, dtype=np.float32).tobytes()).hexdigest() == _r["x_sha256"]
+        and hashlib.sha256(np.ascontiguousarray(_idx, dtype=np.int64).tobytes()).hexdigest() == _r["idx_sha256"]), 0)
+    _X = _X.astype(np.float64)
     _nx = np.einsum("ij,ij->i", _X, _X)
     _D = _nx[:, None] + _nx[None, :] - 2 * _X @ _X.T
     np.fill_diagonal(_D, np.inf)
-    _gmin.append(float(np.sqrt(max(_D.min(), 0))))
-    _amax.append(float(np.sqrt(_nx.max())))
-check("exact field at eps=1e-4: least image distance >= 7.24", 1.0, float(min(_gmin) >= 7.24), 0)
-check("exact field at eps=1e-4: max |a_i| <= 52", 1.0, float(max(_amax) <= 52), 0)
+    check(f"seed {_r['seed']} draw: least image distance g", _r["g_min"], float(np.sqrt(max(_D.min(), 0))), 1e-9)
+    check(f"seed {_r['seed']} draw: largest image norm A", _r["a_max"], float(np.sqrt(_nx.max())), 1e-9)
+# all(), not min()/max(), so that a NaN fails
+check("exact field at eps=1e-4: least image distance >= 7.24", 1.0, float(bool(_gmin) and all(g >= 7.24 for g in _gmin)), 0)
+check("exact field at eps=1e-4: max |a_i| <= 52", 1.0, float(bool(_amax) and all(a <= 52 for a in _amax)), 0)
 _u = 7.24 / (4 * 1e-4) - 52 - math.sqrt(3072)
 check("exact field at eps=1e-4: |Z| needed > 1.8e4", 1.0, float(7.24 / (4 * 1e-4) - 52 > 1.8e4), 0)
 check("exact field at eps=1e-4: Gaussian tail exp(-u^2/2) < exp(-1e8)", 1.0, float(_u ** 2 / 2 > 1e8), 0)
-for _s in (r"which has probability below $e^{-10^8}$ for", r"$|Z|>1.8\times10^4$", r"$g\ge7.24$"):
+for _s in (r"which has probability below $e^{-10^8}$ for", r"$|Z|>1.8\times10^4$", r"$g\ge7.24$", r"$|a_i|\le52$"):
     in_tex(_s)
 
 # Negative prompts on an unconditional base: Table tab:negprompt and the main-text numbers.
@@ -1812,10 +1834,11 @@ check("negprompt: every interval passed the pointwise check", 1.0,
           c["sink"] == (any(a < c["s_neg"] < b for a, b in _npd.get((c["B_pos"], c["B_neg"], c["s"]), [])))
           for c in _np["checks"] if (c["B_pos"], c["B_neg"], c["s"]) in _npd)), 0)
 _np_cols = ((2.0, 0.25), (2.0, 1.0), (3.0, 0.5))
-_n_np = 0
+_n_np, _np_seen = 0, set()
 for _cells in _table_rows("tab:negprompt"):
     _s = float(_cells[0].strip("$"))
     for (_bp, _bn), _c in zip(_np_cols, _cells[1:]):
+        _np_seen.add((_bp, _bn, _s))
         _iv = _npd[(_bp, _bn, _s)]
         if _c == "none":
             _good = _iv == []
@@ -1826,6 +1849,8 @@ for _cells in _table_rows("tab:negprompt"):
         if not _good:
             print(f"  BAD negprompt s={_s} B={_bp},{_bn}: paper={_c} file={_iv}")
 print(f"  negprompt cells checked: {_n_np}")
+check("negprompt: every row of the JSON is printed", 1.0,
+      float(set(_npd) <= _np_seen), 0)
 check("negprompt text: (3.41, 6.06) at s=0.91 (lo)", 3.41, _sig3(_npd[(2.0, 0.25, 0.91)][0][0]), 1e-9)
 check("negprompt text: (3.41, 6.06) at s=0.91 (hi)", 6.06, _sig3(_npd[(2.0, 0.25, 0.91)][0][1]), 1e-9)
 check("negprompt text: recipe s_neg=4 inside the s=0.91 interval", 1.0,
@@ -1919,10 +1944,11 @@ for _s in (r"Every cell agrees with $g_s$ at the zeros of $Q_s$ to the",
 # the heuristic of the appendix paragraph.
 _fc = json.loads((_R9 / "finite_cutoff_midpoint.json").read_text(encoding="utf-8"))["rows"]
 _fcd = {(round(r["h"], 3), r["eps"]): r for r in _fc}
-_n_fc, _h = 0, None
+_n_fc, _h, _fc_seen = 0, None, set()
 for _cells in _table_rows("tab:finite-cutoff"):
     _h = float(_cells[0].strip("$")) if _cells[0] else _h
     _e = 10.0 ** int(_cells[2].strip("$").replace("10^{", "").replace("}", ""))
+    _fc_seen.add((_h, _e))
     _r = _fcd[(_h, _e)]
     _vals = [float(_cells[k].strip("$")) for k in (3, 4, 5)]
     _want = [_r["x_star"], _r["fraction_within_0.05"], _r["estimate_2Phi(B eps)-1"]]
@@ -1931,6 +1957,7 @@ for _cells in _table_rows("tab:finite-cutoff"):
     if not _good:
         print(f"  BAD finite cutoff h={_h} eps={_e}: paper={_vals} file={_want}")
 print(f"  finite-cutoff rows checked: {_n_fc}")
+check("finite cutoff: every row of the JSON is printed", 1.0, float(set(_fcd) <= _fc_seen), 0)
 for (_hh, _ee), _txt in {(0.05, 1e-3): 0.32, (0.05, 1e-4): 0.033, (0.05, 1e-5): 0.0033,
                          (0.2, 1e-3): 0.017, (0.2, 1e-4): 0.0015, (0.2, 1e-5): 0.00013}.items():
     _v = _fcd[(_hh, _ee)]["fraction_within_0.05"]

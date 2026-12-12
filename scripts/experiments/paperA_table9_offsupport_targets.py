@@ -7,8 +7,8 @@ every per-sample quantity from the stored samples and the training draw alone an
   samples   endpoints_last of exp3_cifar_heff_h{4,6}_s{0,1,2}_ckpt_60000.npz (768 per network, float16 as
             stored, at eps = 1e-4; rows = the training index of each sample's condition);
   training  network seed s was trained on its own draw of 2000 CIFAR-10 images
-            (results/paperA_e7_20261203/offsupport_sscd/cifar2000_seed{s}.npz, written by
-            paperA_e7_offsupport_sscd.py from InpaintingProblem.create(seed=s));
+            (results/paperA_e7_20261203/offsupport_sscd/cifar2000_seed{s}.npz, the draw of
+            InpaintingProblem.create(seed=s), rebuilt by scripts/theory/paperA_draw_geometry.py --write-draws [--batches DIR]);
   d1, d2    nearest and second-nearest training image (pixel L2, [-1, 1] scale);
   K = 32    nearest training images of each sample (as the archived JSON records);
   d_mid     distance to the nearest midpoint (a_i + a_j)/2 over pairs of the K images;
