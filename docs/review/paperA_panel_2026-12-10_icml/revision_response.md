@@ -420,9 +420,11 @@ Before submitting, the revised passages were reviewed adversarially four times.
   - `r12_r2_text.patch`, with text approved by the author:
     - R12: a new paragraph of App. C.5, "Guidance that starts at a time t₀". For coefficients in a
       bounded set the fields are Lipschitz in x uniformly on [0, t₀], so the flow map to t₀ is
-      bi-Lipschitz. On [t₀, 1) the schedule agrees with one that Theorem 5.2(c) admits on [0, 1),
-      whose null exceptional set is carried onto the one at t₀ by the same kind of map, and its
-      preimage at time 0 is null. The A.1 item points to it.
+      bi-Lipschitz. On [t₀, 1) the field is that of the schedule w′ equal to 0 on [0, t₀) and to
+      the given schedule after, which Theorem 5.2(c) admits; its null exceptional set is carried
+      onto the one at t₀ by its bi-Lipschitz flow, and the preimage of that set at time 0 under the
+      given flow is null. The A.1 item points to it. (The last sentence was rewritten on 2026-12-12
+      to name w′; the argument is unchanged.)
     - R2: the h → 0 sentence of App. F.2 now says that {x₀ : |εx₀| = 0.05} is Gaussian-null and
       that the fraction tends to 2Φ(0.05/ε) − 1 by dominated convergence.
 
