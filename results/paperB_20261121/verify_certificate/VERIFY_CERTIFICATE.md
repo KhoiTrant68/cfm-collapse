@@ -191,7 +191,7 @@ Heun chain (Prop. heun(b), gamma = 0, endpoint anchor y1):
 | margin B_K/(d2/3): on median 2000 / second; off min | 0.74 / 0.31; 1.28 / 2.08 | 0.74 / 0.31; 1.28 / 2.08 |
 | T2 (g_a/4) | 134/284, 847/864; false 0/225, 0/38 | 134/284, 847/864; false 0/226 (endpoint-anchor lookup 0/225), 0/38 |
 | S, R, D certify the same samples | yes | True True True True |
-| B_K equals err(0.002) e^slack + omega and err(0.002) equals d1 | (not stated) | max rel dev 7.0e-16; median abs(err_last/d1 - 1) 1.2e-15 |
+| B_K equals err(0.002) e^slack + omega and err(0.002) equals d1 | (not stated) | max rel dev 8.5e-16; median abs(err_last/d1 - 1) 1.2e-15 |
 | Heun chain cert, 18 steps (2000 / second / first) | 0/499, 0/956, 2/959 | 0/499, 0/956, 2/959 |
 | Heun chain cert, 36 / 64 steps; violations | 946/960, 952/961; 0 | 946/960, 952/961; 0 |
 | Heun chain Wilson 36 / 64 | 97.6-99.1, 98.2-99.5 | [0.9757, 0.9913], [0.9823, 0.9951] |
