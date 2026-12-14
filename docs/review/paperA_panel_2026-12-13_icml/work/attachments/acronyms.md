@@ -1,0 +1,101 @@
+### Acronym check (advisory; no reply needed)
+Coverage: body (partial)
+Not in this input: English abstract, Chinese abstract.
+Not checked:
+- Body, line 8682: ROS2 (the initials before its parentheses do not spell it)
+- Body, line 8737: BQ (the initials before its parentheses do not spell it)
+
+| Scope | Line | Rule | Acronym | Uses |
+|---|---|---|---|---|
+| Body | 34 | Not defined | MLP | 7 |
+| Body | 66 | Not defined | CIFAR | 29 |
+| Body | 290 | Not defined | AND | 3 |
+| Body | 439 | Not defined | PN | 36 |
+| Body | 695 | Not defined | DL | 2 |
+| Body | 708 | Not defined | PL | 72 |
+| Body | 968 | Not defined | SSCD | 10 |
+| Body | 1010 | Not defined | RK4 | 17 |
+| Body | 1027 | Not defined | AI | 2 |
+| Body | 1107 | Not defined | ETH | 1 |
+| Body | 1117 | Defined again | ICML | 11 |
+| Body | 1156 | Not defined | USENIX | 1 |
+| Body | 1163 | Not defined | CVF | 3 |
+| Body | 1163 | Not defined | IEEE | 4 |
+| Body | 1174 | Defined again | ICLR | 11 |
+| Body | 1211 | Defined again | CVPR | 3 |
+| Body | 1215 | Not defined | MCMC | 2 |
+| Body | 1215 | Defined again | ICML | 11 |
+| Body | 1228 | Defined again | ICML | 11 |
+| Body | 1231 | Defined again | ICLR | 11 |
+| Body | 1240 | Defined again | ICML | 11 |
+| Body | 1261 | Defined again | ICLR | 11 |
+| Body | 1268 | Not defined | NJ | 1 |
+| Body | 1309 | Defined again | ICLR | 11 |
+| Body | 1312 | Not defined | PDE | 1 |
+| Body | 1325 | Defined again | ICLR | 11 |
+| Body | 1341 | Defined again | ECCV | 2 |
+| Body | 1343 | Not defined | CADS | 1 |
+| Body | 1345 | Defined again | ICLR | 11 |
+| Body | 1349 | Defined again | ICLR | 11 |
+| Body | 1363 | Defined again | ICML | 11 |
+| Body | 1373 | Defined again | ICLR | 11 |
+| Body | 1380 | Defined again | ICML | 11 |
+| Body | 1399 | Defined again | CVPR | 3 |
+| Body | 1413 | Defined again | ICLR | 11 |
+| Body | 1416 | Not defined | ODE | 9 |
+| Body | 1416 | Defined again | ICML | 11 |
+| Body | 1424 | Defined again | ICLR | 11 |
+| Body | 1428 | Defined again | ICML | 11 |
+| Body | 1733 | Not defined | GPU | 3 |
+| Body | 1733 | Not defined | NVIDIA | 1 |
+| Body | 1734 | Not defined | CUDA | 3 |
+| Body | 1735 | Not defined | CPU | 3 |
+| Body | 1757 | Not defined | LAION | 3 |
+| Body | 1881 | Not defined | OR | 1 |
+| Body | 2673 | Not defined | DTi | 2 |
+| Body | 2972 | Not defined | EhU | 1 |
+| Body | 3674 | Not defined | HT | 3 |
+| Body | 3674 | Not defined | ZT | 5 |
+| Body | 3720 | Not defined | CFM | 6 |
+| Body | 3779 | Not defined | FM | 1 |
+| Body | 3821 | Not defined | SDE | 1 |
+| Body | 3908 | Not defined | DKL | 7 |
+| Body | 4136 | Not defined | RLet | 1 |
+| Body | 4206 | Not defined | BL | 1 |
+| Body | 4358 | Not defined | KL | 2 |
+| Body | 4423 | Not defined | CovQ | 1 |
+| Body | 4724 | Not defined | XR | 1 |
+| Body | 5793 | Not defined | LSODA | 2 |
+| Body | 5817 | Not defined | tPL | 1 |
+| Body | 6016 | Not defined | DA | 10 |
+| Body | 6027 | Not defined | rDA | 1 |
+| Body | 6222 | Not defined | CN | 10 |
+| Body | 6382 | Not defined | DQ | 1 |
+| Body | 6398 | Not defined | kDQ | 2 |
+| Body | 6406 | Not defined | CK | 5 |
+| Body | 6428 | Not defined | kDEk | 1 |
+| Body | 6428 | Not defined | kDRk | 1 |
+| Body | 6526 | Not defined | BR0 | 5 |
+| Body | 6584 | Not defined | wIL | 1 |
+| Body | 6631 | Not defined | IL | 8 |
+| Body | 6723 | Not defined | PK | 1 |
+| Body | 6730 | Not defined | RK | 1 |
+| Body | 7083 | Not defined | CS | 7 |
+| Body | 7088 | Not defined | PCS | 1 |
+| Body | 7092 | Not defined | CO | 2 |
+| Body | 7097 | Not defined | kCO | 1 |
+| Body | 7097 | Not defined | kCS | 1 |
+| Body | 7105 | Not defined | DF | 7 |
+| Body | 7105 | Not defined | NF | 8 |
+| Body | 7110 | Not defined | DF2 | 1 |
+| Body | 7343 | Not defined | LR | 2 |
+| Body | 7619 | Not defined | SiLU | 1 |
+| Body | 7627 | Not defined | DDPM | 1 |
+| Body | 7969 | Not defined | DOP853 | 1 |
+| Body | 8115 | Not defined | LIMIT | 2 |
+| Body | 8139 | Not defined | PrN | 1 |
+| Body | 8361 | Not defined | RS | 2 |
+| Body | 8368 | Not defined | RS2 | 1 |
+| Body | 8433 | Not defined | LF | 1 |
+| Body | 8436 | Not defined | PLF | 1 |
+| Body | 9288 | Not defined | README | 1 |

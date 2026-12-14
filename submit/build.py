@@ -16,6 +16,8 @@ Targets (each written to submit/<name>/, PDF copied to submit/pdf/<name>.pdf):
              results/ folders they read (no checkpoints or logs) and a README to run them.
              supp_A ships submit/pdf/A_icml.pdf as extended_version.pdf, so it needs A_icml and
              A_icml_conf built from the current sources (it checks their numbering concordance)
+  A_restyle_icml_conf, B_restyle_neurips  restyled drafts of A_icml_conf and B_neurips from
+             paper_restyle/A_icml and paper_restyle/B_neurips; built only when named
 
 Every package gets: comments stripped (arXiv publishes the source), unused files pruned,
 a clean latexmk build, and a leak scan of the sources and of the PDF text. The comments
@@ -185,6 +187,12 @@ TARGETS = {
     # main.tex stays the full source for A_tmlr, A_arxiv, A_iclr and A_icml.
     "A_icml_conf": {"src": "paper_theory", "main": "main_conf.tex", "edit": edit_icml,
                     "anon": True, "zip": False},
+    # Restyled drafts in paper_restyle/ (copies of the sources above, rewritten in a new style); they
+    # are built only on request, not by the default run, and supp_A/supp_B never read them.
+    "A_restyle_icml_conf": {"src": "paper_restyle/A_icml", "main": "main_conf.tex", "edit": edit_icml,
+                            "anon": True, "zip": False},
+    "B_restyle_neurips": {"src": "paper_restyle/B_neurips", "edit": edit_neurips, "anon": True,
+                          "zip": False},
     "A_iclr_conf": {"src": "paper_theory", "main": "main_conf.tex", "edit": edit_iclr,
                     "anon": True, "zip": False},
 }
@@ -1305,7 +1313,9 @@ def open_notes():
 # A_iclr_conf/A_iclr) already built.
 ALL_TARGETS = ["A_icml_conf", "A_iclr_conf", "A_icml", "A_iclr", "A_tmlr", "A_arxiv",
                "B_neurips", "B_tmlr", "B_iclr", "supp_A", "supp_B"]
-assert set(ALL_TARGETS) == set(TARGETS) | {"supp_A", "supp_B"}, "ALL_TARGETS is out of date"
+# Built only when named on the command line.
+ON_REQUEST = ["A_restyle_icml_conf", "B_restyle_neurips"]
+assert set(ALL_TARGETS) | set(ON_REQUEST) == set(TARGETS) | {"supp_A", "supp_B"}, "ALL_TARGETS is out of date"
 
 
 def main(argv):

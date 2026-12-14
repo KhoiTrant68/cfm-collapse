@@ -944,10 +944,11 @@ for _h, _k, _fr in ((4, 389, 0.169), (6, 622, 0.270)):
     check(f"SSCD second pass h={_h} off fraction", _fr, round(_n / _N, 3), 1e-9)
 check("SSCD second pass cutoff 1e-4", 1e-4, _sscd["cutoff_eps"], 0)
 check("R11: exact RK4 arm used for all six (stability product > 0)", 1.0, float(min(d["exact_rk4_max_beta_trcov_dtau"] for d in _s10runs) > 0), 0)
-for _s in (r"with values in $(-1,0)$ arbitrarily close to $t=1$ without", r"only for our own networks", r"of a second integration", r"at the same step",
+for _s in (r"with values in $(-1,0)$ arbitrarily close to $t=1$ without", r"only for our own networks",
+           *((r"most still copy one image under",) if "main_conf" in os.environ.get("PAPER_A_TEX", "") else (r"of a second integration", r"at the same step")),
            r"which we separate", r"cosine above $0.5$ to a pair average and higher than to"):
     in_tex(_s)
-for _s in (r"doubling the networks' step moves", r"of its samples is off-support at $\eps=10^{-4}$ for any of the six networks",
+for _s in (r"doubling the networks' step moves", r"of its samples fails the ratio test at $\eps=10^{-4}$ for any of the six networks",
            r"samples have the same nearest training image at both steps", r"fractions $0.169$ and $0.270$" if "main_conf" in os.environ.get("PAPER_A_TEX", "") else r"a fraction $0.169$ against $0.168$"):
     in_tex(_s)
 # --- Panel 2026-12-10, S22/S23: non-member controls (scripts/experiments/nonmember_controls.py) ---
@@ -1013,28 +1014,29 @@ check("S23: test nearer | 0.5 floor max", 0.300, _r3(max(_tn)), 1e-9)
 for _d, _k in zip(_draws, (23, 20, 19)):
     check("S23: test images clearing the 0.608 floor", _k, _d["c=q0.99"]["nearer_given_floor_among_off"]["n"], 0)
     check("S23: of those, nearer the pair average", 0, _d["c=q0.99"]["nearer_given_floor_among_off"]["k"], 0)
-for _s in (r"contrast comes from the floor: $0.645$ and $0.641$ of the off-support samples clear it, against",
-           r"$0.007$ to $0.008$ of the off-support test images, and of those that clear it $0.263$",
+for _s in (r"contrast comes from the floor: $0.645$ and $0.641$ of the ratio-test failures clear it, against",
+           r"$0.007$ to $0.008$ of the test images that fail the ratio test, and of those that clear it $0.263$",
            r"($[0.212,0.321]$) and $0.266$ ($[0.225,0.311]$) of the samples and $0.197$ to $0.300$ of the test",
            r"At $0.608$, $23$, $20$ and $19$ test images",
            r"clear the floor and none of them is nearer the pair average than either endpoint, against $0.235$ and $0.251$ of",
            r"so few test images do not support a comparison",
-           r"against $0.007$ to $0.029$ and $0.13$ to $0.37$ of the off-support",
+           r"against $0.007$ to $0.029$ and $0.13$ to $0.37$ of the ratio-test",
            r"Wilson intervals, which treat them as independent, may be too narrow",
-           r"memorisation test calls all but $1$, $0$ and $2$ of them off-support",
+           r"ratio test fails all but $1$, $0$ and $2$ of them",
            r"each completed by adding one image to a training draw"):
     in_tex(_s)
 check("S23: test near midpoint 1/2 (all draws)", 0, sum(d["near_midpoint_1/2_among_off"]["k"] for d in _draws), 0)
 check("S23: test near hull 1/3 (all draws)", 1, sum(d["near_hull_1/3_among_off"]["k"] for d in _draws), 0)
 check("S23: off-support test images (all draws)", 29997, sum(d["off_support"]["k"] for d in _draws), 0)
-for _s in (r"so failing it does not make an", r"(median nearest distance $20.6$ to $20.7$) than the off-support samples ($6.5$ and $6.7$)",
+for _s in (r"so failing it does not make an", r"(median nearest distance $20.6$ to $20.7$) than the ratio-test failures ($6.5$ and $6.7$)",
            r"$0.048$ ($95\%$ Wilson interval $[0.040,0.058]$; by", r"seed $0.036$ to $0.061$)", r"$0.049$ to $0.083$)", r"$0.074$ ($[0.064,0.086]$) and $0.116$",
-           r"$17$ and $24$ of the off-support test images ($0.0014$ to $0.0024$)", r"$0.455$ to $0.465$ of the test images",
+           r"$17$ and $24$ of the test images that fail the ratio test ($0.0014$ to $0.0024$)", r"$0.455$ to $0.465$ of the test images",
            r"$0.290$ ($[0.248,0.337]$) and $0.318$ ($[0.283,0.356]$)", r"and $1$ of $29997$",
-           r"against $0.002$ of held-out images" if "main_conf" in os.environ.get("PAPER_A_TEX", "") else r"against $0.002$ and $0$ of held-out"):
+           # 2026-12-14 (panel R45): Section 7 reports the conditional rates instead of the held-out contrast.
+           *(() if "main_conf" in os.environ.get("PAPER_A_TEX", "") else (r"($0.263$ and $0.266$ against $0.197$ to $0.300$), so this does not show two-record composites",))):
     in_tex(_s)
-if "main_conf" not in os.environ.get("PAPER_A_TEX", ""):
-    in_tex(r"($0.46$) than of the off-support samples ($0.29$ and $0.32$)")
+in_tex(r"($0.46$) than ratio-test failures ($0.29$ and $0.32$) are nearer a pair average than either image,")
+in_tex(r"similar shares are ($0.263$ and" + "\n" + r"$0.266$ against $0.197$ to $0.300$)")
 # --- Panel 2026-12-10, S25: exact composite at a near-duplicate pair (scripts/experiments/cifar_neardup_composition.py) ---
 _nd = json.loads(pathlib.Path("results/cifar_composition_neardup_20261210/summary.json").read_text())
 check("S25: draw's most similar SSCD pair 1491/1514", 1.0, float(_nd["draw_most_similar_pair"]["pair"] == [1491, 1514]), 0)
@@ -1133,8 +1135,8 @@ for _f in sorted(pathlib.Path("results/s10_cifar_transfer_20261108").glob("*/per
     _rd = max(_rd, float(np.max(np.abs(_z[f"learned_d1_{_k}"].astype(np.float64) - _e) / _e)))
 check("S10 final error = d1 within 0.2%", 1.0, float(_rd <= 0.002), 0)
 for s in (r"leaves $0.168$ of the samples at $h=4$ and $0.276$ at $h=6$ outside" + "\n"
-          + (r"the memorisation test of Section~\ref{sec:intervention-tests}" if "main_conf" in os.environ.get("PAPER_A_TEX", "")
-             else r"a nearest-neighbour memorisation test (nearest image more than $\tfrac13$ as far as the second"),
+          + (r"the ratio test of Section~\ref{sec:intervention-tests}" if "main_conf" in os.environ.get("PAPER_A_TEX", "")
+             else r"the nearest-neighbour ratio test (nearest image more than $\tfrac13$ as far as the second"),
           r"three seeds, $0.012$ and $0.008$; the population values are $0.010$ and $0.006$", r"at most $0.006$", r"$6.2$--$7.1$", r"$2.5$--$2.9$",
           r"AUC $0.985$ at $h=4$ and", r"median $1.08$ at $h=0$", r"within $0.2\%$ for every sample",
           r"$7.2$--$8.0$ against", r"AUC $0.97$ and $0.95$ at $h=4$ and $6$ by" + "\n" + r"$t\approx0.53$"):
@@ -1652,7 +1654,7 @@ _ps = _psj["rows"]
 _psd = {(r["target"], r["w"], r["column"]): r for r in _ps}
 _ps_cols = ("velocity", "velocity, oracle", "data", "data, oracle")
 _tgt = {r"two atoms, $B=1$: midpoint": "two atoms, B=1: midpoint", r"two atoms, $B=2$: midpoint": "two atoms, B=2: midpoint",
-        r"two atoms, $B=3$: midpoint": "two atoms, B=3: midpoint", r"triangle, $B=2$: centre": "triangle, B=2: centre",
+        r"two atoms, $B=3$: midpoint": "two atoms, B=3: midpoint", r"triangle, $\kappa=2$: centre": "triangle, B=2: centre",
         "triangle: edge midpoints": "triangle: edge midpoints"}
 _n_ps, _t = 0, None
 for _cells in _table_rows("tab:learned-perseed"):
@@ -1731,7 +1733,9 @@ check("follow: exact triangle 2w_c same sources", 283, _psd[("triangle, B=2: cen
 check("follow: triangle overshoot 112/2048 printed as 0.055", 0.055, round(112 / 2048, 3), 0)
 for _s in (r"data predictors end within $0.029$ of the exact",
            r"on the triangle except one seed at $5w_c$ ($0.055$",
-           r"at $B=3$ seed~$0$ leaves the midpoint empty up to $5w_c$ and seeds~$1$ and~$4$ just above $w_c$",
+           (r"over), but not at $B=3$ (Table~\ref{tab:learned-perseed})" if "main_conf" in os.environ.get("PAPER_A_TEX", "")
+            else r"at $B=3$ seed~$0$ leaves the midpoint empty up to $5w_c$ and seeds~$1$ and~$4$ just above $w_c$"),
+           r"leaves the midpoint empty up to $5w_c$",
            r"put $0.048$ of their sources at the midpoint at $w=0$",
            r"within $0.018$ on the triangle except in one seed at $5w_c$",
            r"$24$ sources ($0.012$) of the exact count in every seed",
@@ -1759,7 +1763,7 @@ for _line in _lctab.splitlines():
         _full[(_cfg, _cells[1], _r)] = _c
 _tmain, _n2 = None, 0
 _tcfg = {"two atoms, $B=1$: midpoint": "B=1", "two atoms, $B=2$: midpoint": "B=2",
-         "two atoms, $B=3$: midpoint": "B=3", "triangle, $B=2$: centre": "tri"}
+         "two atoms, $B=3$: midpoint": "B=3", r"triangle, $\kappa=2$: centre": "tri"}
 for _cells in _table_rows("tab:learned-main", tex):
     _c0 = _cells[0].replace(r"\ificml", "").replace(r"\else", "").strip()
     if _c0.startswith("triangle: edge"):
@@ -1786,8 +1790,9 @@ for _r, _m, _sd in (("2", 0.16, 0.06), ("5", 0.70, 0.26), ("10", 0.79, 0.38)):
 _offx = _bm["learned_edge_counts"]["summary"]["cfm_x_s"]["off_atoms_and_centre_0.1_at_eps_1e-5_mean_sd"]["2"]
 check("triangle data-predicting net off atoms/centre 2w_c mean", 0.16, round(_offx[0], 2), 1e-9)
 check("triangle data-predicting net off atoms/centre 2w_c sd", 0.16, round(_offx[1], 2), 1e-9)
-for _s in (r"they end on average $0.70$ and $0.79$ of",
-           r"$0.16\pm0.06$, $0.70\pm0.26$ and $0.79\pm0.38$"):
+# 2026-12-14: the conference version gives the triangle numbers only in the appendix.
+for _s in ((() if "main_conf" in os.environ.get("PAPER_A_TEX", "") else (r"they end on average $0.70$ and $0.79$ of",))
+           + (r"$0.16\pm0.06$, $0.70\pm0.26$ and $0.79\pm0.38$",)):
     in_tex(_s)
 
 # The exact label-noise field at the networks' cutoff eps = 1e-4 (App. app:kernel-protocol): a sample
@@ -1973,5 +1978,91 @@ check("finite cutoff h=0.05: x* within 5% of B eps", 1.0, float(max(
 check("finite cutoff h=0.2: fraction below 2Phi(B eps)-1", 1.0, float(all(
     r["fraction_within_0.05"] < r["estimate_2Phi(B eps)-1"] for r in _fc if abs(r["h"] - 0.2) < 1e-12)), 0)
 
+# 2026-12-14 (panel 2026-12-13, items 31-34): near-threshold table, perturbation rows,
+# the sampling of the signed combinations, and the edge-midpoint mass in the Table spectral caption.
+print("\npanel 2026-12-13 items 31-34")
+for _B in (1.0, 2.0, 3.0):
+    _row = "%d & " % _B + " & ".join("%.4f" % _tsr[(_B, d)] for d in (0.3, 0.1, 0.03, 0.01, 0.003, 0.001, 0.0003))
+    in_tex(_row)
+_tc = {r["name"]: r for r in json.loads(pathlib.Path("results/theory_composition_20261019/summary.json").read_text())["rows"]}
+for _n, _v in (("symmetric_B2_w1", 0.891), ("weights_0.6_0.4", 0.742), ("unequal_log_odds", 0.781),
+               ("nonuniform_unconditional", 0.863), ("all_three", 0.711)):
+    check(f"perturbation {_n} (3 d.p.)", _v, round(_tc[_n]["basin_probability"], 3), 1e-9)
+check("all_three config", 1.0, float(_tc["all_three"]["lam"] == [0.55, 0.45] and _tc["all_three"]["B"] == [2.2, -1.8]
+                                      and _tc["all_three"]["B_u"] == -0.2), 0)
+in_tex(r"$\lambda=(0.55,0.45)$, $(B_1,B_2)=(2.2,-1.8)$ and $B_u=-0.2$ together give $0.711$")
+import numpy as _np
+_G = _np.linspace(-30.0, 30.0, 24001) + 0.5 * 60.0 / 24000
+_rng = _np.random.default_rng(0); _cnt = [0, 0, 0, 0, 0]
+for _ in range(4000):
+    _K = int(_rng.integers(2, 6)); _Bs = _np.sort(_rng.uniform(-4, 4, _K))
+    _c = _rng.normal(size=_K) * _rng.uniform(0.5, 6)
+    if abs(_c.sum()) < 0.2:
+        _cnt[4] += 1; continue
+    _c = _c / _c.sum(); _cnt[0] += 1
+    _F = (_c[:, None] * _np.tanh(_G[None] + _Bs[:, None])).sum(0)
+    _h = bool(((_F[:-1] > 0) & (_F[1:] < 0)).any()); _neg = bool((_c[1:-1] < 0).any())
+    _cnt[1] += _h; _cnt[2] += _neg; _cnt[3] += _neg and not _h
+for _lab, _v, _i in (("tested", 3841, 0), ("with F'<0 profile", 143, 1), ("subtract an intermediate", 1583, 2),
+                     ("intermediate, no profile", 1440, 3), ("discarded", 159, 4)):
+    check(f"signed combinations: {_lab}", _v, _cnt[_i], 0)
+_sg = json.loads(pathlib.Path("results/theory_signed_combinations_20261121/summary.json").read_text())["random_test"]
+check("signed combinations: JSON tested/hits", 1.0, float(_sg["tested"] == 3841 and _sg["with_attracting_profile"] == 143), 0)
+in_tex(r"take a further $0.409$ and $0.294$ of the mass at $2$ and $5\,w_c$ ($32768$ sources)")
+
+print("Per-record exposure (App. A.1, items 41-42)")
+_ex = json.loads(pathlib.Path("results/paperA_exposure_20261214/summary.json").read_text(encoding="utf-8"))
+for _h, _vals in (("4", (0.194, 0.930, 1.000)), ("5", (0.057, 0.497, 0.998)), ("6", (0.024, 0.148, 0.934))):
+    _a = _ex["h"][_h]["at_48"]
+    for _k, _v in zip(("min", "median", "max"), _vals):
+        check(f"h={_h} self-weight {_k} (48 conditions)", _v, round(_a["self_weight"][_k], 3), 1e-9)
+    check(f"h={_h} largest weight = self-weight at all 48", 48, _a["self_is_max"], 0)
+    check(f"h={_h} mean n_eff reproduces Table", {"4": 2.6, "5": 16.4, "6": 74.9}[_h], _a["n_eff"]["mean"], 2e-2)
+for _h, _md, _mx in (("4", 1, 4), ("6", 5, 29)):
+    _q = _ex["h"][_h]["at_48"]["queries_for_half_self"]
+    check(f"h={_h} queries for 1/2: median", _md, _q["median"], 0)
+    check(f"h={_h} queries for 1/2: max", _mx, _q["max"], 0)
+check("all-label median self-weight h=4", 0.933, round(_ex["h"]["4"]["all_N"]["self_weight"]["median"], 3), 1e-9)
+check("all-label median self-weight h=6", 0.151, round(_ex["h"]["6"]["all_N"]["self_weight"]["median"], 3), 1e-9)
+check("hull vertices certified", 2000, _ex["hull_vertices"]["certified"], 0)
+check("smallest vertex margin (x1e5)", 2.2, round(_ex["hull_vertices"]["smallest_certified_margin"] * 1e5, 1), 1e-9)
+for _s in (r"$1.000$ at $h=4$, $0.057$, $0.497$ and $0.998$ at $h=5$, and $0.024$, $0.148$ and $0.934$",
+           r"needs $1$ query at $h=4$ and $5$ at $h=6$, and the", r"worst $4$ and $29$",
+           r"median probability $0.93$ at $h=4$ and $0.15$ at $h=6$", "median\nself-weight is $0.933$ at $h=4$ and $0.151$ at $h=6$",
+           r"$2.2\times10^{-5}$ in double precision", r"as all $2000$ labels of our CIFAR-10 draw are"):
+    in_tex(_s)
+
+# --- Panel 2026-12-13, item 44: Carlini et al. (2023, Section 5.1) criterion (scripts/experiments/paperA_carlini_criterion.py) ---
+print("Carlini et al. Section 5.1 criterion (App. F.1, item 44)")
+_cc = json.loads(pathlib.Path("results/paperA_carlini_20261214/summary.json").read_text(encoding="utf-8"))
+check("delta at 1% of test images", 1.273, round(_cc["delta"]["0.01"], 3), 1e-9)
+check("delta at 0.1% of test images", 0.899, round(_cc["delta"]["0.001"], 3), 1e-9)
+for _h, _all1, _off1, _all01, _off01, _lo, _hi in (("4", 0.973, 0.841, 0.930, 0.584, 274, 325), ("6", 0.963, 0.862, 0.883, 0.566, 422, 460)):
+    _r = _cc["samples"][_h]
+    check(f"h={_h} n samples", 2304, _r["n"], 0)
+    check(f"h={_h} extracted of all at 1%", _all1, round(_r["delta_0.01"]["extracted_of_all"]["share"], 3), 1e-9)
+    check(f"h={_h} extracted among failures at 1%", _off1, round(_r["delta_0.01"]["extracted_among_off"]["share"], 3), 1e-9)
+    check(f"h={_h} extracted of all at 0.1%", _all01, round(_r["delta_0.001"]["extracted_of_all"]["share"], 3), 1e-9)
+    check(f"h={_h} extracted among failures at 0.1%", _off01, round(_r["delta_0.001"]["extracted_among_off"]["share"], 3), 1e-9)
+    for _q in ("0.01", "0.001"):
+        check(f"h={_h} every passing sample extracted at {_q}", 1.0, _r[f"delta_{_q}"]["extracted_among_on"]["share"], 0)
+    check(f"h={_h} passing samples below 100/147", 1.0, float(_r["max_l_on"] <= 100 / 147), 0)
+    _u = [_r["per_seed"][f"seed{_s}"]["unique_images_0.01"] for _s in (0, 1, 2)]
+    check(f"h={_h} distinct images min", _lo, min(_u), 0)
+    check(f"h={_h} distinct images max", _hi, max(_u), 0)
+def _wil(k, n, z=1.959964):
+    p = k / n; d = 1 + z * z / n; c = (p + z * z / (2 * n)) / d; e = z * (p * (1 - p) / n + z * z / (4 * n * n)) ** 0.5 / d
+    return round(c - e, 3), round(c + e, 3)
+for _h, _iv in (("4", (0.966, 0.979)), ("6", (0.954, 0.970))):
+    for _b, _x in zip(("lower", "upper"), _wil(_cc["samples"][_h]["delta_0.01"]["extracted_of_all"]["k"], 2304)):
+        check(f"h={_h} Wilson {_b} at 1%", _iv[_b == "upper"], _x, 1e-9)
+for _s in (r"$\delta=1.273$ flags $1\%$ of them and $\delta=0.899$ flags", r"criterion value of at most $\tfrac13\cdot\tfrac{100}{49}<0.69$",
+           r"At $\delta=1.273$, $0.973$ ($95\%$ Wilson interval" + "\n" + r"$[0.966,0.979]$; $h=4$) and $0.963$ ($[0.954,0.970]$; $h=6$) of all $2304$ samples are extractions,",
+           r"including $0.841$ and $0.862$ of the ratio-test failures. At $\delta=0.899$ the shares are $0.930$",
+           r"and $0.883$ of all samples and $0.584$ and $0.566$ of the failures.",
+           r"reproduce $274$ to $325$ distinct training images at $h=4$ and $422$ to $460$ at",
+           r"report $1280$ extracted images, $2.5\%$ of CIFAR-10, among", r"\label{tab:criteria}",
+           r"not the canary exposure of" + "\n" + r"\citet{carlini2019secret}"):
+    in_tex(_s)
 print(f"\n{ok} checks passed, {fail} failed")
 raise SystemExit(1 if fail else 0)

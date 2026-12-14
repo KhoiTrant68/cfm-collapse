@@ -12,7 +12,7 @@ output = velocity or data, input = plain (x, t, y) or with the rescaled coordina
 
 with the triangle runs under the *_2d_* directories. Each point is one configuration (two atoms of
 Theorem thm:composition with B = 1 or B = 2, or the triangle of Section sec:intervention-tests with
-B = 2) at one guidance strength w/w_c: horizontally the exact probability that the composite ends at
+kappa = 2) at one guidance strength w/w_c: horizontally the exact probability that the composite ends at
 the midpoint (the centre of the triangle) under N(0, I), E4 of results/learned_composition_20261021/
 exact/summary.json and the centre fraction of results/learned_composition_2d_20261021/exact/
 exact.json; vertically the learned occupancy, the fraction of the 2048 shared sources within
@@ -48,7 +48,7 @@ EXACT = COLORS["exact"]
 PANELS = (("cfm_v", "Velocity", ""), ("cfm_x", "Data prediction", ""),
           ("cfm_v_s", "Velocity", ""), ("cfm_x_s", "Data prediction", ""))
 CONFIGS = (("B1", "two atoms, $B=1$", "o", 4.0), ("B2", "two atoms, $B=2$", "s", 3.6),
-           ("tri", "triangle, $B=2$", "^", 4.4))
+           ("tri", "triangle, $\kappa=2$", "^", 4.4))
 
 
 def root_of(variant: str, cfg: str) -> Path:
