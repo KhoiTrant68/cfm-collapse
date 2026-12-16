@@ -1,0 +1,1027 @@
+% =====================================================================
+% Chương 00. Bối cảnh: mô hình sinh, flow matching và chuyện học thuộc
+% Nguồn: Bài A (paper_theory/main.tex) Mục 1--3 và Phụ lục (Fact exact, Lemma lem:wellposed,
+% lem:mixture-coupling, apx:comparison); Bài B (paper_mechanism/main.tex) Mục 1--2.
+% =====================================================================
+\section{Bối cảnh: mô hình sinh, flow matching và chuyện học thuộc}
+\label{ch:00}
+
+Chương này đặt nền cho cả ghi chú. Ta trả lời bốn câu hỏi theo thứ tự: một mô hình sinh làm gì
+(Mục~\ref{ch00:sec-gen}); flow matching học cái gì và vì sao ``cái tốt nhất có thể học được'' lại là
+một kỳ vọng có điều kiện (Mục~\ref{ch00:sec-fm}); khi có nhãn và các ``núm vặn'' lúc lấy mẫu thì
+trường vận tốc trông thế nào (Mục~\ref{ch00:sec-cond} và~\ref{ch00:sec-knobs}); và hai bài nghiên
+cứu hỏi gì về hiện tượng mô hình trả lại đúng dữ liệu train, tức \emph{học thuộc} (memorization)
+(Mục~\ref{ch00:sec-mem}--\ref{ch00:sec-B}). Cuối chương là bản đồ đọc và bài tập.
+
+Hai bài được gọi tắt như sau.
+\begin{itemize}[nosep]
+\item \textbf{Bài A}: \emph{Which Interventions Keep the Exact Conditional Flow on Its Training
+  Set?} (tệp \texttt{paper\_theory/main.tex}, bản mở rộng đầy đủ). Bài lý thuyết.
+\item \textbf{Bài B}: \emph{Copying or Just Converging? A Held-Out Test for Memorisation in
+  Diffusion Samplers} (tệp \texttt{paper\_mechanism/main.tex}). Bài chủ yếu là thực nghiệm, kèm
+  phần lý thuyết hỗ trợ.
+\end{itemize}
+Hai bài độc lập với nhau; ghi chú dùng chung ký hiệu vì cả hai cùng xuất phát từ một thiết lập.
+
+% =====================================================================
+\subsection{Mô hình sinh là gì}
+\label{ch00:sec-gen}
+
+\paragraph{Bài toán.} Ta có $N$ mẫu $a_1,\dots,a_N\in\R^d$ (ví dụ ảnh màu $32\times32$ của
+CIFAR-10, khi đó $d=3\cdot32\cdot32=3072$), được xem như lấy từ một phân phối chưa biết $\rho$ trên
+$\R^d$. Một \emph{mô hình sinh} (generative model) là một thủ tục máy tính, nhận vào các mẫu đó, và
+sau khi ``huấn luyện'' (training) thì có thể sinh ra các mẫu mới, với hy vọng phân phối của chúng
+gần $\rho$. Ta không cần (và thường không có) công thức mật độ của $\rho$; ta chỉ cần \emph{lấy mẫu}
+được.
+
+\paragraph{Lấy mẫu bằng vận chuyển.} Các mô hình hiện đại mà hai bài xét (diffusion, flow matching)
+đều làm như sau. Chọn một phân phối nguồn dễ lấy mẫu, ở đây luôn là
+\[
+\pi_0=\N(0,I_d),
+\]
+rồi tìm một trường vector phụ thuộc thời gian $v:\R^d\times[0,1)\to\R^d$ sao cho nếu
+$x_0\sim\pi_0$ và
+\begin{equation}
+\dot x_t=v(x_t,t),\qquad t\in[0,1),
+\label{ch00:eq-ode}
+\end{equation}
+thì phân phối của $x_t$ khi $t\uparrow1$ xấp xỉ $\rho$. Ký hiệu $\Phi_t$ là \emph{ánh xạ flow}
+(flow map) $x_0\mapsto x_t$. Phân phối của $x_t$ là \emph{đẩy tiến} (push-forward)
+$(\Phi_t)_\#\pi_0$, định nghĩa bởi $((\Phi_t)_\#\pi_0)(A)=\pi_0(\Phi_t^{-1}(A))$, hay tương đương
+$\int\varphi\,d(\Phi_t)_\#\pi_0=\int\varphi(\Phi_t(x))\,\pi_0(dx)$ với mọi $\varphi$ bị chặn liên tục.
+Mỗi lần ``sinh một ảnh'' là: rút một vector Gauss $x_0$ (trong AI gọi là \emph{latent} hay
+\emph{nhiễu}), rồi giải ODE~\eqref{ch00:eq-ode} bằng một sơ đồ số (Euler, Heun, \dots) đến gần
+$t=1$. Bộ giải ODE này gọi là \emph{bộ lấy mẫu} (sampler). Ở đây sampler là \emph{tất định}
+(deterministic): cùng $x_0$ thì cùng ảnh ra. Cả hai bài đều chỉ xét sampler tất định
+\paperref{A, Mục~1, ``All concern the deterministic flow''}.
+
+\paragraph{Trường được học bằng mạng neural.} Trong thực tế $v$ là một \emph{mạng neural}
+$v_\theta$, tức là một hàm tham số hóa bởi một vector $\theta$ rất nhiều chiều, và $\theta$ được
+chọn bằng cách cực tiểu một hàm mất mát (loss) bằng gradient ngẫu nhiên. Với flow matching, hàm mất
+mát là một bài toán \emph{hồi quy bình phương tối thiểu} (Mục~\ref{ch00:sec-fm}). Mạng học được gọi
+là \emph{trường đã học} (learned field); nghiệm đúng của bài toán hồi quy gọi là \emph{trường chính
+xác} (exact field).
+
+\paragraph{Cái bẫy: phân phối thực nghiệm.} Mô hình không thấy $\rho$, nó chỉ thấy $N$ mẫu. Mọi kỳ
+vọng trong hàm mất mát thực ra lấy theo \emph{phân phối thực nghiệm}
+\[
+\rhohat_X=\frac1N\sum_{i=1}^N\delta_{a_i}.
+\]
+Nếu bài toán hồi quy được giải \emph{đúng tuyệt đối}, flow sẽ vận chuyển $\pi_0$ tới đúng
+$\rhohat_X$, nghĩa là mỗi ảnh sinh ra là \emph{một ảnh train} (ta sẽ thấy điều này ở
+Mục~\ref{ch00:sec-fm}). Đây là gốc của câu hỏi học thuộc.
+
+\begin{intuition}
+Hãy hình dung $\pi_0$ là một đám bụi mịn, và ODE là một cơn gió thổi bụi trong khoảng thời gian
+$[0,1]$. Mô hình sinh là việc thiết kế cơn gió sao cho cuối cùng bụi đọng thành hình dạng của
+$\rho$. Nhưng ta chỉ biết $\rho$ qua $N$ hạt mẫu, nên ``cơn gió tốt nhất theo dữ liệu'' sẽ dồn hết
+bụi về đúng $N$ điểm đó. Một mô hình \emph{khái quát hóa} (generalize) tốt là mô hình \emph{không}
+làm được điều tốt nhất ấy, theo một cách có ích.
+\end{intuition}
+
+% =====================================================================
+\subsection{Từ diffusion đến flow matching}
+\label{ch00:sec-fm}
+
+\subsubsection{Diffusion, nói ngắn gọn}
+
+\begin{addednote}
+Đoạn này là bối cảnh chung của lĩnh vực, không phải nội dung của hai bài. Một \emph{mô hình
+khuếch tán} (diffusion model) cộng dần nhiễu Gauss vào ảnh: ở mức nhiễu $\sigma$, trạng thái là
+$x=a+\sigma z$ với $a$ là ảnh sạch, $z\sim\N(0,I_d)$. Với $\sigma$ rất lớn, $x/\sigma$ gần như là
+nhiễu thuần. Mạng được huấn luyện như một \emph{bộ khử nhiễu} (denoiser) $D_\theta(x;\sigma)$: nhận
+ảnh nhiễu $x$ và mức nhiễu $\sigma$, đoán ảnh sạch $a$, bằng hồi quy bình phương. Để sinh ảnh, ta đi
+ngược: bắt đầu từ nhiễu ở $\sigma$ lớn và giải một ODE (gọi là probability-flow ODE) giảm dần
+$\sigma$ về $0$, mỗi bước gọi denoiser một lần. Bài B dùng đúng loại mô hình này (EDM của Karras và
+cộng sự, 2022), với sampler tất định gọi $D_\theta$ một lần ở mỗi mức trong $18$ mức nhiễu từ
+$\sigma=80$ xuống $0.002$ \paperref{B, chú thích Hình \lbl{fig:overview}}.
+\end{addednote}
+
+Flow matching \paperref{A, Mục~1: Lipman và cộng sự; Albergo và Vanden-Eijnden; Liu, Gong và Liu;
+Albergo, Boffi và Vanden-Eijnden} thay ``mức nhiễu $\sigma$'' bằng một \emph{thời gian}
+$t\in[0,1]$ và học trực tiếp \emph{vận tốc} thay vì denoiser. Hai cách nhìn tương đương nhau qua một
+phép đổi biến chính xác, mà bài A ghi ở phụ lục \paperref{A, Phụ lục \lbl{apx:comparison}}: với
+\[
+y=x/t,\qquad \varsigma=\eps/t,\qquad \eps:=1-t,
+\]
+ODE của flow matching trở thành probability-flow ODE của phương trình nhiệt
+$dy/d\varsigma=-\varsigma\nabla\log p_\varsigma(y)$, trong đó $\varsigma$ đóng vai mức nhiễu.
+Ngược lại $t=1/(1+\varsigma)$; bài B dùng đúng trục $t=1/(1+\sigma)$ để đặt các mức nhiễu của EDM
+lên trục thời gian của flow matching \paperref{B, Mục~2, đoạn ``Hybrid samplers''}. Bài A cũng ghi
+rằng quá trình ``variance-preserving'' $x_t=\alpha_tx_0+\sigma_tz$ của latent diffusion quy về cùng
+phương trình đó trong biến $y=x/\alpha_t$, $\varsigma=\sigma_t/\alpha_t$ \paperref{A, Mục~1, đoạn
+``What this means in practice'', và Phụ lục \lbl{apx:comparison}}. Vì vậy, dù ta viết mọi thứ theo
+ngôn ngữ flow matching, các kết luận về trường chính xác áp dụng được cho sampler tất định của
+diffusion.
+
+\subsubsection{Đường nội suy tuyến tính}
+
+Thiết lập sau đây là của bài A \paperref{A, Mục~3 \lbl{sec:setup}} (bài B dùng đúng thiết lập này
+\paperref{B, Mục \lbl{sec:theory}}). Với vector, $|\cdot|$ là chuẩn Euclid; với vector ngẫu nhiên,
+$\Var$ là phương sai toàn phần $\tr\Cov$.
+
+\begin{definition}[Luật lấy mẫu khi huấn luyện; \paperref{A, \lbl{eq:sampling}}]
+\label{ch00:def-sampling}
+Cố định tập train $\D=\{(x^i,y^i)\}_{i=1}^N$ với $x^i\in\R^d$, $y^i\in\R^k$; gọi $a_i:=x^i$ là các
+\emph{nguyên tử} (atoms). Rút độc lập
+\[
+I\sim\mathrm{Unif}\{1,\dots,N\},\qquad X_0\sim\pi_0=\N(0,I_d),\qquad t\sim\mathrm{Unif}(0,1),
+\]
+và đặt $X_1=a_I$, $Y=y^I$. \emph{Đường nội suy} (interpolant) là
+\begin{equation}
+X_t=(1-t)X_0+tX_1=\eps X_0+tX_1,\qquad\eps:=1-t,
+\label{ch00:eq-interp}
+\end{equation}
+với \emph{đích hồi quy} (regression target) $U=X_1-X_0$.
+\end{definition}
+
+$U$ chính là vận tốc $\frac{d}{dt}X_t$ dọc đoạn thẳng nối điểm nhiễu $X_0$ với điểm dữ liệu
+$X_1$. Ta gọi $\eps=1-t$ là \emph{thời gian còn lại}; gần cuối, $\eps\to0$.
+
+\begin{intuition}
+Mỗi cặp (nhiễu $X_0$, ảnh $X_1$) cho một đoạn thẳng trong không-thời gian, đi với vận tốc
+không đổi $X_1-X_0$. Nếu biết trước $X_1$ thì việc đi từ $X_0$ tới $X_1$ là tầm thường. Cái khó: lúc
+sinh, ta chỉ đang đứng ở một điểm $x$ tại thời điểm $t$ và \emph{không biết} mình thuộc đoạn thẳng
+nào. Qua điểm $(x,t)$ có thể có nhiều đoạn thẳng (Hình~\ref{ch00:fig-paths}, trái). Trường vận tốc
+tốt nhất phải ``bỏ phiếu'' giữa các đoạn ấy: nó lấy \emph{trung bình} các vận tốc của các đoạn đi
+qua $(x,t)$, có trọng số theo khả năng mỗi đoạn đi qua đó. Kết quả là các quỹ đạo của trường trung
+bình không cắt nhau (Hình~\ref{ch00:fig-paths}, phải), dù các đoạn thẳng thì cắt nhau.
+\end{intuition}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[x=5.2cm,y=1.35cm]
+  % trái: các đoạn nội suy
+  \draw[->] (0,-2.3) -- (1.08,-2.3) node[right] {$t$};
+  \draw[->] (0,-2.3) -- (0,2.4) node[above] {$x$};
+  \foreach \y in {-2,-1,0,1,2} \draw (0,\y) -- (-0.015,\y) node[left] {\scriptsize$\y$};
+  \draw (1,-2.3) -- (1,-2.36) node[below] {\scriptsize$1$};
+  \foreach \xz/\a in {-2/-1,-1.2/1,-0.6/-1,-0.2/1,0.2/-1,0.6/1,1.2/-1,2/1}
+     \draw[exact!80!black,thick] (0,\xz) -- (1,\a);
+  \fill[net] (1,1) circle (1.6pt) node[right] {\scriptsize$a_2=1$};
+  \fill[net] (1,-1) circle (1.6pt) node[right] {\scriptsize$a_1=-1$};
+  \node[font=\small] at (0.55,2.85) {đoạn nội suy $X_t=\eps X_0+tX_1$};
+\end{tikzpicture}
+\hspace{0.5cm}
+\begin{tikzpicture}
+\begin{axis}[width=7.2cm,height=6.1cm,xmin=0,xmax=1.02,ymin=-2.3,ymax=2.3,
+  xlabel={$t$},ylabel={$x_t$},title={\small quỹ đạo của trường chính xác},
+  tick label style={font=\scriptsize},label style={font=\small},
+  traj/.style={blend,thick,no markers}]
+\addplot[traj] coordinates {(0.000,-2.000) (0.050,-1.903) (0.100,-1.811) (0.150,-1.726) (0.200,-1.649) (0.250,-1.579) (0.300,-1.519) (0.350,-1.467) (0.400,-1.422) (0.450,-1.382) (0.500,-1.346) (0.550,-1.311) (0.600,-1.276) (0.650,-1.242) (0.700,-1.207) (0.750,-1.173) (0.800,-1.138) (0.850,-1.104) (0.900,-1.069) (0.930,-1.048) (0.950,-1.035) (0.970,-1.021) (0.980,-1.014) (0.990,-1.007) (0.995,-1.003) (0.999,-1.001)};
+\addplot[traj] coordinates {(0.000,-1.200) (0.050,-1.142) (0.100,-1.087) (0.150,-1.036) (0.200,-0.990) (0.250,-0.950) (0.300,-0.917) (0.350,-0.892) (0.400,-0.877) (0.450,-0.871) (0.500,-0.874) (0.550,-0.883) (0.600,-0.895) (0.650,-0.908) (0.700,-0.922) (0.750,-0.935) (0.800,-0.948) (0.850,-0.961) (0.900,-0.974) (0.930,-0.982) (0.950,-0.987) (0.970,-0.992) (0.980,-0.995) (0.990,-0.997) (0.995,-0.999) (0.999,-1.000)};
+\addplot[traj] coordinates {(0.000,-0.600) (0.050,-0.571) (0.100,-0.543) (0.150,-0.518) (0.200,-0.495) (0.250,-0.476) (0.300,-0.460) (0.350,-0.450) (0.400,-0.446) (0.450,-0.453) (0.500,-0.472) (0.550,-0.506) (0.600,-0.553) (0.650,-0.607) (0.700,-0.663) (0.750,-0.720) (0.800,-0.776) (0.850,-0.832) (0.900,-0.888) (0.930,-0.921) (0.950,-0.944) (0.970,-0.966) (0.980,-0.978) (0.990,-0.989) (0.995,-0.994) (0.999,-0.999)};
+\addplot[traj] coordinates {(0.000,-0.200) (0.050,-0.190) (0.100,-0.181) (0.150,-0.173) (0.200,-0.165) (0.250,-0.159) (0.300,-0.153) (0.350,-0.150) (0.400,-0.150) (0.450,-0.153) (0.500,-0.164) (0.550,-0.186) (0.600,-0.230) (0.650,-0.304) (0.700,-0.400) (0.750,-0.500) (0.800,-0.600) (0.850,-0.700) (0.900,-0.800) (0.930,-0.860) (0.950,-0.900) (0.970,-0.940) (0.980,-0.960) (0.990,-0.980) (0.995,-0.990) (0.999,-0.998)};
+\addplot[traj] coordinates {(0.000,0.200) (0.050,0.190) (0.100,0.181) (0.150,0.173) (0.200,0.165) (0.250,0.159) (0.300,0.153) (0.350,0.150) (0.400,0.150) (0.450,0.153) (0.500,0.164) (0.550,0.186) (0.600,0.230) (0.650,0.304) (0.700,0.400) (0.750,0.500) (0.800,0.600) (0.850,0.700) (0.900,0.800) (0.930,0.860) (0.950,0.900) (0.970,0.940) (0.980,0.960) (0.990,0.980) (0.995,0.990) (0.999,0.998)};
+\addplot[traj] coordinates {(0.000,0.600) (0.050,0.571) (0.100,0.543) (0.150,0.518) (0.200,0.495) (0.250,0.476) (0.300,0.460) (0.350,0.450) (0.400,0.446) (0.450,0.453) (0.500,0.472) (0.550,0.506) (0.600,0.553) (0.650,0.607) (0.700,0.663) (0.750,0.720) (0.800,0.776) (0.850,0.832) (0.900,0.888) (0.930,0.921) (0.950,0.944) (0.970,0.966) (0.980,0.978) (0.990,0.989) (0.995,0.994) (0.999,0.999)};
+\addplot[traj] coordinates {(0.000,1.200) (0.050,1.142) (0.100,1.087) (0.150,1.036) (0.200,0.990) (0.250,0.950) (0.300,0.917) (0.350,0.892) (0.400,0.877) (0.450,0.871) (0.500,0.874) (0.550,0.883) (0.600,0.895) (0.650,0.908) (0.700,0.922) (0.750,0.935) (0.800,0.948) (0.850,0.961) (0.900,0.974) (0.930,0.982) (0.950,0.987) (0.970,0.992) (0.980,0.995) (0.990,0.997) (0.995,0.999) (0.999,1.000)};
+\addplot[traj] coordinates {(0.000,2.000) (0.050,1.903) (0.100,1.811) (0.150,1.726) (0.200,1.649) (0.250,1.579) (0.300,1.519) (0.350,1.467) (0.400,1.422) (0.450,1.382) (0.500,1.346) (0.550,1.311) (0.600,1.276) (0.650,1.242) (0.700,1.207) (0.750,1.173) (0.800,1.138) (0.850,1.104) (0.900,1.069) (0.930,1.048) (0.950,1.035) (0.970,1.021) (0.980,1.014) (0.990,1.007) (0.995,1.003) (0.999,1.001)};
+\addplot[black,dashed,thin] coordinates {(0,0) (1,0)};
+\end{axis}
+\end{tikzpicture}
+\caption{Dữ liệu là hai điểm $a_1=-1$, $a_2=1$ trên $\R$ (Ví dụ~\ref{ch00:ex-two-points}). Trái:
+tám đoạn nội suy ứng với tám điểm nhiễu $X_0$, mỗi đoạn gắn ngẫu nhiên với một nguyên tử; các đoạn
+cắt nhau. Phải: quỹ đạo của trường chính xác $\dot x=(\tanh(tx/\eps^2)-x)/\eps$ từ cùng tám điểm
+xuất phát; chúng không cắt nhau, quỹ đạo với $x_0>0$ về $1$, với $x_0<0$ về $-1$, và $x_0=0$ đứng
+yên tại $0$. Hình phải do người soạn ghi chú tính số (bộ giải ODE với sai số tương đối $10^{-10}$),
+không có trong bài.}
+\label{ch00:fig-paths}
+\end{figure}
+
+\subsubsection{Hàm mục tiêu và trường tối ưu}
+
+Trước hết ta bỏ qua nhãn (sẽ thêm ở Mục~\ref{ch00:sec-cond}). Hàm mục tiêu flow matching
+\emph{không điều kiện} là
+\begin{equation}
+L(v)=\E\bigl[\,|U-v(X_t,t)|^2\,\bigr],
+\label{ch00:eq-loss-unc}
+\end{equation}
+cực tiểu trên các trường $v$ \emph{bình phương khả tích}, tức là $\E|v(X_t,t)|^2<\infty$. Bài A
+viết luôn dạng có nhãn $L_h$ (Mục~\ref{ch00:sec-cond}); mệnh đề sau là trường hợp đặc biệt bỏ nhãn,
+mà chính bài ghi là ``áp dụng nguyên văn với $\mathcal G=\sigma(X_t,t)$''
+\paperref{A, chứng minh Mệnh đề \lbl{prop:uncond}, Bước~1}.
+
+\paragraph{Nhắc lại: kỳ vọng có điều kiện.} Cho $(\Omega,\mathcal F,\Prob)$, một $\sigma$-đại số
+con $\mathcal G\subseteq\mathcal F$ và biến ngẫu nhiên $U\in L^2$ (giá trị trong $\R^d$). Kỳ vọng có
+điều kiện $m=\E[U\mid\mathcal G]$ là biến ngẫu nhiên (duy nhất hầu chắc chắn) thỏa: $m$ đo được
+theo $\mathcal G$, và $\E[\langle U-m,Z\rangle]=0$ với mọi $Z$ đo được theo $\mathcal G$ và bình
+phương khả tích. Các tính chất dùng dưới đây là chuẩn:
+\begin{enumerate}[label=(E\arabic*),nosep]
+\item \emph{(Tháp)} $\E\bigl[\E[W\mid\mathcal G]\bigr]=\E[W]$ với mọi $W$ khả tích.
+\item \emph{(Rút cái đã biết ra ngoài)} Nếu $Z$ đo được theo $\mathcal G$ và $\langle W,Z\rangle$
+  khả tích thì $\E[\langle W,Z\rangle\mid\mathcal G]=\langle\E[W\mid\mathcal G],Z\rangle$.
+\item \emph{(Jensen)} $|\E[U\mid\mathcal G]|^2\le\E[|U|^2\mid\mathcal G]$, nên $m\in L^2$.
+\end{enumerate}
+Khi $\mathcal G=\sigma(X_t,t)$, theo bổ đề Doob--Dynkin mọi biến đo được theo $\mathcal G$ có dạng
+$g(X_t,t)$ với $g$ đo được Borel; đặc biệt $m=v^\star(X_t,t)$ cho một hàm $v^\star$, và ta viết
+$v^\star(x,t)=\E[U\mid X_t=x,t]$.
+
+\begin{proposition}[Chiếu $L^2$; \paperref{A, Fact~\lbl{fact:exact}(a)}]
+\label{ch00:prop-projection}
+Đặt $\mathcal G=\sigma(X_t,t,\widetilde Y)$ (trong trường hợp không điều kiện, $\mathcal
+G=\sigma(X_t,t)$). Với mọi trường bình phương khả tích $v$,
+\begin{equation}
+L_h(v)=\E\bigl[\Var(U\mid X_t,t,\widetilde Y)\bigr]
++\E\,\bigl|v-\E[U\mid X_t,t,\widetilde Y]\bigr|^2 .
+\label{ch00:eq-projection}
+\end{equation}
+Do đó cực tiểu, duy nhất hầu khắp nơi, là $\vstar(x,t,y)=\E[U\mid X_t=x,t,\widetilde Y=y]$, và
+$\inf_vL_h=\E[\Var(U\mid X_t,t,\widetilde Y)]$.
+\end{proposition}
+
+Ở đây $\Var(U\mid\mathcal G)=\E[|U-m|^2\mid\mathcal G]$ là phương sai toàn phần có điều kiện, và
+trong số hạng thứ hai $v$ là viết tắt của $v(X_t,t,\widetilde Y)$.
+
+\begin{proof}
+Ta đi theo lộ trình chứng minh của bài \paperref{A, Phụ lục \lbl{apx:pf-projection}}.
+
+\pfstep{Thiết lập.} Đặt $m=\E[U\mid\mathcal G]$ và $V=v(X_t,t,\widetilde Y)$.
+
+\pfstep{Bước 1 (mọi số hạng bình phương khả tích).} $X_1=a_I$ nhận hữu hạn giá trị nên bị chặn:
+$|X_1|\le\max_i|a_i|$. $X_0$ là Gauss nên $\E|X_0|^2=d<\infty$. Từ $|U|^2\le2|X_1|^2+2|X_0|^2$ suy
+ra $\E|U|^2<\infty$. Theo (E3) và (E1), $\E|m|^2\le\E\,\E[|U|^2\mid\mathcal G]=\E|U|^2<\infty$. Còn
+$V$ đo được theo $\mathcal G$ (vì là hàm đo được của $(X_t,t,\widetilde Y)$) và bình phương khả tích
+theo giả thiết.
+
+\pfstep{Bước 2 (khai triển bình phương).} Viết $U-V=(U-m)+(m-V)$. Khi đó
+\[
+|U-V|^2=|U-m|^2+|m-V|^2+2\langle U-m,\,m-V\rangle .
+\]
+Mỗi số hạng khả tích: hai số hạng đầu theo Bước~1, số hạng chéo theo Cauchy--Schwarz,
+$\E|\langle U-m,m-V\rangle|\le(\E|U-m|^2)^{1/2}(\E|m-V|^2)^{1/2}<\infty$. Lấy kỳ vọng:
+\[
+L_h(v)=\E|U-m|^2+\E|m-V|^2+2\,\E\langle U-m,\,m-V\rangle .
+\]
+
+\pfstep{Bước 3 (số hạng đầu là phương sai có điều kiện trung bình).} Theo (E1),
+$\E|U-m|^2=\E\bigl[\E[|U-m|^2\mid\mathcal G]\bigr]=\E[\Var(U\mid\mathcal G)]$.
+
+\pfstep{Bước 4 (số hạng chéo bằng $0$).} Biến $Z:=m-V$ đo được theo $\mathcal G$. Theo (E1) rồi (E2),
+\[
+\E\langle U-m,Z\rangle=\E\bigl[\E[\langle U-m,Z\rangle\mid\mathcal G]\bigr]
+=\E\bigl\langle\E[U-m\mid\mathcal G],\,Z\bigr\rangle=0,
+\]
+vì $\E[U-m\mid\mathcal G]=m-m=0$.
+
+\pfstep{Kết luận.} Ghép Bước 2--4 được~\eqref{ch00:eq-projection}. Số hạng đầu không phụ thuộc
+$v$; số hạng thứ hai $\ge0$ và bằng $0$ khi và chỉ khi $V=m$ hầu chắc chắn, tức
+$v(x,t,y)=\vstar(x,t,y)$ với hầu hết $(x,t,y)$ theo luật của $(X_t,t,\widetilde Y)$. Vậy $L_h$ đạt
+cực tiểu đúng tại $v=\vstar$ (hầu khắp nơi), với giá trị nhỏ nhất $\E[\Var(U\mid\mathcal G)]$.
+\end{proof}
+
+\begin{remark}[Duy nhất ``hầu khắp nơi'' và phiên bản liên tục]
+Cực tiểu chỉ duy nhất theo luật của $(X_t,t,\widetilde Y)$. Bài A nhận xét: với $h>0$ bộ ba này
+có mật độ dương nên ``hầu khắp nơi'' nghĩa là hầu khắp nơi theo Lebesgue; với $h=0$ nhãn chỉ nhận các
+giá trị $y^i$. Bài luôn dùng \emph{phiên bản liên tục tường minh} của $\vstar$, và mọi trường tường
+minh trong bài đều Lipschitz địa phương trên $\R^d\times[0,1)$, nên flow của chúng xác định tốt
+\paperref{A, đoạn sau Fact~\lbl{fact:exact}; Bổ đề \lbl{lem:wellposed}}.
+\end{remark}
+
+\begin{intuition}
+Mệnh đề~\ref{ch00:prop-projection} là định lý Pythagore trong không gian Hilbert $L^2(\Omega)$:
+$\E[U\mid\mathcal G]$ là hình chiếu trực giao của $U$ lên không gian con đóng $L^2(\mathcal G)$ các
+biến đo được theo $\mathcal G$. Sai số của bất kỳ $V\in L^2(\mathcal G)$ tách thành ``phần không thể
+giảm'' (khoảng cách từ $U$ tới không gian con) cộng ``khoảng cách từ $V$ tới hình chiếu''. Vì thế
+hồi quy bình phương cho ra \emph{trung bình} chứ không phải trung vị hay mode. Và vì $\D$ hữu hạn,
+trung bình ấy có \emph{công thức đóng}: đây là điểm then chốt của cả hai bài.
+\end{intuition}
+
+\subsubsection{Ví dụ: hai điểm trên đường thẳng}
+
+\begin{example}[Trường chính xác khi dữ liệu là $\{-1,1\}$]
+\label{ch00:ex-two-points}
+Lấy $d=1$, $N=2$, $a_1=-1$, $a_2=1$, không nhãn. Ta tính $v^\star(x,t)=\E[U\mid X_t=x,t]$ với
+$t<1$, theo đúng ba bước mà bài A dùng cho trường hợp tổng quát \paperref{A, Bổ đề
+\lbl{lem:cov}, \lbl{lem:mixture-coupling}; Mệnh đề \lbl{prop:uncond}}.
+
+\pfstep{Bước 1 (mật độ của $X_t$ khi biết $I$).} Khi $I=i$, $X_t=\eps X_0+ta_i$ là ảnh affine của
+$X_0\sim\N(0,1)$, nên có mật độ
+\[
+p(x\mid I=i,t)=\frac1\eps\,\pi_0\Bigl(\frac{x-ta_i}{\eps}\Bigr)
+=\frac1{\eps\sqrt{2\pi}}\exp\Bigl(-\frac{(x-ta_i)^2}{2\eps^2}\Bigr).
+\]
+
+\pfstep{Bước 2 (Bayes).} Vì $\Prob(I=i)=\tfrac12$, hệ số $\tfrac12\cdot\eps^{-1}(2\pi)^{-1/2}$ giản
+ước:
+\[
+q_i(x,t):=\Prob(I=i\mid X_t=x,t)=\frac{\exp(-(x-ta_i)^2/2\eps^2)}{\sum_j\exp(-(x-ta_j)^2/2\eps^2)} .
+\]
+Khai triển $(x-ta_i)^2=x^2-2txa_i+t^2a_i^2$ và dùng $a_i^2=1$ cho cả hai $i$: các số hạng $x^2$ và
+$t^2$ giản ước, còn lại $q_i\propto\exp(txa_i/\eps^2)$. Đặt
+\[
+\zeta:=\frac{tx}{\eps^2}.
+\]
+Thì $q_2=e^{\zeta}/(e^{\zeta}+e^{-\zeta})$, $q_1=e^{-\zeta}/(e^{\zeta}+e^{-\zeta})$, và \emph{kỳ vọng
+hậu nghiệm} (posterior mean) của điểm dữ liệu là
+\[
+m(x,t):=\E[X_1\mid X_t=x,t]=q_2\cdot1+q_1\cdot(-1)=\tanh\zeta=\tanh\Bigl(\frac{tx}{\eps^2}\Bigr).
+\]
+
+\pfstep{Bước 3 (vận tốc).} Trên biến cố $\{I=i,\ X_t=x\}$ ta có $X_0=(x-ta_i)/\eps$, nên
+\[
+U=X_1-X_0=a_i-\frac{x-ta_i}{\eps}=\frac{\eps a_i-x+ta_i}{\eps}=\frac{a_i-x}{\eps}.
+\]
+Lấy kỳ vọng theo hậu nghiệm của $I$:
+\begin{equation}
+v^\star(x,t)=\sum_iq_i(x,t)\,\frac{a_i-x}{\eps}=\frac{m(x,t)-x}{\eps}
+=\frac{\tanh(tx/\eps^2)-x}{\eps}.
+\label{ch00:eq-two-point-field}
+\end{equation}
+\end{example}
+
+\paragraph{Con số.} Tại $t=0.5$, $x=0.2$: $\eps=0.5$, $\zeta=0.5\cdot0.2/0.25=0.4$,
+$m=\tanh0.4\approx0.37995$, $v^\star\approx(0.37995-0.2)/0.5\approx0.35990$. Tại $t=0.8$, $x=0.1$:
+$\eps=0.2$, $\zeta=0.8\cdot0.1/0.04=2$, $m=\tanh2\approx0.96403$, $v^\star\approx4.32014$. Cùng một
+độ lệch nhỏ khỏi $0$, nhưng càng gần $t=1$ thì $m$ càng ``chọn dứt khoát'' một nguyên tử và vận tốc
+càng lớn (cỡ $1/\eps$). Hình~\ref{ch00:fig-tanh} vẽ $m(\cdot,t)$ ở ba thời điểm. (Đã kiểm bằng số:
+công thức $\tanh$ khớp với trung bình có trọng số Bayes tính trực tiếp.)
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=8.5cm,height=5.2cm,xmin=-1.5,xmax=1.5,ymin=-1.1,ymax=1.1,
+  xlabel={$x$},ylabel={$m(x,t)$},legend pos=south east,legend style={font=\scriptsize},
+  tick label style={font=\scriptsize},label style={font=\small}]
+\addplot[exact,thick] coordinates {(-1.50,-0.4372) (-1.40,-0.4116) (-1.30,-0.3853) (-1.20,-0.3584) (-1.10,-0.3308) (-1.00,-0.3027) (-0.90,-0.2741) (-0.80,-0.2449) (-0.70,-0.2153) (-0.60,-0.1853) (-0.50,-0.1550) (-0.40,-0.1244) (-0.30,-0.0935) (-0.20,-0.0624) (-0.10,-0.0312) (0.00,0.0000) (0.10,0.0312) (0.20,0.0624) (0.30,0.0935) (0.40,0.1244) (0.50,0.1550) (0.60,0.1853) (0.70,0.2153) (0.80,0.2449) (0.90,0.2741) (1.00,0.3027) (1.10,0.3308) (1.20,0.3584) (1.30,0.3853) (1.40,0.4116) (1.50,0.4372)};
+\addlegendentry{$t=0.2$}
+\addplot[blend,thick] coordinates {(-1.50,-0.9951) (-1.40,-0.9926) (-1.30,-0.9890) (-1.20,-0.9837) (-1.10,-0.9757) (-1.00,-0.9640) (-0.90,-0.9468) (-0.80,-0.9217) (-0.70,-0.8854) (-0.60,-0.8337) (-0.50,-0.7616) (-0.45,-0.7163) (-0.40,-0.6640) (-0.35,-0.6044) (-0.30,-0.5370) (-0.25,-0.4621) (-0.20,-0.3799) (-0.15,-0.2913) (-0.10,-0.1974) (-0.05,-0.0997) (0.00,0.0000) (0.05,0.0997) (0.10,0.1974) (0.15,0.2913) (0.20,0.3799) (0.25,0.4621) (0.30,0.5370) (0.35,0.6044) (0.40,0.6640) (0.45,0.7163) (0.50,0.7616) (0.60,0.8337) (0.70,0.8854) (0.80,0.9217) (0.90,0.9468) (1.00,0.9640) (1.10,0.9757) (1.20,0.9837) (1.30,0.9890) (1.40,0.9926) (1.50,0.9951)};
+\addlegendentry{$t=0.5$}
+\addplot[net,thick] coordinates {(-1.50,-1.0000) (-0.30,-1.0000) (-0.25,-0.9999) (-0.20,-0.9993) (-0.15,-0.9951) (-0.10,-0.9640) (-0.075,-0.9051) (-0.05,-0.7616) (-0.025,-0.4621) (0.00,0.0000) (0.025,0.4621) (0.05,0.7616) (0.075,0.9051) (0.10,0.9640) (0.15,0.9951) (0.20,0.9993) (0.25,0.9999) (0.30,1.0000) (1.50,1.0000)};
+\addlegendentry{$t=0.8$}
+\end{axis}
+\end{tikzpicture}
+\caption{Kỳ vọng hậu nghiệm $m(x,t)=\tanh(tx/\eps^2)$ của Ví dụ~\ref{ch00:ex-two-points}. Khi
+$t\uparrow1$, ``nhiệt độ ngược'' $t/\eps^2$ tăng vô hạn và $m$ tiến tới hàm dấu: trường chính xác
+gần cuối gần như luôn chỉ thẳng vào nguyên tử gần nhất.}
+\label{ch00:fig-tanh}
+\end{figure}
+
+\begin{addednote}
+\emph{Kiểm tra số của Mệnh đề~\ref{ch00:prop-projection} trên Ví dụ~\ref{ch00:ex-two-points}.} Với
+$4\cdot10^6$ mẫu Monte Carlo của $(I,X_0,t)$ (ba hạt giống ngẫu nhiên), mất mát của
+$v^\star$ trong~\eqref{ch00:eq-two-point-field} là khoảng $1.02$, trong khi $\E|U|^2=\E X_1^2+\E
+X_0^2=2$ (mất mát của trường $v\equiv0$). Giá trị $1.02$ khớp (trong sai số Monte Carlo) với
+$\E[\Var(U\mid X_t,t)]$ tính theo công thức $\Var(U\mid X_t=x,t)=(1-m^2)/\eps^2$ (Bài
+tập~\ref{ch00:exr-variance}). Mất mát nhỏ nhất \emph{dương}: biết $(X_t,t)$ vẫn không biết chắc
+$U$. Điều này khớp với bài A: mất mát không điều kiện dương khi có hai nguyên tử khác nhau
+\paperref{A, Mệnh đề \lbl{prop:uncond}}.
+\end{addednote}
+
+\paragraph{Quỹ đạo.} Vì $m(0,t)=0$ nên $x\equiv0$ là một nghiệm của
+$\dot x=v^\star(x,t)$. Trường~\eqref{ch00:eq-two-point-field} trơn trên $\R\times[0,1)$, nên theo
+định lý tồn tại duy nhất nghiệm (Picard--Lindelöf) hai quỹ đạo không thể gặp nhau trước $t=1$: quỹ
+đạo xuất phát từ $x_0>0$ luôn dương, từ $x_0<0$ luôn âm. Bài A chứng minh rằng quỹ đạo từ $x_0>0$
+hội tụ về $a_2=1$ và từ $x_0<0$ về $a_1=-1$; tập ngoại lệ là siêu phẳng $\{x_0=0\}$ \paperref{A,
+Ví dụ \lbl{ex:hyperplane}, với $p=(\tfrac12,\tfrac12)$, $\nu=(a_1-a_2)/2$}. Vậy phân phối điểm
+cuối là $\tfrac12\delta_{-1}+\tfrac12\delta_1=\rhohat_X$: flow chính xác \emph{trả lại đúng dữ
+liệu train}. Hình~\ref{ch00:fig-paths} (phải) minh họa.
+
+\subsubsection{Điều kiện cứng: trường chỉ thẳng vào một ảnh}
+
+Nếu nhãn xác định duy nhất ví dụ (Mục~\ref{ch00:sec-cond}), thì biết nhãn $y^i$ là biết $I=i$, và
+hậu nghiệm của $I$ là khối lượng một điểm. Bài A ghi:
+
+\begin{proposition}[Điều kiện cứng; \paperref{A, Fact~\lbl{fact:exact}(b)}]
+\label{ch00:prop-hard}
+Với $h=0$ và nhãn train $y^i$: (i) $v_0^\star(x,t,y^i)=(a_i-x)/\eps$ với $t<1$; (ii) $\inf_vL_0(v)=0$;
+(iii) ODE $\dot x_t=(a_i-x_t)/\eps$ có nghiệm tường minh $x_t=\eps x_0+ta_i$, nên $x_t\to a_i$ với
+\emph{mọi} $x_0$; (iv) $p_1^{(0)}(\cdot\mid y^i)=\delta_{a_i}$, do đó
+$\Cov[p_1^{(0)}(\cdot\mid y^i)]=0$.
+\end{proposition}
+
+\begin{proof}
+\pfstep{Bước 1 ((i) và (ii)).} Theo Giả thiết~\ref{ch00:as-standing}(iii) dưới đây, biến cố
+$\{Y=y^i\}$ trùng $\{I=i\}$. Trên đó, như Bước~3 của Ví dụ~\ref{ch00:ex-two-points},
+$U=(a_i-X_t)/\eps$ là hàm tất định của $(X_t,t)$, nên kỳ vọng có điều kiện bằng chính nó: đó
+là~(i). Khi đó $U=v_0^\star(X_t,t,Y)$ hầu chắc chắn, nên $L_0(v_0^\star)=0$; vì $L_0\ge0$, đó
+là~(ii).
+
+\pfstep{Bước 2 ((iii)).} Trường Lipschitz theo $x$ trên $[0,T]$ với mọi $T<1$, nên nghiệm duy nhất.
+Dọc nghiệm,
+\[
+\frac{d}{dt}\,\frac{x_t-a_i}{\eps}=\frac{\dot x_t}{\eps}+\frac{x_t-a_i}{\eps^2}
+=\frac{a_i-x_t}{\eps^2}+\frac{x_t-a_i}{\eps^2}=0,
+\]
+(dùng $\frac{d}{dt}\eps^{-1}=\eps^{-2}$ vì $\dot\eps=-1$). Vậy $(x_t-a_i)/\eps=x_0-a_i$, tức
+$x_t=\eps x_0+ta_i$ và $|x_t-a_i|=\eps|x_0-a_i|\to0$.
+
+\pfstep{Bước 3 ((iv)).} Phân phối của $x_t$ từ $\pi_0$ là luật của $\eps X_0+ta_i$, hội tụ yếu về
+$\delta_{a_i}$ khi $t\uparrow1$; hiệp phương sai của $\delta_{a_i}$ bằng $0$.
+\end{proof}
+
+Đây là hiện tượng \emph{sụp đổ} (collapse): với nhãn định danh và điều kiện cứng, mỗi nhãn chỉ cho
+ra đúng một ảnh, từ \emph{mọi} điểm nhiễu.
+
+\subsubsection{Phương trình liên tục: vì sao hồi quy cho đúng phân phối}
+\label{ch00:sec-continuity}
+
+Mệnh đề~\ref{ch00:prop-projection} nói $v^\star$ là ``vận tốc trung bình của các đoạn thẳng qua
+$(x,t)$''. Vì sao flow của trường trung bình ấy lại đẩy $\pi_0$ đúng thành luật của $X_t$? Câu trả
+lời là \emph{phương trình liên tục} (continuity equation)
+\begin{equation}
+\partial_t\mu_t+\nabla\!\cdot(v\,\mu_t)=0,
+\label{ch00:eq-continuity}
+\end{equation}
+hiểu theo nghĩa yếu: với mọi hàm thử $\varphi\in C_c^\infty(\R^d)$,
+\[
+\frac{d}{dt}\int\varphi\,d\mu_t=\int\langle\nabla\varphi,v(\cdot,t)\rangle\,d\mu_t .
+\]
+Đây là định luật bảo toàn khối lượng: khối lượng $\mu_t$ được gió $v$ chở đi, không sinh không mất.
+
+\begin{intuition}
+Hai họ đường cong có cùng ``dòng khối lượng'' tại mọi $(x,t)$ thì có cùng phân phối biên tại mọi
+$t$. Họ thứ nhất: các đoạn thẳng ngẫu nhiên $X_t$; dòng khối lượng tại $x$ là mật độ nhân với vận tốc
+\emph{trung bình} của các đoạn qua $x$, tức là $\mu_t\,v^\star$. Họ thứ hai: quỹ đạo của ODE với
+trường $v^\star$; dòng là $\mu_t\,v^\star$ theo định nghĩa. Cùng dòng, cùng điểm xuất phát $\pi_0$,
+nên cùng biên.
+\end{intuition}
+
+Bài A biến trực giác này thành hai mảnh. Ta phát biểu chúng ở đây; chương~\ref{ch:01} chứng minh chi
+tiết.
+
+\begin{lemma}[Tính đặt chỉnh; \paperref{A, Bổ đề \lbl{lem:wellposed}}]
+\label{ch00:lem-wellposed}
+Cho $q_1,\dots,q_N:\R^d\times[0,1)\to[0,1]$ thuộc $C^\infty$ với $\sum_iq_i\equiv1$, và
+$v(x,t)=\sum_iq_i(x,t)\,(a_i-x)/\eps$, $M=\max_i|a_i|$. Khi đó: (a) $v\in C^\infty$; (b) với mọi
+$x_0$, phương trình $\dot x_t=v(x_t,t)$ có nghiệm duy nhất trên $[0,1)$ và
+$|x_t|+M\le(|x_0|+M)/\eps$; (c) với mọi độ đo xác suất $\mu_0$, đường cong $\mu_t=(\Phi_t)_\#\mu_0$
+là nghiệm liên tục hẹp (narrowly continuous) duy nhất của~\eqref{ch00:eq-continuity} trên $[0,1)$
+với dữ kiện ban đầu $\mu_0$.
+\end{lemma}
+
+Mảnh thứ hai là phép tính sau, lấy từ Bước~1 của chứng minh Định lý \lbl{thm:endpoint} trong bài A,
+viết cho trường hợp không điều kiện (với $p$ đều).
+
+\begin{claim}[Biên của đường nội suy giải phương trình liên tục]
+\label{ch00:claim-marginal}
+Gọi $p_t=\law(X_t)$ với $t$ cố định (không ngẫu nhiên) trong~\eqref{ch00:eq-interp}. Thì $(p_t)$ là
+nghiệm yếu của~\eqref{ch00:eq-continuity} với $v=v^\star$ và $p_0=\pi_0$; do đó theo Bổ
+đề~\ref{ch00:lem-wellposed}(c), $p_t=(\Phi_t)_\#\pi_0$ với mọi $t<1$.
+\end{claim}
+
+\begin{proof}
+\pfstep{Bước 1 (đạo hàm dưới dấu kỳ vọng).} Với $\varphi\in C_c^\infty$, theo quy tắc chuỗi
+$\frac{d}{dt}\varphi(X_t)=\langle\nabla\varphi(X_t),X_1-X_0\rangle$. Đạo hàm này bị trội bởi biến
+khả tích $\|\nabla\varphi\|_\infty(|X_0|+|X_1|)$ không phụ thuộc $t$, nên theo định lý hội tụ trội
+(dạng đạo hàm dưới dấu tích phân) ta được
+$\frac{d}{dt}\E\varphi(X_t)=\E\langle\nabla\varphi(X_t),X_1-X_0\rangle$.
+
+\pfstep{Bước 2 (điều kiện hóa theo $X_t$).} Vì $\nabla\varphi(X_t)$ đo được theo $\sigma(X_t)$, các
+tính chất (E1)--(E2) cho
+\[
+\E\langle\nabla\varphi(X_t),X_1-X_0\rangle=\E\bigl\langle\nabla\varphi(X_t),\E[X_1-X_0\mid
+X_t]\bigr\rangle=\E\langle\nabla\varphi(X_t),v^\star(X_t,t)\rangle=\int\langle\nabla\varphi,
+v^\star\rangle\,dp_t .
+\]
+Đẳng thức giữa là định nghĩa của $v^\star$ (với $t$ cố định, điều kiện hóa theo $X_t$ cũng như
+theo $(X_t,t)$).
+
+\pfstep{Bước 3 (liên tục và kết luận).} $t\mapsto X_t$ liên tục nên $t\mapsto p_t$ liên tục hẹp
+(hội tụ trội cho $\E\varphi(X_t)$ với $\varphi$ bị chặn liên tục). $p_0=\law(X_0)=\pi_0$. Trường
+$v^\star$ có dạng của Bổ đề~\ref{ch00:lem-wellposed} (với $q_i$ là hậu nghiệm Bayes, trơn, dương,
+tổng bằng một), nên theo phần (c) của bổ đề đó $p_t=(\Phi_t)_\#\pi_0$.
+\end{proof}
+
+\begin{corollary}[Flow chính xác học thuộc]
+\label{ch00:cor-memorize}
+Khi $t\uparrow1$, $(\Phi_t)_\#\pi_0=\law(\eps X_0+ta_I)$ hội tụ yếu về $\law(a_I)=\rhohat_X$.
+\end{corollary}
+
+\begin{proof}
+$\eps X_0+ta_I\to a_I$ hầu chắc chắn; với $\varphi$ bị chặn liên tục, hội tụ trội cho
+$\E\varphi(X_t)\to\E\varphi(a_I)=N^{-1}\sum_i\varphi(a_i)$. Đây đúng là Bước~2 của chứng minh Mệnh
+đề \lbl{prop:uncond} trong bài A.
+\end{proof}
+
+Hệ quả này giải thích câu ``trường chính xác luôn copy'' mà cả hai bài lặp lại
+\paperref{A, Mục~1; B, Mục~1}: flow của trường chính xác trả về các ví dụ train hầu chắc chắn
+(Gu và cộng sự 2023; Gao và Li 2024; Bertrand và cộng sự 2025; Wan và cộng sự 2025, Định lý~5.3, cho
+mọi phân phối hữu hạn).
+
+% =====================================================================
+\subsection{Sinh có điều kiện bằng nhãn}
+\label{ch00:sec-cond}
+
+Trong thực tế ta muốn ``sinh một ảnh mèo'', ``vẽ nốt nửa dưới của ảnh này'', hay ``sinh ảnh theo câu
+mô tả''. Thông tin điều kiện đó gọi là \emph{nhãn} hay \emph{điều kiện} (label, condition) $y$. Bài
+A xét nhãn $y^i\in\R^k$ gắn với từng ví dụ; trong thí nghiệm CIFAR-10 của bài A, nhãn của một ảnh là
+\emph{nửa trên} của chính ảnh đó (bài toán \emph{inpainting}: vẽ nốt nửa dưới)
+\paperref{A, Mục~1}.
+
+\paragraph{Nhiễu nhãn và hàm mục tiêu có điều kiện.} Với \emph{độ rộng} (bandwidth) $h>0$, rút
+$\omega\sim\N(0,I_k)$ độc lập và đặt $\widetilde Y=Y+h\omega$, với \emph{nhân} (kernel)
+$K_h(u)=(2\pi h^2)^{-k/2}\exp(-|u|^2/2h^2)$. Hàm mục tiêu là
+\begin{equation}
+L_h(v)=\E\bigl[\,|U-v(X_t,t,\widetilde Y)|^2\,\bigr]
+\label{ch00:eq-objective}
+\end{equation}
+trên các trường bình phương khả tích \paperref{A, \lbl{eq:objective}}. \emph{Điều kiện cứng} (hard
+conditioning) là $h=0$, $\widetilde Y=Y$; hàm mục tiêu không điều kiện bỏ nhãn. Ký hiệu
+$p_1^{(h)}(\cdot\mid y)$ là phân phối điểm cuối của flow của cực tiểu, xuất phát từ $\pi_0$, tại
+điều kiện cố định $y$ (giới hạn yếu khi $t\uparrow1$), và $p_1^{\mathrm{unc}}$ cho trường hợp không
+điều kiện. Bài A lưu ý: ở $h=0$ hàm mục tiêu chỉ ràng buộc trường tại các nhãn quan sát được, nên
+các phát biểu về điều kiện cứng chỉ nói về nhãn train; ở $h>0$ trường được xác định tại mọi nhãn.
+
+\begin{assumption}[Giả thiết nền; \paperref{A, Giả thiết \lbl{as:standing}}]
+\label{ch00:as-standing}
+(i) $\D$ cố định: kỳ vọng trong~\eqref{ch00:eq-objective} chỉ lấy theo $(I,X_0,t,\omega)$.
+(ii) Đường nội suy là đường tuyến tính~\eqref{ch00:eq-interp}.
+(iii) Nhãn định danh (labels identify): $y^i\neq y^j$ khi $i\ne j$.
+\end{assumption}
+
+Giả thiết (i) nói ta nghiên cứu \emph{một} tập train cố định, không lấy trung bình theo việc rút
+tập train. (ii) loại các đường nội suy khác (ví dụ của diffusion), nhưng như Mục~\ref{ch00:sec-fm}
+đã nói, phép đổi biến nối hai loại. (iii) là điều làm điều kiện cứng ``sụp đổ'' về một ảnh
+(Mệnh đề~\ref{ch00:prop-hard}); nếu bỏ (iii), một nhãn chung cho nhiều ảnh (như nhãn lớp ``mèo'')
+thì trường tại nhãn đó là trường không điều kiện của các ảnh mang nhãn ấy. Bài A gọi đây là chế độ
+\emph{nhãn chung} (shared labels) và chỉ có kết quả cục bộ cho nó \paperref{A, Bảng
+\lbl{tab:interventions}, cột cuối}. Bài B, với mô hình EDM có điều kiện theo lớp, nói đúng điều
+này: ``trường của lớp là trường không điều kiện của các ảnh thuộc lớp đó'' \paperref{B, Mục
+\lbl{sec:setting}}.
+
+\paragraph{Trường theo tiên nghiệm.} Mọi trường chính xác trong bài A có chung một dạng. Với một
+vector xác suất $p$ trên $\{1,\dots,N\}$, gọi $v_p$ là vận tốc có điều kiện của coupling $I\sim p$,
+$X_1=a_I$:
+\begin{equation}
+v_p(x,t)=\sum_jq_{p,j}(x,t)\,\frac{a_j-x}{\eps},\qquad
+q_{p,j}(x,t)=\frac{p_j\,\pi_0\big(\tfrac{x-ta_j}{\eps}\big)}
+{\sum_\ell p_\ell\,\pi_0\big(\tfrac{x-ta_\ell}{\eps}\big)}
+\label{ch00:eq-prior-field}
+\end{equation}
+\paperref{A, \lbl{eq:prior-field} và Bổ đề \lbl{lem:mixture-coupling}}. Ta gọi $p$ là \emph{tiên
+nghiệm} (prior) trên các nguyên tử và $q_{p,\cdot}(x,t)$ là \emph{hậu nghiệm} (posterior). Viết
+$v_p=(m_p-x)/\eps$ với $m_p=\sum_jq_{p,j}a_j$ là kỳ vọng hậu nghiệm; trong AI hàm $m_p$ chính là
+\emph{denoiser} chính xác (bài B ký hiệu $m^\star$). Các trường hợp đặc biệt:
+\begin{itemize}[nosep]
+\item không điều kiện: $v^\star_{\mathrm{unc}}=v_{p^{\mathrm{unc}}}$ với $p^{\mathrm{unc}}$ đều;
+\item điều kiện cứng tại $y^i$: $v_{e_i}$ ($e_i$ là vector đơn vị), chính là $(a_i-x)/\eps$;
+\item nhiễu nhãn $h>0$ tại truy vấn $y$: $\vstar(\cdot,\cdot,y)=v_{p^{(h)}(y)}$ với \emph{trọng số
+  nhãn}
+  \begin{equation}
+  p_i^{(h)}(y)=\frac{K_h(y-y^i)}{\sum_jK_h(y-y^j)} .
+  \label{ch00:eq-label-weights}
+  \end{equation}
+\end{itemize}
+Gọi $\Ppos$ là tập các \emph{tiên nghiệm dương} (positive priors): vector xác suất có mọi tọa độ
+dương. Với $h>0$ thì $p^{(h)}(y)\in\Ppos$ với mọi $y$, vì nhân Gauss dương khắp nơi.
+
+\paragraph{Kết quả về nhiễu nhãn, bằng lời.} Bài A ghi lại (như một sự kiện đã biết, không phải đóng
+góp) rằng với mọi $h>0$ và mọi truy vấn $y$,
+\[
+p_1^{(h)}(\cdot\mid y)=\sum_{i=1}^Np_i^{(h)}(y)\,\delta_{a_i}
+\]
+\paperref{A, Định lý \lbl{thm:endpoint}(a); xem Wan và cộng sự 2025, Định lý~5.3}: nhiễu nhãn chỉ
+\emph{phân phối lại trọng số} trên các nguyên tử, không bao giờ kết thúc ngoài chúng. Chứng minh
+chính là Khẳng định~\ref{ch00:claim-marginal} với $p=p^{(h)}(y)$ thay cho phân phối đều; chương~\ref{ch:01}
+trình bày đầy đủ. Khi $h\to\infty$ trọng số về $1/N$ (mô hình quên nhãn); khi $h\to0$ và $y$ có
+một nhãn gần nhất duy nhất, trọng số dồn về ví dụ đó.
+
+% =====================================================================
+\subsection{Các ``núm vặn'' lúc lấy mẫu}
+\label{ch00:sec-knobs}
+
+Người dùng thực tế hiếm khi tích phân đúng trường đã học. Họ thay đổi nó: làm nhiễu nhãn, lấy trung
+bình nhiều truy vấn, dẫn hướng, đặt prompt âm, ghép nhiều điều kiện. Bài A gọi mỗi thay đổi như vậy
+là một \emph{can thiệp} (intervention) lên trường chính xác \paperref{A, Mục~1 và đoạn ``Terms'' ở
+Mục~3}; chữ ``can thiệp'' ở đây không mang nghĩa nhân quả. Dưới đây là danh sách, với công thức
+đúng như bài. Điểm chung: \emph{mọi can thiệp đều là tổ hợp affine của các trường chính xác $v_p$}.
+
+\paragraph{(1) Nhiễu nhãn (label noise).} Khi huấn luyện, cộng nhiễu Gauss độ rộng $h$ vào nhãn, như
+``conditioning augmentation'' của Ho và cộng sự (2022) \paperref{A, Mục~1}. Trường chính xác là
+$v_{p^{(h)}(y)}$. Một biến thể là làm nhiễu nhãn lúc suy luận (Sadat và cộng sự 2024, ``CADS'',
+nhiễu có cường độ thay đổi theo thời gian); bài A ghi biến thể này là \emph{không được bao phủ}
+(một tiên nghiệm phụ thuộc thời gian) \paperref{A, Bảng \lbl{tab:interventions}}.
+
+\paragraph{(2) Trung bình nhãn (label averaging).} Với $\varphi$ là một độ đo xác suất trên $\R^k$:
+\[
+v_\varphi(x,t,y)=\int\vstar(x,t,y-u)\,\varphi(du)
+\]
+\paperref{A, Định lý \lbl{thm:posmix}(d)}. Đây là mô hình của một sampler truy vấn nhiều nhãn lân
+cận và lấy trung bình các trường vận tốc. Nó là một \emph{hỗn hợp trường} (field mixture)
+$v_\Pi=\int v_p\,\Pi(dp)$ với $\Pi$ là luật của $p^{(h)}(y-U)$, $U\sim\varphi$. Bài A nhấn mạnh: hỗn
+hợp các trường \emph{không} phải là trường của tiên nghiệm hỗn hợp, $\int v_p\,\Pi(dp)\ne
+v_{\int p\,\Pi(dp)}$ nói chung, vì trọng số hậu nghiệm $q_{p,j}$ không tuyến tính theo $p$.
+
+\paragraph{(2$'$) Nút cổ chai nhãn.} Ngược lại, một mạng chỉ nhìn nhãn qua một mã thô $Q(\widetilde
+Y)$ thì tại tối ưu dùng \emph{một} trường $v_{\bar p_c}$ với tiên nghiệm có điều kiện theo mã đó:
+nó lấy trung bình \emph{tiên nghiệm}, không phải trung bình trường \paperref{A, Mệnh đề
+\lbl{prop:bottleneck}}.
+
+\paragraph{(3) Dẫn hướng không cần bộ phân loại (classifier-free guidance, CFG).} Với cường độ
+$w$:
+\begin{equation}
+v_w=(1+w)\vstar-w\,v_{\mathrm{unc}}^\star
+\label{ch00:eq-cfg}
+\end{equation}
+\paperref{A, \lbl{eq:guided}; Ho và Salimans 2022}. Với $w>0$ trường bị đẩy ``xa hơn'' khỏi trường
+không điều kiện, theo hướng của điều kiện. Thực tế còn dùng cường độ thay đổi theo thời gian
+$w(t)$ (Kynkäänniemi và cộng sự 2024, dẫn hướng trên một khoảng), hoặc tắt hay đảo dấu dẫn hướng ở
+giai đoạn đầu để giảm học thuộc (Jain và cộng sự 2025). Với $-1\le w<0$, hai hệ số $1+w$ và $|w|$
+đều không âm nên~\eqref{ch00:eq-cfg} là một hỗn hợp dương; với $w>0$ thì có một hệ số âm.
+
+\begin{addednote}
+Vì sao hệ số luôn có tổng bằng một: $(1+w)+(-w)=1$. Bài A ghi rằng CFG trong diffusion kết hợp các
+dự đoán nhiễu với hệ số $1+w$ và $-w$, mà dự đoán nhiễu là $-\sigma_t$ nhân score, nên nó là cùng
+một tổ hợp score như~\eqref{ch00:eq-cfg} \paperref{A, Phụ lục \lbl{apx:comparison}}. Hệ quả hình học
+đơn giản (người soạn thêm): nếu $\sum_kc_k=1$ thì $\sum_kc_kv_{p_k}=(\sum_kc_km_{p_k}-x)/\eps$, tức
+tổ hợp vẫn có dạng ``(một điểm đích) trừ $x$, chia $\eps$''; điểm đích $\bar m=\sum_kc_km_{p_k}$
+có thể nằm ngoài bao lồi của các nguyên tử khi có hệ số âm.
+\end{addednote}
+
+\paragraph{(4) Prompt âm (negative prompt).} Hai cách cài đặt được bài A xét:
+\begin{itemize}[nosep]
+\item \emph{thay thế}: dùng trường của prompt âm thay cho trường không điều kiện,
+  $v_{\mathrm{neg}}+s\,(v_{\mathrm{pos}}-v_{\mathrm{neg}})$ với $s$ hằng;
+\item \emph{trên nền không điều kiện}:
+  $v_{\mathrm{unc}}+s(v_{\mathrm{pos}}-v_{\mathrm{unc}})-s_{\mathrm{neg}}(v_{\mathrm{neg}}-v_{\mathrm{unc}})$
+  với $s,s_{\mathrm{neg}}>0$
+\end{itemize}
+\paperref{A, Mục \lbl{sec:guidance} và đoạn ``Negative prompts'' ở Mục \lbl{sec:conjunction}}.
+Cách thứ nhất là tổ hợp của \emph{hai} trường; cách thứ hai của \emph{ba} trường, với hệ số
+$1-s+s_{\mathrm{neg}}$, $s$, $-s_{\mathrm{neg}}$ (tổng bằng một).
+
+\paragraph{(5) Ghép điều kiện (composition, conjunction).} Sinh kết hợp (compositional generation,
+Liu và cộng sự 2022) ghép các điều kiện $c_1,\dots,c_K$ bằng cách cộng các số hạng dẫn hướng. Với
+vận tốc và trọng số bằng nhau $w_k=(1+w)/K$, \emph{phép hội} (conjunction) tích phân
+\begin{equation}
+v_{\mathrm{unc}}+\sum_{k=1}^Kw_k\,(v_{c_k}-v_{\mathrm{unc}})
+=(1+w)\,\frac1K\sum_{k=1}^Kv_{c_k}-w\,v_{\mathrm{unc}}
+\label{ch00:eq-conjunction}
+\end{equation}
+\paperref{A, \lbl{eq:conjunction}}. Đẳng thức: hệ số của $v_{\mathrm{unc}}$ ở vế trái là
+$1-\sum_kw_k=1-(1+w)=-w$. Vậy phép hội là \emph{dẫn hướng áp lên trung bình của các trường có điều
+kiện}; nó là tổ hợp của $K+1$ trường, trong đó trường không điều kiện bị trừ đi khi $w>0$. Trung bình
+nhãn cộng dẫn hướng, $(1+w)v_\varphi-wv^\star_{\mathrm{unc}}$, cũng có đúng dạng này
+\paperref{A, Mục \lbl{sec:composition}}.
+
+\paragraph{(6) Ngoài lớp trên.} Bài A còn nhắc: autoguidance (Karras và cộng sự 2024, dẫn hướng
+ngược một phiên bản kém hơn của chính mô hình), mà nếu thay mô hình kém bằng một trường chính xác thì
+là tổ hợp hai trường; trọng số phụ thuộc trạng thái như toán tử AND của Skreta và cộng sự (2025)
+(không được bao phủ); và \emph{nhiễu điểm cuối} (endpoint noise) $\rho>0$, làm mờ mỗi nguyên tử
+thành $\N(a_i,\rho^2I_d)$ \paperref{A, Bảng \lbl{tab:interventions}, Mệnh đề \lbl{prop:tgtnoise}}.
+Nhiễu điểm cuối nằm \emph{ngoài} lớp ``tổ hợp các trường chính xác của dữ liệu chưa sửa, không thêm
+nhiễu'' mà bài A nghiên cứu.
+
+\begin{table}[t]
+\centering\small
+\caption{Các núm vặn như tổ hợp $\sum_kc_kv_{p_k}$ với $\sum_kc_k=1$. Cột cuối là kết luận của bài A
+cho \emph{trường chính xác} với tiên nghiệm dương ($h>0$), khi $t\to1$ \paperref{A, Bảng
+\lbl{tab:interventions}, Mệnh đề \lbl{prop:twoatom}}. ``Về nguyên tử'': điểm cuối là một ví dụ
+train hầu chắc chắn.}
+\label{ch00:tab-knobs}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{4.2cm}>{\raggedright\arraybackslash}p{4.1cm}>{\raggedright\arraybackslash}p{5.3cm}@{}}
+\toprule
+Núm vặn & Số trường, dấu hệ số & Kết luận (tiên nghiệm dương)\\
+\midrule
+Một trường có điều kiện (nhiễu nhãn) & $1$ & về nguyên tử, trọng số $p_i^{(h)}(y)$\\
+Trung bình nhãn; CFG với $w\in[-1,0)$ & nhiều trường, mọi hệ số $\ge0$ & về nguyên tử\\
+CFG với $w\ge0$ cố định, hoặc lịch $w(t)$ không âm, bị chặn, biến phân bị chặn & $2$, một hệ số âm & về nguyên tử\\
+Prompt âm thay thế; mọi tổ hợp affine cố định của hai trường & $2$ & về nguyên tử\\
+Phép hội~\eqref{ch00:eq-conjunction} & $\ge3$, trường không điều kiện bị trừ & có thể ra \emph{điểm trộn} với xác suất dương (trên ngưỡng $w_c$)\\
+Prompt âm trên nền không điều kiện & $3$, prompt âm bị trừ & trộn chỉ khi prompt âm ``trung gian'', và chỉ trên một khoảng bị chặn của $s_{\mathrm{neg}}$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{intuition}
+Bảng~\ref{ch00:tab-knobs} là toàn bộ câu chuyện của bài A trong một trang. Mỗi trường chính xác đơn
+lẻ cuối cùng chỉ thẳng vào một nguyên tử. Trộn dương nhiều trường, hay trộn hai trường với hệ số bất
+kỳ, vẫn không ``giữ'' được quỹ đạo ở giữa hai nguyên tử. Ba trường có dấu (một trường bị trừ) thì có
+thể tạo ra một điểm cân bằng \emph{hút} nằm giữa các nguyên tử. Bài A gọi điểm ngoài nguyên tử nhận
+khối lượng dương ở điểm cuối là một \emph{điểm trộn} (blend).
+\end{intuition}
+
+\subsubsection{Mọi thứ trên hai nguyên tử: một hàm của một biến}
+
+Ví dụ~\ref{ch00:ex-two-points} cho thấy cấu trúc của tổ hợp trên hai nguyên tử $\pm1\subset\R$.
+Với tiên nghiệm $p$, đặt \emph{nửa log-odds}
+\[
+B(p)=\tfrac12\log\frac{p(1)}{p(-1)}
+\]
+(đây là~\lbl{eq:tie-logodds} của bài A với $a=1$, $b=-1$). Tính như Bước~2 của
+Ví dụ~\ref{ch00:ex-two-points}, nhưng giữ thừa số $p_j$: $q_{p,2}/q_{p,1}=\frac{p(1)}{p(-1)}e^{2\zeta}$,
+nên $m_p=\tanh(\zeta+B(p))$. Một tổ hợp $\sum_kc_kv_{p_k}$ với $\sum_kc_k=1$ là
+\[
+\sum_kc_k\frac{m_{p_k}-x}{\eps}=\frac{F(\zeta)-x}{\eps},\qquad
+F(\zeta)=\sum_kc_k\tanh\bigl(\zeta+B(p_k)\bigr),\qquad\zeta=\frac{tx}{\eps^2},
+\]
+khớp với dạng $(F(\zeta)-x)/\eps$ mà bài A dùng cho phương trình profile. Xem
+\paperref{A, Định lý \lbl{thm:composition}(c)} và \paperref{A, \lbl{eq:tie-profile}}. Cho phép hội của hai điều kiện có nửa log-odds
+$\pm B$ và một trường không điều kiện ($B=0$), bài A tính được
+\begin{equation}
+F_w(\zeta)=\tfrac{1+w}2\big[\tanh(\zeta+B)+\tanh(\zeta-B)\big]-w\tanh \zeta
+=\frac{2\tanh(\zeta)\,\big(\cosh^2\zeta-w\sinh^2B\big)}{\cosh2\zeta+\cosh2B}
+\label{ch00:eq-Fw}
+\end{equation}
+\paperref{A, \lbl{eq:composition-mean}}, và ngưỡng
+\[
+w_c=\frac1{\sinh^2B}
+\]
+\paperref{A, \lbl{eq:wc}, Định lý \lbl{thm:composition}}: với $w>w_c$, các điểm xuất phát hội tụ về
+trung điểm $0$ chứa một khoảng mở quanh $0$, nên điểm cuối từ $\pi_0$ có một nguyên tử tại $0$,
+\emph{không phải} điểm train; với $w\le w_c$ chỉ điểm xuất phát $0$ về $0$. (Đã kiểm bằng số đẳng
+thức thứ hai trong~\eqref{ch00:eq-Fw} tại ba bộ $(\zeta,B,w)$.) Đây là nội dung của chương~\ref{ch:04}.
+
+\begin{addednote}
+Trực giác cho ngưỡng (người soạn thêm, không phải lập luận của bài). Gần $\zeta=0$, $F_w(\zeta)\approx
+F_w'(0)\,\zeta$ với $F_w'(0)=2(1-w\sinh^2B)/(1+\cosh2B)$ (lấy đạo hàm vế phải
+của~\eqref{ch00:eq-Fw} tại $0$, dùng $\tanh\zeta\approx\zeta$, $\cosh0=1$). Dấu của $F_w'(0)$ đổi
+đúng tại $w=1/\sinh^2B$. Khi $F_w'(0)<0$, ``điểm đích'' $F_w$ kéo trạng thái \emph{về phía} $0$
+thay vì đẩy ra; đó là lý do trung điểm có thể hút. Bài A chứng minh điều này chặt chẽ bằng một
+phép đổi thời gian và tiêu chí phổ; xem các chương~\ref{ch:02}--\ref{ch:05}.
+\end{addednote}
+
+% =====================================================================
+\subsection{Học thuộc và tài liệu liên quan}
+\label{ch00:sec-mem}
+
+\paragraph{Mô hình thật có copy.} Các mô hình diffusion đã triển khai có thể trả lại ảnh train
+(Carlini và cộng sự 2023, ``Extracting Training Data from Diffusion Models''; Somepalli và cộng sự
+2023, ``Diffusion Art or Digital Forgery?''). Đây là vấn đề bản quyền và quyền riêng tư. Bài B nêu
+một tương phản cụ thể trên CIFAR-10: một mô hình EDM có điều kiện theo lớp huấn luyện trên $500$ ảnh
+trả về một ảnh train cho khoảng $96\%$ mẫu, còn mô hình công khai huấn luyện trên toàn bộ $50000$
+ảnh thì không cho mẫu nào \paperref{B, Mục~1}.
+
+\paragraph{Trường chính xác học thuộc.} Việc cực tiểu thực nghiệm học thuộc là đã biết rõ (bài A dẫn
+Pidstrigach 2022; Gu và cộng sự 2023; Biroli và cộng sự 2024; Buchanan và cộng sự 2025; Gao và Li
+2024; Bertrand và cộng sự 2025; Li và cộng sự 2026). Một số kết quả cụ thể được hai bài dẫn: ODE
+flow matching tái tạo mọi phân phối dữ liệu hữu hạn (Wan và cộng sự 2025, Định lý~5.3); score có
+điều kiện tối ưu chỉ thấy các ví dụ mang nhãn được hỏi (Baptista và cộng sự 2025, Định lý~6.4); hầu
+mọi quỹ đạo tất định của score chính xác kết thúc trên một ví dụ train (Liu và Zuazua 2025, bản~3, Định lý~3.7); và
+trộn hoặc dẫn hướng hai score chính xác với trọng số cố định dẫn tới hữu hạn điểm cân bằng, không
+nhất thiết là ví dụ train (Liu và Zuazua 2026, bản~2, Định lý~2.5) \paperref{B, Mục~2; A, Mục~2}.
+Với trường không điều kiện tới các nguyên tử cùng trọng số, Pierret và cộng sự (2026) chỉ ra tập
+điểm xuất phát gửi tới mỗi nguyên tử là một tập mở đồng phôi với một quả cầu, và các ô này không
+phải ô Laguerre; họ không xét điều kiện hay dẫn hướng \paperref{A, Mục~2}.
+
+\paragraph{Mạng đã huấn luyện thì lệch khỏi trường chính xác.} Các denoiser đã huấn luyện khái quát
+hóa nhờ thiên kiến quy nạp (inductive bias) hoặc động lực học huấn luyện giữ chúng xa trường chính
+xác: biểu diễn điều hòa thích nghi hình học (Kadkhodaie và cộng sự 2024), tính địa phương
+(Kamb và Ganguli 2024; Niedoba và cộng sự 2024), và việc học thuộc chỉ xuất hiện muộn trong huấn
+luyện, trên thang thời gian tăng theo kích thước tập train (Bonnaire và cộng sự 2025; Favero và cộng
+sự 2025). Bertrand và cộng sự (2025) quy khả năng khái quát hóa của flow matching về việc mạng
+\emph{không} khớp được vận tốc dạng đóng, quanh $t\approx0.15$ và gần $t=1$, chứ không phải do tính
+ngẫu nhiên của đích hồi quy \paperref{B, Mục~2}. Các mạng huấn luyện trên hai nửa rời nhau của một
+tập dữ liệu cho ra gần như cùng một ảnh từ cùng một nhiễu (Kadkhodaie và cộng sự 2024), và các kiến
+trúc, lần huấn luyện khác nhau cũng vậy (Zhang và cộng sự 2024).
+
+\paragraph{Hai thời điểm: chọn và rơi vào.} Với score thực nghiệm chính xác, Biroli và cộng sự (2024)
+tách một \emph{thời điểm phân loài} (speciation time), khi quỹ đạo chọn lớp, và một \emph{thời điểm
+sụp đổ} (collapse time) muộn hơn, khi quỹ đạo rơi vào lưu vực hút của một ảnh train; Raya và
+Ambrogioni (2023) mô tả việc chọn như một phá vỡ đối xứng. Các bộ lấy mẫu lai (hybrid samplers) thay
+denoiser đã học bằng denoiser chính xác trong một đoạn của quỹ đạo (Bertrand và cộng sự 2025; Liu
+và cộng sự 2025; Dodson và cộng sự 2026) và đều mô tả việc lấy mẫu như một quyết định sớm về
+\emph{ảnh nào}, rồi một quyết định muộn về việc \emph{có tới được} ảnh đó không \paperref{B, Mục~1--2}.
+
+\paragraph{Dẫn hướng và ghép điều kiện.} Dẫn hướng nói chung không lấy mẫu từ phân phối đích đã được
+dẫn hướng (Chidambaram và cộng sự 2024; Bradley và Nakkiran 2024). Du và cộng sự (2023) chỉ ra tổng
+các score không phải là score của tích (product of experts) các phân phối có điều kiện đã làm nhiễu.
+Bài A nhận xét: trên các tiên nghiệm dương, tích ấy lại là một tiên nghiệm dương, nên trường chính
+xác của nó kết thúc trên một nguyên tử; các điểm trộn của bài A thuộc về phép hội ``cộng score'',
+và xuất hiện chính vì phép hội không lấy mẫu từ tích \paperref{A, Mục~2, đoạn ``Composition''}. Hội
+tụ của flow: với hai phân phối nguyên tử hữu hạn và trọng số hằng, mọi quỹ đạo hội tụ (Liu và
+Zuazua 2026), nhưng \emph{điểm giới hạn nào thực sự nhận khối lượng} là câu hỏi họ để mở (Mục~7 của
+họ); kết hợp với công thức mật độ của Jiang và Ma (2026) cho điểm cuối nguyên tử ở $w\ge0$ cố định
+\paperref{A, Mục~2 và Phụ lục \lbl{apx:comparison}}.
+
+\paragraph{Mạng Hopfield.} Bài A nêu một liên hệ: với tiên nghiệm đều và các nguyên tử cùng chuẩn,
+kỳ vọng hậu nghiệm $\sum_jq_{p,j}a_j$ là một bước cập nhật của mạng Hopfield hiện đại (Ramsauer và
+cộng sự 2021) với nhiệt độ ngược $t/\eps^2$. Trong mạng Hopfield cổ điển (Amit, Gutfreund và
+Sompolinsky 1985), hỗn hợp đối xứng của một số lẻ mẫu có thể ổn định địa phương dưới một ngưỡng
+nhiệt độ. Ở đây nhiệt độ ngược tăng vô hạn dọc flow, một trường đơn lẻ kết thúc trên một điểm train,
+và một điểm trộn cần một trường bị trừ; sự tương tự là ở mức phổ (độ ổn định do phổ của toán tử
+tuyến tính hóa quyết định), không ở mức cơ chế \paperref{A, Mục~2}.
+
+\paragraph{Các đường khác ra khỏi tập train.} Làm trơn score dạng đóng (Scarvelis và cộng sự 2025;
+Chen 2026) và tính địa phương cùng tính đẳng biến (Kamb và Ganguli; Niedoba và cộng sự)
+thay đổi chính trường; nội suy giữa các mode của mạng đã học được Aithal và cộng sự (2024) quy về độ
+trơn của score đã học. Các hướng này nằm ngoài phạm vi bài A \paperref{A, Mục~2}.
+
+\paragraph{Thành viên và quyền riêng tư.} So sánh một mô hình trên ảnh train và trên ảnh giữ lại
+(held-out) là đường cơ sở chuẩn của \emph{suy luận thành viên} (membership inference, Carlini và cộng
+sự 2022); Sesmat và cộng sự (2026) mô tả tín hiệu thành viên dọc đường nội suy flow matching. Bảo vệ
+hình thức đến từ huấn luyện riêng tư vi phân (Dockhorn và cộng sự 2023). Bài A nói rõ các kết quả
+của nó không phải là tấn công hay phòng thủ \paperref{A, Mục~2; B, Mục~2}.
+
+% =====================================================================
+\subsection{Câu hỏi của bài A}
+\label{ch00:sec-A}
+
+\paragraph{Câu hỏi.} Trong các can thiệp ở Mục~\ref{ch00:sec-knobs}, đứng riêng hay kết hợp,
+\emph{cái nào đẩy được điểm cuối của trường chính xác ra khỏi tập train}? Đây là câu hỏi về
+\emph{đích hồi quy}, không phải về một mô hình đã huấn luyện \paperref{A, Mục~1}. Bài A nêu hai
+nhóm cần câu trả lời: người thực hành dùng nhiễu nhãn, lịch dẫn hướng hay prompt âm để chống copy
+cần biết núm vặn đó có đổi cái đích mà mạng được khớp vào hay không, hay mọi sự giảm copy đến từ chỗ
+khác (sai số của trường đã học, điểm cắt hữu hạn, rời rạc hóa); và người giữ dữ liệu, người duy
+nhất tính được trường chính xác, có thể đọc xác suất $p_i^{(h)}(y)$ trường trả về bản ghi $i$ cho
+truy vấn $y$ như một đại lượng phơi nhiễm.
+
+\paragraph{Kết quả chính, bằng lời} \paperref{A, Tóm tắt và ``Contributions''}. Mọi kết quả đều nói
+về \emph{flow tất định}.
+\begin{enumerate}[leftmargin=1.5em]
+\item \textbf{Quy tắc dấu để rời tập train.} Với tiên nghiệm dương, trong các tổ hợp với hệ số hằng
+  của các trường chính xác của dữ liệu không sửa đổi và không thêm nhiễu, việc rời tập train cần
+  \emph{ba trường trở lên, trong đó có trường bị trừ}. Tại một \emph{điểm hòa} của hai nguyên tử (một
+  điểm cách đều hai ví dụ và gần chúng hơn mọi ví dụ khác), phải có một trường bị trừ mà log-odds
+  tiên nghiệm giữa hai ví dụ nằm \emph{nghiêm ngặt giữa} hai cực trị; một prompt âm nhắm vào nguyên
+  tử kia thì không có tính chất này \paperref{A, Mệnh đề \lbl{prop:twoatom}}. Phép hội của sinh kết
+  hợp thỏa điều kiện; prompt âm trên nền không điều kiện chỉ thỏa nếu nó ưu tiên ví dụ của prompt
+  dương ít hơn, và khi đó chỉ trên một khoảng bị chặn của cường độ âm. Dưới điều kiện cứng, trung
+  bình của hai trường đã trộn.
+\item \textbf{Ngưỡng.} Với hai ví dụ là láng giềng gần nhất của trung điểm của chúng, phép hội cho
+  trung điểm xác suất dương \emph{đúng khi} vượt ngưỡng $w_c$ xác định bởi log-odds của các điều kiện
+  giữa hai ví dụ, trong mọi tập train \paperref{A, Định lý \lbl{thm:composition}, Hệ quả
+  \lbl{cor:wc-exact}}; với log-odds $\pm2B$, $w_c=1/\sinh^2B$. Tại một profile hyperbolic, một tiêu
+  chí phổ quyết định trong mọi chiều xem một điểm trộn có hút một tập mở hay không
+  \paperref{A, Định lý \lbl{thm:spectral}}. Trong cấu hình đối xứng, ngưỡng ma trận là chính xác
+  cho profile trung tâm $\xi=0$ (không nhất thiết là profile duy nhất); ở chỗ khác nó là đủ, không
+  chính xác.
+\item \textbf{Ngược lại, hỗn hợp và tổ hợp cố định của hai trường chỉ đổi trọng số khi $t\to1$.}
+  Nhiễu nhãn gán trọng số $p_i^{(h)}(y)$ cho ví dụ $i$; hỗn hợp dương, lịch dẫn hướng không âm bị chặn
+  có biến phân bị chặn, và tổ hợp cố định của hai trường kết thúc trên một nguyên tử hầu chắc chắn
+  \paperref{A, Định lý \lbl{thm:endpoint}, \lbl{thm:posmix}, \lbl{thm:twofields}}. Với dẫn hướng
+  cường độ cố định $w\ge0$, điều này suy ra từ Jiang và Ma (2026) cùng Liu và Zuazua (2026, bản~2);
+  mới là hỗn hợp dương (từ hai trường tới độ đo trộn tùy ý) và lịch không âm có biến phân bị chặn
+  với bước nhảy hoặc tiến về giới hạn chậm tùy ý.
+\item \textbf{Cái gì chuyển sang trường đã học.} Một mạng có cận Lipschitz khả tích cho phân phối
+  điểm cuối không có nguyên tử, nên không đặt khối lượng lên điểm trộn hay lên ví dụ train
+  \paperref{A, Mệnh đề \lbl{prop:regular}(a)}; trong một chiều, một bộ dự đoán dữ liệu kết thúc tại
+  các điểm bất động của dự đoán của nó, và các điểm hút mang khối lượng \paperref{A, Mệnh đề
+  \lbl{prop:regular}(b)}; với $d\le2$, các mạng của bài chỉ tái tạo lưu vực trộn ở hơn một hạt
+  giống khi được cho một đầu vào ``oracle'' căn giữa tại điểm hòa biết trước, và kể cả khi đó cũng
+  không ở mọi hạt giống.
+\end{enumerate}
+
+\paragraph{Phạm vi.} Bài A nhấn mạnh: chế độ tiên nghiệm dương phát sinh khi nhãn định danh từng ví
+dụ được làm nhiễu Gauss; tác giả không biết pipeline triển khai nào lấy trung bình, dẫn hướng hay
+ghép các nhãn như vậy giữa các bản ghi, nên các log-odds quyết định ngưỡng không có giá trị đo được
+trong thực tế. Chế độ này cũng \emph{không} phải chế độ của CFG huấn luyện với bỏ điều kiện
+(condition dropout) trên nhãn lớp hay văn bản dùng chung. Dưới điều kiện cứng ($h=0$), trung bình
+cố định của hai trường có điều kiện đã gửi mọi điểm xuất phát tới trung bình có trọng số của các ví
+dụ \paperref{A, \lbl{eq:hard-average}}, và phép hội của các nhãn định danh gửi mọi điểm tới một
+điểm duy nhất, tại điểm hòa hai nguyên tử là trung điểm, với mọi $w\ge0$ \paperref{A, Định lý
+\lbl{thm:hardconj}}. Các định lý không dự đoán và không chặn những gì một sampler đã huấn luyện trả
+về.
+
+% =====================================================================
+\subsection{Câu hỏi của bài B}
+\label{ch00:sec-B}
+
+\paragraph{Câu hỏi.} Vì trường chính xác luôn copy, một mẫu \emph{không} phải bản sao phải đến từ
+sai số của trường đã học. Bài B hỏi: \emph{bao nhiêu phần của việc sampler hạ cánh ở đâu, và ở thời
+điểm nào của quá trình lấy mẫu, là đặc thù cho chính các ảnh nó đã được huấn luyện?}
+\paperref{B, Mục~1}.
+
+\paragraph{Vấn đề với các phép đọc hiện có.} Các sampler lai đã mô tả việc lấy mẫu như quyết định
+sớm ``ảnh nào'' rồi quyết định muộn ``có tới được không''. Nhưng các phép đọc ấy được tính so với
+ảnh train. Một sampler \emph{không} học thuộc cũng hội tụ về ảnh gần nhất trong nhiều ảnh lân cận,
+nên cùng phép đọc có thể xuất hiện với \emph{bất kỳ} tập ảnh dày đặc nào.
+
+\paragraph{Đóng góp: một phép thử giữ lại (held-out test).} Trên CIFAR-10 trường chính xác tính được,
+nên có thể \emph{hoán đổi} (swap) denoiser đã học với nó tại một mức $s$ của lịch nhiễu, theo cả hai
+chiều: chạy mạng trên $s$ rồi trường chính xác từ $s$ (net$\to$exact: đo ``tới được ảnh tham chiếu
+gần nhất với mẫu của chính mạng'', ký hiệu $=$L), và ngược lại (exact$\to$net: đo \emph{hạ cánh},
+tức tỉ lệ điểm cuối nằm trên một ảnh tham chiếu). Trường chính xác được dựng một lần từ ảnh train
+(seen) và một lần từ chừng ấy ảnh mạng chưa từng thấy (unseen). Chỉ hiệu \emph{seen trừ unseen} nói
+điều gì đó về tập train \paperref{B, Mục~1 và Mục \lbl{sec:setting}}.
+
+\paragraph{Kết quả chính, bằng lời} \paperref{B, Tóm tắt và Mục~1}.
+\begin{itemize}[leftmargin=1.5em]
+\item \emph{Trên các mô hình học thuộc, phép thử có thông tin.} Các mô hình huấn luyện trên $500$ ảnh
+  tới được ảnh train gần nhất với mẫu của chính chúng từ một lần hoán đổi tại $\sigma=5$ cho $93\%$
+  mẫu, so với $45\%$ với ảnh unseen; chúng hạ cánh lên ảnh train từ mọi mức hoán đổi, nhưng lên ảnh
+  unseen chỉ từ $s\approx0.15$. Một mô hình $2000$ ảnh, mà một nửa số mẫu của chính nó là ảnh mới,
+  cũng hạ cánh lên ảnh train từ mọi mức hoán đổi, so với $s\approx0.23$ cho ảnh unseen.
+\item \emph{Trên mô hình công khai, một kết quả rỗng đã được dự đoán và được kiểm.} Phép thử không
+  thấy khác biệt ở việc tới ảnh nào và một khác biệt nhỏ ở việc hạ cánh, đúng như các bằng chứng
+  trước đó rằng mô hình khái quát hóa phụ thuộc ít vào các ảnh nó đã thấy dự đoán: mọi hiệu ghép cặp
+  của $=$L nằm trong $\pm0.08$, và một nửa số mẫu hạ cánh từ $s\approx0.56$ với cả hai tập. Không
+  hiệu chỉnh đa so sánh, $3$ trong $40$ khoảng theo mức loại trừ $0$, đều là hiệu dương ở tỉ lệ hạ cánh; một
+  lần chạy xác nhận trên $2000$ latent mới, với biên cố định trước bằng một nửa hiệu của các mô hình
+  $2000$ ảnh, đặt cả $35$ hiệu kiểm được vào trong biên, và phân giải được tỉ lệ hạ cánh seen cao hơn
+  nhiều nhất $+0.06$. Một mô hình huấn luyện theo công thức của mô hình nhỏ trên cả $50000$ ảnh cũng
+  không cho khoảng cách seen--unseen, nên trên các mô hình này tương phản theo kích thước tập train
+  chứ không theo độ dài huấn luyện hay tăng cường dữ liệu.
+\item \emph{Áp vào hai giao thức đã công bố}, phép thử xác nhận một cách đọc và làm rõ cách kia: các
+  bản sao trong phép trao đổi mô hình của Dodson và cộng sự (2026) là đặc thù cho ảnh train, còn các
+  bản sao mà một sampler lai tạo ra trên mô hình công khai khi trường chính xác chạy quá
+  $t\approx0.6$ (Bertrand và cộng sự 2025) xuất hiện gần như thường xuyên như vậy với ảnh unseen
+  ($96\%$ so với $93\%$ tại $t=0.83$).
+\item \emph{Lý thuyết hỗ trợ} (không được thí nghiệm nào của bài kiểm tra). Gọi $n_t$ là khoảng cách
+  từ trạng thái tới một ảnh train $a$, và $e_t$ là khoảng cách từ ảnh sạch mà mạng dự đoán tới kỳ
+  vọng hậu nghiệm chính xác. Nếu $e_t$ luôn dưới $\bar\varrho\,n_t$ với một hằng $\bar\varrho<1$
+  (sai khác các số hạng triệt tiêu ở cuối), quỹ đạo tới được $a$; nếu \emph{tỉ số xuyên tâm} (sức kéo
+  của dự đoán về phía $a$ so với $n_t$) tiến về một đủ nhanh, nó không tới \paperref{B, Định lý
+  \lbl{thm:relerr}}. Một mất mát hồi quy nhỏ \emph{không} cho kiểm soát này, vì mất mát lấy trung
+  bình sai số theo luật huấn luyện chứ không dọc đường đi của sampler \paperref{B, Mệnh đề
+  \lbl{prop:loss-no-certificate}}. Bài còn có một cận cho khoảng cách điểm cuối trượt khỏi ảnh của nó
+  \paperref{B, Định lý \lbl{thm:transfer}}.
+\end{itemize}
+Bài B không khẳng định một bộ phát hiện học thuộc tốt hơn: khoảng cách từ đầu ra denoiser tới ảnh
+train gần nhất đã cho biết mẫu nào sẽ copy (AUC $0.990$ tại $\sigma=0.585$ trên mô hình $2000$ ảnh, so
+với $0.983$ cho độ co muộn) \paperref{B, Mục~1}.
+
+\begin{intuition}
+Bài A hỏi về \emph{cái đích}: dù mạng khớp hoàn hảo, các núm vặn có đưa được đích ra khỏi tập train
+không. Bài B hỏi về \emph{cái lệch}: mạng thật không khớp hoàn hảo, và độ lệch ấy quyết định copy
+ở mức nhiễu nào; muốn biết phần nào của câu chuyện là do \emph{tập train cụ thể}, phải so với một
+tập ảnh chưa thấy có cùng mật độ.
+\end{intuition}
+
+% =====================================================================
+\subsection{Bản đồ đọc ghi chú}
+\label{ch00:sec-map}
+
+\begin{itemize}[leftmargin=1.5em]
+\item \textbf{Bài A}, theo thứ tự của bài:
+  \begin{itemize}[nosep]
+  \item Chương~\ref{ch:01}: trường chính xác, luật điểm cuối dưới nhiễu nhãn (Fact \lbl{fact:exact},
+    Định lý \lbl{thm:endpoint}), ba bổ đề, điều kiện cứng, nhiễu ở điểm cuối.
+  \item Chương~\ref{ch:02}: đổi thời gian $\tau=-\log\eps$, tập ứng viên, khuôn chứng minh hai bước; hỗn
+    hợp dương và dẫn hướng/tổ hợp hai trường giữ nguyên tử (\lbl{thm:posmix}, \lbl{thm:twofields}); so sánh
+    với các định lý hội tụ gần nhất.
+  \item Chương~\ref{ch:03}: ba trường có thể trộn, ngưỡng $w_c$ (\lbl{thm:composition}); tiêu chí phổ
+    trong mọi chiều (\lbl{thm:spectral}); điểm hòa hai nguyên tử.
+  \item Chương~\ref{ch:04}: ghép điều kiện: phép hội, negative prompt, phép hội dưới điều kiện cứng, phép
+    hội tại đúng $w=w_c$.
+  \item Chương~\ref{ch:05}: trường học được cần gì để tới điểm trộn; giới hạn và kết luận của bài A.
+  \item Chương~\ref{ch:06}: bằng chứng số (tính toán trên trường chính xác, mạng đã huấn luyện, CIFAR-10).
+  \end{itemize}
+\item \textbf{Bài B}:
+  \begin{itemize}[nosep]
+  \item Chương~\ref{ch:07}: trường chính xác, phép hoán đổi (swap), điều kiện hạ cánh theo sai số tương
+    đối (có chứng minh), chuyển giao điểm cuối, vì sao loss nhỏ không đủ.
+  \item Chương~\ref{ch:08}: tọa độ EDM, bẫy gần nguyên tử, sampler Heun, đo sai số tương đối.
+  \item Chương~\ref{ch:09}: các thí nghiệm: sụp đổ ở mạng đã huấn luyện, mô hình EDM trên CIFAR-10, kiểm
+    định held-out seen/unseen, sai số tương đối dọc quỹ đạo.
+  \end{itemize}
+\item \textbf{Chương~\ref{ch:10}: thuật ngữ} Anh--Việt và bảng ký hiệu.
+\end{itemize}
+Ai chỉ quan tâm bài B có thể đọc chương này (đặc biệt Mục~\ref{ch00:sec-fm} và
+Mục~\ref{ch00:sec-cond}) rồi nhảy thẳng tới chương~\ref{ch:07}.
+
+\paragraph{Ký hiệu dùng xuyên suốt.} $a_i$: nguyên tử (ví dụ train); $\eps=1-t$; $\pi_0=\N(0,I_d)$;
+$v_p$, $q_{p,j}$, $m_p$: trường, hậu nghiệm và kỳ vọng hậu nghiệm theo tiên nghiệm $p$;
+$\vstar$: trường chính xác có điều kiện; $v^\star_{\mathrm{unc}}$: trường chính xác không điều kiện;
+$p_i^{(h)}(y)$: trọng số nhãn; $\Ppos$: tiên nghiệm dương; $w$: cường độ dẫn hướng.
+
+% =====================================================================
+\subsection{Bài tập}
+\label{ch00:sec-exercises}
+
+\begin{exercise}[Trường tối ưu cho hai điểm, tiên nghiệm tùy ý]
+\label{ch00:exr-two-points}
+Cho $d=1$, nguyên tử $a_1=-1$, $a_2=1$ với tiên nghiệm $p=(p_1,p_2)$, $p_1,p_2>0$.
+(a) Chứng minh $v_p(x,t)=(\tanh(\zeta+B)-x)/\eps$ với $\zeta=tx/\eps^2$ và
+$B=\tfrac12\log(p_2/p_1)$. (b) Tính $v_p(0.2,0.5)$ khi $p=(0.3,0.7)$.
+(c) Tổng quát: với hai nguyên tử $a_1=c-r$, $a_2=c+r$ ($r>0$), chứng minh
+$m_p(x,t)=c+r\tanh\bigl(tr(x-tc)/\eps^2+B\bigr)$.
+
+\emph{Gợi ý.} (a) Làm lại Bước~2 của Ví dụ~\ref{ch00:ex-two-points} với thừa số $p_j$. (b) $B\approx0.42365$,
+$\zeta=0.4$, $m=\tanh(0.82365)\approx0.67705$, $v\approx0.95410$. (c) Khai triển
+$(x-ta_j)^2$ và giữ phần phụ thuộc $j$.
+\end{exercise}
+
+\begin{exercise}[Phương sai có điều kiện và mất mát nhỏ nhất]
+\label{ch00:exr-variance}
+Trong Ví dụ~\ref{ch00:ex-two-points}, chứng minh $\Var(U\mid X_t=x,t)=(1-m^2)/\eps^2$ với
+$m=\tanh(tx/\eps^2)$. Suy ra $\inf_vL=\E[(1-m(X_t,t)^2)/\eps^2]>0$. Vì sao giá trị này hữu hạn dù
+có thừa số $1/\eps^2$?
+
+\emph{Gợi ý.} Khi biết $(X_t,t)=(x,t)$, $U=(a_I-x)/\eps$ và $a_I\in\{\pm1\}$ có trung bình $m$, nên
+$\Var(U\mid\cdot)=\Var(a_I\mid\cdot)/\eps^2=(1-m^2)/\eps^2$. Theo Bước~1 của chứng minh Mệnh
+đề~\ref{ch00:prop-projection}, $\inf_vL\le\E|U|^2=2$.
+\end{exercise}
+
+\begin{exercise}[Quỹ đạo không đổi dấu]
+\label{ch00:exr-sign}
+Trong Ví dụ~\ref{ch00:ex-two-points}, chứng minh: nếu $x_0>0$ thì $x_t>0$ với mọi $t<1$. Suy ra
+nếu ta đã biết (bài A, Ví dụ \lbl{ex:hyperplane}) mọi quỹ đạo hội tụ về $-1$, $0$ hoặc $1$, thì phân phối
+điểm cuối từ $\pi_0$ là $\tfrac12\delta_{-1}+\tfrac12\delta_1$.
+
+\emph{Gợi ý.} $x\equiv0$ là nghiệm; dùng tính duy nhất nghiệm (Bổ đề~\ref{ch00:lem-wellposed}(b)).
+$\pi_0(\{0\})=0$ và $\pi_0$ đối xứng.
+\end{exercise}
+
+\begin{exercise}[Đẳng thức phép hội và trung bình nhãn hai điểm]
+\label{ch00:exr-conj}
+(a) Kiểm tra đẳng thức~\eqref{ch00:eq-conjunction}. (b) Kiểm tra đẳng thức thứ hai
+trong~\eqref{ch00:eq-Fw}. (c) Trong Định lý \lbl{thm:composition} của bài A, dữ liệu là
+$\D=\{(-1,-\ell),(1,\ell)\}$, truy vấn $y=0$ và $\varphi=\tfrac12(\delta_{u_0}+\delta_{-u_0})$. Chứng
+minh hai tiên nghiệm $p^{(h)}(0-u_0)$ và $p^{(h)}(0+u_0)$ có nửa log-odds (nguyên tử $1$ so với $-1$)
+lần lượt là $-B$ và $+B$ với $B=u_0\ell/h^2$.
+
+\emph{Gợi ý.} (b) Dùng
+$\tanh\alpha+\tanh\beta=\sinh(\alpha+\beta)/(\cosh\alpha\cosh\beta)$ và
+$2\cosh(\zeta+B)\cosh(\zeta-B)=\cosh2\zeta+\cosh2B$ để được $\tanh(\zeta+B)+\tanh(\zeta-B)=2\sinh2\zeta/(\cosh2\zeta+\cosh2B)$, rồi viết $\tanh\zeta=\sinh2\zeta/(2\cosh^2\zeta)$ và quy đồng. (c) $\log K_h(-u_0-\ell)-\log
+K_h(-u_0+\ell)=-[(u_0+\ell)^2-(u_0-\ell)^2]/(2h^2)=-2u_0\ell/h^2$.
+\end{exercise}
+
+\begin{exercise}[Đổi biến sang mức nhiễu]
+\label{ch00:exr-sigma}
+Cho $X_t=\eps X_0+ta$ với $a$ cố định. Chứng minh $X_t/t=a+\varsigma X_0$ với $\varsigma=\eps/t$, và
+$t=1/(1+\varsigma)$. Từ đó giải thích vì sao trọng số hậu nghiệm
+$q_j\propto\pi_0((x-ta_j)/\eps)$ bằng $\exp(-|y-a_j|^2/(2\varsigma^2))$ (chuẩn hóa) với $y=x/t$:
+đây là dạng $q_j\propto\exp(-|x-a_j|^2/(2\sigma^2))$ mà bài B dùng cho EDM \paperref{B, Mục
+\lbl{sec:setting}}, với $\sigma=\varsigma$.
+\end{exercise}

@@ -1,0 +1,1210 @@
+% Chương 7 — Bài B (1): từ trường chính xác sang mạng: chuyển giao điểm cuối
+% Nguồn: paper_mechanism/main.tex, các mục sec:setting, sec:theory, sec:transfer,
+% app:moved-theory, app:transfer (apx:pf-transfer-all, app:teacher-risk, apx:no-atom).
+\section{Bài B (1): từ trường chính xác sang mạng: chuyển giao điểm cuối}\label{ch:07}
+
+Bài B đặt một câu hỏi rất cụ thể. Một mô hình khuếch tán (diffusion) hay flow matching được train
+trên một tập ảnh \emph{hữu hạn}. Cực tiểu chính xác của hàm mất mát (loss) huấn luyện là một trường
+vector mà ta viết ra được bằng công thức, và sampler chạy với trường đó luôn kết thúc \emph{đúng trên
+một ảnh train}: nó chỉ chép lại dữ liệu. Thế nhưng mạng thật sự đã train lại sinh được ảnh mới. Vậy
+cái mới phải đến từ \emph{sai số} của mạng so với trường chính xác. Chương này trình bày phần lý
+thuyết của bài B trả lời câu hỏi: \emph{tính chất nào của sai số đó} quyết định một quỹ đạo học được
+có ``hạ cánh'' (land) lên một ảnh train hay không, nó trượt khỏi ảnh xa bao nhiêu, và vì sao chỉ
+riêng một loss huấn luyện nhỏ thì không đủ để kết luận gì về điểm cuối.
+
+Lộ trình của chương:
+\begin{itemize}[leftmargin=1.5em,itemsep=1pt]
+\item Mục~\ref{ch07:sec-swap}: trường chính xác viết theo ngôn ngữ ``denoiser'', và phép \emph{hoán đổi}
+  (swap) denoiser giữa chừng quỹ đạo, công cụ thực nghiệm chính của bài B.
+\item Mục~\ref{ch07:sec-exact}: thiết lập flow matching, ba sự kiện đã biết về trường chính xác, và
+  định nghĩa sai số $\Delta$ của một trường học được.
+\item Mục~\ref{ch07:sec-relerr}: điều kiện hạ cánh theo \emph{sai số tương đối} (Định lý \lbl{thm:relerr}).
+\item Mục~\ref{ch07:sec-transfer}: chuyển giao điểm cuối (Định lý \lbl{thm:transfer}): khoảng trượt khỏi
+  ảnh bị chặn bởi sai số đã nhân tỉ lệ.
+\item Mục~\ref{ch07:sec-loss}: loss huấn luyện chứng nhận được gì: một định lý có điều kiện ``chuyển
+  rủi ro'' (risk transfer) và một phản ví dụ cho thấy loss nhỏ tùy ý vẫn có điểm cuối $\N(a,I_d)$.
+\item Mục~\ref{ch07:sec-noatom}: trường học được đủ chính quy thì luật điểm cuối không có nguyên tử.
+\end{itemize}
+
+Ký hiệu chuẩn: $|\cdot|$ là chuẩn Euclid; với vector ngẫu nhiên, $\Var$ là $\tr\Cov$; $\eps_t=1-t$
+là ``thời gian còn lại'' của flow chạy trên $t\in[0,1]$.
+
+% ======================================================================
+\subsection{Trường chính xác và phép hoán đổi denoiser}\label{ch07:sec-swap}
+\paperref{B, mục \lbl{sec:setting} ``Setting: the exact field and the swap''; Thuật toán \lbl{alg:swap}}
+
+\subsubsection{Denoiser và trung bình hậu nghiệm}
+
+Trong mô hình khuếch tán kiểu EDM (\emph{Elucidating the Design space of diffusion Models}), ta
+thêm nhiễu Gauss mức $\sigma$ vào ảnh sạch $a$: $x=a+\sigma\xi$, $\xi\sim\N(0,I_d)$. Mạng
+\emph{denoiser} $D_\theta(x;\sigma)$ được train bằng hồi quy bình phương để đoán lại ảnh sạch từ $x$.
+Cực tiểu của bài toán hồi quy bình phương là kỳ vọng có điều kiện $\E[a\mid x]$. Khi tập train là
+hữu hạn, $\{a_j\}$, với phân phối đều trên các ảnh, kỳ vọng này tính được hẳn:
+\begin{equation}
+\mstar(x;\sigma)=\sum_jq_j(x;\sigma)\,a_j,\qquad
+q_j(x;\sigma)=\frac{\exp\!\bigl(-|x-a_j|^2/(2\sigma^2)\bigr)}{\sum_l\exp\!\bigl(-|x-a_l|^2/(2\sigma^2)\bigr)}.
+\label{ch07:eq-exact-short}
+\end{equation}
+Đây là \emph{trung bình hậu nghiệm} (posterior mean) chính xác: $q_j$ là xác suất hậu nghiệm,
+theo quy tắc Bayes, để ảnh gốc là $a_j$ khi đã thấy $x$. \paperref{B, phương trình \lbl{eq:exact-short}}
+
+\begin{intuition}
+Khi $\sigma$ lớn, mọi $q_j$ gần bằng nhau và $\mstar$ là trung bình của cả tập: một ảnh mờ
+``xám''. Khi $\sigma$ nhỏ, softmax trong \eqref{ch07:eq-exact-short} dồn gần hết khối lượng vào ảnh
+train gần $x$ nhất, nên $\mstar(x;\sigma)\approx$ ảnh train gần nhất. Sampler tất định (deterministic)
+chạy từ nhiễu lớn về nhiễu $0$ với denoiser $\mstar$ do đó cuối cùng ``hút'' vào đúng một ảnh train.
+Bài B (dẫn Gu et al.~2023, Biroli et al.~2023, Wan et al.~2025) ghi nhận: sampler tất định chạy
+với $\mstar$ kết thúc trên một ảnh train.
+\end{intuition}
+
+Với mô hình có điều kiện theo lớp (class-conditional), tổng trong \eqref{ch07:eq-exact-short} chạy
+trên các ảnh của lớp của mẫu, nên trường của một lớp chính là trường không điều kiện của tập ảnh lớp
+đó. Hệ quả mà bài B rút ra:
+
+\begin{center}
+\fbox{\begin{minipage}{0.9\textwidth}
+Một sampler đã train mà sinh ra ảnh \emph{mới} thì phải làm được điều đó \emph{thông qua sai số}
+$D_\theta-\mstar$ của nó.
+\end{minipage}}
+\end{center}
+
+Phần lý thuyết (các mục sau) nêu một điều kiện trên sai số này, cho từng quỹ đạo một, để quỹ đạo
+học được hạ cánh lên ảnh train. Bài B nói rõ: lý thuyết đó chỉ dùng để \emph{đặt tên} cho các đại
+lượng được đo; không thí nghiệm nào của bài kiểm định nó.
+
+\subsubsection{Hai phép hoán đổi và phép thử ``held-out''}
+
+Vì \eqref{ch07:eq-exact-short} tính được trên CIFAR-10 (vài trăm tới vài nghìn ảnh mỗi lớp), ta có thể
+\emph{thay} denoiser đã train bằng $\mstar$ ở giữa quá trình lấy mẫu. Gọi $s$ là một mức nhiễu.
+
+\begin{definition}[Hai phép hoán đổi]\label{ch07:def-swap}
+Chạy sampler từ cùng một latent Gauss, với denoiser được chọn theo mức nhiễu của từng lần gọi.
+\begin{enumerate}[label=(\roman*),leftmargin=2em]
+\item \textbf{net$\to$exact} tại $s$: dùng mạng $D_\theta$ ở các mức $\sigma>s$ và $\mstar$ ở các
+  mức $\sigma\le s$. Mẫu kết thúc trên một ảnh tham chiếu \emph{theo cách xây dựng} (vì đoạn cuối là
+  trường chính xác). Đại lượng đọc ra là \textbf{$=$L}: tỉ lệ điểm cuối trùng với ảnh tham chiếu
+  \emph{gần nhất với mẫu của chính mạng} (mẫu khi chạy mạng suốt quá trình).
+\item \textbf{exact$\to$net} tại $s$: dùng $\mstar$ ở các mức $\sigma>s$ và mạng ở các mức
+  $\sigma\le s$ (hướng của các sampler lai của Bertrand et al.~2025 và Liu et al.~2025). Đại lượng đọc
+  ra là \textbf{hạ cánh} (landing): tỉ lệ điểm cuối nằm trên một ảnh tham chiếu (``on-atom'').
+\end{enumerate}
+Tập ảnh $\{a_j\}$ dùng trong $\mstar$ gọi là \emph{tập tham chiếu}; nó có thể lấy từ tập train
+(\emph{seen}) hoặc từ những ảnh mạng chưa từng thấy (\emph{unseen}).
+\end{definition}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,>=Stealth]
+\node[anchor=east] at (-0.2,1.2) {\small net$\to$exact};
+\node[anchor=east] at (-0.2,0) {\small exact$\to$net};
+\fill[net!35] (0,1.0) rectangle (6,1.4);
+\fill[exact!35] (6,1.0) rectangle (11,1.4);
+\fill[exact!35] (0,-0.2) rectangle (6,0.2);
+\fill[net!35] (6,-0.2) rectangle (11,0.2);
+\node at (3,1.2) {\small mạng $D_\theta$};
+\node at (8.5,1.2) {\small chính xác $\mstar$};
+\node at (3,0) {\small chính xác $\mstar$};
+\node at (8.5,0) {\small mạng $D_\theta$};
+\draw[dashed] (6,-0.6) -- (6,1.8) node[above] {\small mức $s$};
+\draw[->] (0,-0.9) -- (11,-0.9) node[right] {\small $\sigma\downarrow$};
+\node[below] at (0,-0.9) {\small $\sigma_0$};
+\node[below] at (11,-0.9) {\small $0$};
+\node[anchor=west,align=left] at (11.2,1.2) {\footnotesize đọc: $=$L};
+\node[anchor=west,align=left] at (11.2,0) {\footnotesize đọc: hạ cánh};
+\end{tikzpicture}
+\caption{Hai phép hoán đổi tại mức nhiễu $s$. Thời gian lấy mẫu chạy từ trái (nhiễu lớn) sang phải
+(nhiễu $0$). Màu cam: denoiser đã train; màu xanh: trường chính xác \eqref{ch07:eq-exact-short}.}
+\label{ch07:fig-swap}
+\end{figure}
+
+\begin{intuition}[: ``chọn'' và ``hạ cánh'' là hai câu hỏi khác nhau]
+Phép net$\to$exact hỏi: \emph{đến mức $s$, mạng đã ``chọn'' ảnh nào chưa?} Nếu mạng chạy tới $s$ rồi
+giao cho trường chính xác, mà điểm cuối vẫn là ảnh gần nhất với mẫu của mạng, thì quyết định ``ảnh
+nào'' đã được đưa ra trước $s$. Phép exact$\to$net hỏi điều ngược lại: \emph{nhận một trạng thái từ
+trường chính xác ở mức $s$, mạng có tự đáp xuống ảnh được không?} Câu hỏi thứ hai chính là câu hỏi mà
+lý thuyết của các mục sau trả lời: hạ cánh phụ thuộc vào sai số của mạng ở các mức nhiễu \emph{muộn}.
+\end{intuition}
+
+\paragraph{Vì sao cần hai tập tham chiếu.} Một đại lượng đọc ra (readout) giống nhau cho tập tham
+chiếu seen và unseen thì chỉ mô tả việc một denoiser làm gì gần \emph{bất kỳ} tập ảnh dày đặc nào;
+nó không nói gì riêng về tập train. Chỉ hiệu \emph{seen trừ unseen} là đặc thù của tập train, và đó
+là đại lượng bài B đo.
+
+\subsubsection{Sampler Heun và bộ hoán đổi}
+
+Bài B dùng sampler Heun tất định $18$ bước của EDM. Với lịch mức nhiễu
+$\sigma_0>\dots>\sigma_{K-1}>\sigma_K=0$ ($K=18$), denoiser lai $D(x,\sigma)$ trả về $\mstar(x,\sigma)$
+khi $\sigma$ nằm trong ``cửa sổ'' $(\sigma_{\rm lo},\sigma_{\rm hi}]$ và trả về $D_\theta(x;\sigma,c)$
+ngoài cửa sổ; net$\to$exact tại $s$ là cửa sổ $(0,s]$, exact$\to$net tại $s$ là $(s,\infty)$.
+Mỗi lần gọi denoiser dùng quy tắc của chính mức nhiễu của lần gọi đó.
+\paperref{B, Thuật toán \lbl{alg:swap}}
+\begin{enumerate}[leftmargin=2em,itemsep=1pt]
+\item $x_0\sim\N(0,\sigma_0^2I_d)$, cùng latent cho mọi denoiser.
+\item Với $k=0,\dots,K-2$: $D_k=D(x_k,\sigma_k)$, $d_k=(x_k-D_k)/\sigma_k$;
+  bước dự báo Euler $\tilde x_k=x_k+(\sigma_{k+1}-\sigma_k)d_k$; $\tilde D_k=D(\tilde x_k,\sigma_{k+1})$;
+  \[
+  x_{k+1}=x_k+\tfrac12(\sigma_{k+1}-\sigma_k)\Bigl(d_k+\frac{\tilde x_k-\tilde D_k}{\sigma_{k+1}}\Bigr).
+  \]
+\item Bước cuối là Euler tới $\sigma_K=0$: $x_K=D(x_{K-1},\sigma_{K-1})$.
+\item Gọi $d_1\le d_2$ là khoảng cách từ $x_K$ tới hai ảnh train gần nhất cùng lớp $c$. Mẫu là
+  \emph{off-atom} (ảnh mới) nếu $d_1/d_2\ge1/3$, và \emph{on-atom} (một bản sao) nếu ngược lại.
+\end{enumerate}
+Phương trình mà Heun xấp xỉ là ODE của EDM, $dx/d\sigma=(x-D(x,\sigma))/\sigma$, chạy từ $\sigma_0$ về $0$.
+
+\begin{addednote}[: tọa độ EDM và tọa độ flow matching]
+Lý thuyết ở các mục sau viết trong tọa độ flow matching $(t,Z)$, còn thí nghiệm viết trong tọa độ EDM
+$(\sigma,x)$. Bài B nêu phép đổi $t=1/(1+\sigma)$ và $Z=tx$. Ta kiểm tra chúng khớp nhau. Với nội suy
+$X_t=\eps_tX_0+ta$, chia cho $t$: $X_t/t=a+(\eps_t/t)X_0$. Vậy $x=X_t/t$ là ảnh $a$ cộng nhiễu Gauss
+mức $\sigma=\eps_t/t=(1-t)/t$, tức $t=1/(1+\sigma)$. Trọng số hậu nghiệm cũng trùng nhau:
+\[
+\frac{|X_t-ta_j|^2}{2\eps_t^2}=\frac{t^2|x-a_j|^2}{2\eps_t^2}=\frac{|x-a_j|^2}{2\sigma^2},
+\]
+nên trọng số $q_j$ của mục~\ref{ch07:sec-exact} (với $\pi_0((X_t-ta_j)/\eps)$) bằng đúng trọng số
+\eqref{ch07:eq-exact-short}. (Đã kiểm bằng số với $5$ nguyên tử ngẫu nhiên trong $\R^3$, $t=0.37$.)
+Bài B lưu ý các đại lượng đo trên EDM là ở tọa độ EDM, không phải $n_t=|tx-a|$ của tọa độ $t$.
+\end{addednote}
+
+% ======================================================================
+\subsection{Trường chính xác của một tập huấn luyện hữu hạn}\label{ch07:sec-exact}
+\paperref{B, mục \lbl{sec:theory} ``Setting: the exact field of a finite training set''}
+
+Mục này cố định ký hiệu flow matching và nhắc lại ba sự kiện \emph{đã biết} về trường chính xác. Bài B
+nói rõ cả ba không phải đóng góp của bài; chúng được phát biểu lại vì phần thí nghiệm và phần chứng
+minh dùng tới.
+
+\subsubsection{Luật huấn luyện và hàm mất mát}
+
+Tập train là $\D=\{(x^i,y^i)\}_{i=1}^N$ với đầu vào $x^i\in\R^d$, nhãn $y^i\in\R^k$. Ta gọi
+$a_i:=x^i$ là các \emph{nguyên tử} (atom), và $\rhohat_X=N^{-1}\sum_i\delta_{a_i}$ là luật thực
+nghiệm của đầu vào. Một lần rút mẫu huấn luyện gồm: chỉ số $I\sim\mathrm{Unif}\{1,\dots,N\}$, nguồn
+$X_0\sim\pi_0=\N(0,I_d)$ và thời gian $t\sim\mathrm{Unif}(0,1)$, độc lập. Đặt $\eps=\eps_t=1-t$,
+$X_1=a_I$, $Y=y^I$, nội suy tuyến tính
+\[
+X_t=\eps X_0+tX_1,
+\]
+và đích hồi quy $U=X_1-X_0$ (vận tốc của đoạn thẳng nối $X_0$ tới $X_1$). \emph{Nhiễu nhãn} (label
+noise) độ rộng $h>0$ thay $Y$ bởi $\widetilde Y=Y+h\omega$ với $\omega\sim\N(0,I_k)$ độc lập; nhân
+tương ứng là $K_h(u)=(2\pi h^2)^{-k/2}\exp(-|u|^2/2h^2)$. Loss flow matching:
+\begin{equation}
+L_h(v)=\E\big[\,|U-v(X_t,t,\widetilde Y)|^2\,\big],
+\label{ch07:eq-objective}
+\end{equation}
+cực tiểu hóa trên các trường vector bình phương khả tích. Khi $h=0$ (\emph{điều kiện cứng}, hard
+conditioning) thì $\widetilde Y=Y$; loss không điều kiện bỏ nhãn đi. Với điều kiện $y$ cố định,
+$\pih{1}(\cdot\mid y)$ là luật tại $t=1$ của flow của cực tiểu, xuất phát từ $\pi_0$.
+\paperref{B, phương trình \lbl{eq:objective}}
+
+\begin{assumption}[Giả thiết nền; \paperref{B, \lbl{as:standing}}]\label{ch07:as-standing}
+\emph{(i)} $\D$ cố định: kỳ vọng trong \eqref{ch07:eq-objective} chỉ lấy theo $(I,X_0,t,\omega)$.
+\emph{(ii)} Nội suy là nội suy tuyến tính ở trên.
+\emph{(iii)} Nhãn định danh (labels identify): $y^i\neq y^j$ khi $i\neq j$.
+\end{assumption}
+
+Vai trò từng giả thiết: (i) làm cho cực tiểu là một kỳ vọng có điều kiện \emph{trên một luật rời rạc
+hữu hạn}, nhờ đó viết ra được; (ii) cho dạng cụ thể $(a-x)/\eps$ của trường; (iii) làm cho, ở $h=0$,
+nhãn $y^i$ xác định duy nhất chỉ số $i$, nên trường có điều kiện chỉ ``nhìn thấy'' một nguyên tử.
+Nếu bỏ (iii) (hai ví dụ chung nhãn), trường điều kiện cứng là trường không điều kiện của các ví dụ
+cùng nhãn: đúng tình huống các mô hình có điều kiện theo lớp của mục~\ref{ch07:sec-swap}.
+
+Thí nghiệm tuyến tính-Gauss của bài dùng quan sát $y=Ax+\eta$, $\eta\sim\N(0,\sigma_{\rm obs}^2I_k)$;
+hậu nghiệm giải tích có hiệp phương sai $\Sigmapost$, và $\Xhat$ là hiệp phương sai của $\rhohat_X$.
+
+\subsubsection{Ba sự kiện về trường chính xác}
+
+\begin{proposition}[Trường chính xác ở điều kiện cứng; \paperref{B, \lbl{prop:collapse}}, xem Baptista et al.~2025, Định lý~6.4]\label{ch07:prop-collapse}
+Cho $h=0$ và cố định một nhãn train $y^i$. Khi đó
+\begin{enumerate}[label=(\alph*),leftmargin=2em]
+\item với $t<1$, trường chính xác là $\vstarz(x,t,y^i)=(a_i-x)/\eps$ \quad$(\star)$;
+\item loss đạt $\inf_vL_0(v)=0$;
+\item flow $\dot x_t=(a_i-x_t)/\eps_t$ có nghiệm $x_t=\eps_tx_0+ta_i$, nên $x_t\to a_i$ từ mọi $x_0$;
+\item luật điểm cuối là $\pih{1}(\cdot\mid y^i)=\delta_{a_i}$, với $\Cov[\pih{1}(\cdot\mid y^i)]=0$.
+\end{enumerate}
+\end{proposition}
+
+\begin{addednote}[: kiểm tra nhanh Mệnh đề~\ref{ch07:prop-collapse}]
+Bài B không chứng minh lại mệnh đề này (nó là kết quả đã biết). Các phép kiểm tra trực tiếp:
+(a)+(b) Khi $h=0$ và nhãn định danh, biết $Y=y^i$ là biết $I=i$, nên $X_1=a_i$ và
+$X_0=(X_t-ta_i)/\eps$ là hàm của $X_t$. Vậy $U=a_i-X_0=(a_i-X_t)/\eps$ là \emph{hàm tất định} của
+$(X_t,t,Y)$; chọn $v=(\star)$ thì $U-v(X_t,t,Y)=0$ hầu chắc chắn, nên loss bằng $0$, là giá trị nhỏ
+nhất có thể của một kỳ vọng không âm.
+(c) Với $x_t=\eps_tx_0+ta_i$: $\dot x_t=-x_0+a_i$, và $(a_i-x_t)/\eps_t=(a_i-ta_i-\eps_tx_0)/\eps_t=a_i-x_0$.
+Hai vế bằng nhau. Khi $t\uparrow1$, $\eps_t\to0$ nên $x_t\to a_i$.
+(d) suy ra từ (c): mọi điểm xuất phát đều tới $a_i$.
+\end{addednote}
+
+Không có nhãn, flow chính xác kết thúc trên toàn bộ luật thực nghiệm $\rhohat_X$ (xem Wan et al.~2025).
+Cả hai flow đều trả về đầu vào train. Flow có điều kiện có phương sai $0$ khi đã biết nhãn, còn flow
+không điều kiện có phương sai $\tr\Xhat$.
+
+Khi có nhiễu nhãn, trường chính xác lấy trung bình các trường cứng của mọi ví dụ train, với trọng số
+kết hợp việc mỗi ví dụ ``giải thích'' trạng thái và nhãn tốt đến đâu.
+
+\begin{proposition}[Trường chính xác dưới nhiễu nhãn; \paperref{B, \lbl{prop:kernel-field}}]\label{ch07:prop-kernel}
+Với $h>0$, $t<1$,
+\begin{equation}
+\vstar(x,t,y)=\sum_i \wih{i}(x,t,y)\,\frac{a_i-x}{\eps},\qquad
+\wih{i}=\frac{\pi_0\!\big(\tfrac{x-ta_i}{\eps}\big)K_h(y-y^i)}
+{\sum_j\pi_0\!\big(\tfrac{x-ta_j}{\eps}\big)K_h(y-y^j)}.
+\label{ch07:eq-kernel-field}
+\end{equation}
+\end{proposition}
+(Bài viết trọng số là $q_i^{(h)}$; ở đây ta viết $\wih{i}$ hay $q_i^{(h)}$ như nhau.)
+Đây là quy tắc Bayes cho chỉ số $I$ khi biết $X_t=x$ và $\widetilde Y=y$, viết dưới dạng trung bình hậu
+nghiệm của trường flow matching.
+
+\begin{addednote}[: khai triển câu ``đây là quy tắc Bayes'']
+Cực tiểu của \eqref{ch07:eq-objective} là $\vstar(x,t,y)=\E[U\mid X_t=x,\widetilde Y=y]$ (tính chất chiếu
+trực giao của kỳ vọng có điều kiện trong $L^2$). Cho $I=i$, ta có $X_t=ta_i+\eps X_0$ có mật độ
+$\eps^{-d}\pi_0((x-ta_i)/\eps)$, và $\widetilde Y=y^i+h\omega$ có mật độ $K_h(y-y^i)$, độc lập nhau.
+Quy tắc Bayes với tiên nghiệm đều $1/N$ cho
+$\Prob(I=i\mid X_t=x,\widetilde Y=y)=\wih{i}$ (các thừa số $\eps^{-d}$ và $1/N$ triệt tiêu).
+Cho $I=i$ và $X_t=x$ thì $U=a_i-X_0=(a_i-x)/\eps$ là tất định, nên
+$\E[U\mid x,y]=\sum_i\wih{i}(a_i-x)/\eps$.
+\end{addednote}
+
+\begin{theorem}[Luật điểm cuối chính xác dưới nhiễu nhãn; \paperref{B, \lbl{thm:endpoint}}, xem Wan et al.~2025]\label{ch07:thm-endpoint}
+Với mọi $h>0$ và truy vấn $y$, với trọng số nhãn $\pih{i}(y)=K_h(y-y^i)/\sum_jK_h(y-y^j)$,
+\begin{equation}
+\pih{1}(\cdot\mid y)=\sum_{i=1}^N \pih{i}(y)\,\delta_{a_i}.
+\label{ch07:eq-endpoint}
+\end{equation}
+\end{theorem}
+Ở một truy vấn $y$ cố định, trường \eqref{ch07:eq-kernel-field} là trường chính xác \emph{không điều
+kiện} của luật thực nghiệm có trọng số ở vế phải của \eqref{ch07:eq-endpoint}: thật vậy,
+$K_h(y-y^i)$ không phụ thuộc $x$, nên nó đóng vai trò một trọng số tiên nghiệm $\pih{i}(y)$ đặt lên
+nguyên tử $a_i$. Wan et al.~(2025, Định lý~5.3) xử lý mọi luật hữu hạn có trọng số dương, nên luật điểm
+cuối này suy ra từ kết quả của họ.
+
+\begin{addednote}[: vì sao điểm cuối lại là một hỗn hợp các Dirac]
+Một lý lẽ heuristic (không phải chứng minh đầy đủ): trường chính xác được xây sao cho luật của flow tại
+thời điểm $t$ bằng luật của nội suy $X_t=\eps_tX_0+tX_1$ với $X_1\sim\sum_i\pih{i}(y)\delta_{a_i}$
+(tính chất ``giữ biên'' của flow matching). Khi $t\uparrow1$ luật đó hội tụ yếu về
+$\sum_i\pih{i}(y)\delta_{a_i}$. Phần khó của chứng minh (Wan et al.) là chứng tỏ \emph{từng quỹ đạo}
+có giới hạn và giới hạn của luật là luật của giới hạn.
+\end{addednote}
+
+\begin{example}[Bốn nguyên tử trên đường thẳng]\label{ch07:ex-four}
+Hình \lbl{fig:mechanism}(a) của bài B dùng bốn điểm train trên $\R$ với trọng số nhãn
+$0.12$, $0.48$, $0.28$, $0.12$. Theo Định lý~\ref{ch07:thm-endpoint}, trường chính xác trả về đúng bốn
+điểm này với đúng các xác suất đó: luật điểm cuối là $0.12\,\delta_{a_1}+0.48\,\delta_{a_2}+0.28\,\delta_{a_3}+0.12\,\delta_{a_4}$,
+không có chút khối lượng nào ở giữa các điểm.
+\end{example}
+
+\subsubsection{Trung bình hậu nghiệm và sai số của một trường học được}\label{ch07:sec-error}
+
+Trong cả ba trường hợp, trường chính xác có dạng
+\begin{equation}
+\vstar=\frac{\mstar-x}{\eps},\qquad \mstar=\sum_jq_j^{(h)}a_j,
+\label{ch07:eq-mstar}
+\end{equation}
+trong đó $\mstar$ là trung bình hậu nghiệm trên các đầu vào train (ở $h=0$ với nhãn định danh,
+$q^{(0)}$ là vector đơn vị $e_i$ và $\mstar=a_i$). Một trường học được \emph{dự báo dữ liệu}
+(predicts data) có dạng $v_\theta=(\hat x_1-x)/\eps$, với $\hat x_1(x,t)$ là ``ảnh sạch'' mà mạng
+đoán. Hiệu của nó với trường chính xác là
+\begin{equation}
+\Delta:=v_\theta-\vstar=\frac{\hat x_1-x}{\eps}-\frac{\mstar-x}{\eps}=\frac{\hat x_1-\mstar}{\eps},
+\qquad\text{tức là}\qquad \eps\Delta=\hat x_1-\mstar .
+\label{ch07:eq-Delta}
+\end{equation}
+Trường chính xác luôn trả về đầu vào train. Một trường học được chỉ có thể kết thúc ở chỗ khác
+\emph{thông qua} $\Delta$, và các mục tiếp theo nói tính chất nào của $\Delta$ quyết định điều đó.
+
+\begin{intuition}[: vì sao phải nhân $\eps$]
+Sai số vận tốc $\Delta$ được chia cho $\eps$, nên một sai số nhỏ của ``ảnh sạch dự đoán'' $\hat x_1$
+trở thành sai số vận tốc rất lớn khi $t\to1$. Ngược lại, chỉ có \emph{sai số đã nhân tỉ lệ}
+$\eps\Delta=\hat x_1-\mstar$ mới có ý nghĩa hình học: nó là khoảng cách giữa điểm mạng ``nhắm tới'' và
+điểm trường chính xác ``nhắm tới''. Mọi định lý dưới đây được phát biểu theo $\eps|\Delta|$ hoặc theo
+$|\hat x_1-\mstar|$.
+\end{intuition}
+
+\begin{exercise}
+(a) Chứng minh rằng với $h=0$, nhãn định danh, trường ``không điều kiện'' (bỏ nhãn) là
+$\sum_iq_i(x,t)(a_i-x)/\eps$ với $q_i\propto\pi_0((x-ta_i)/\eps)$.
+(b) Kiểm tra rằng với $N=2$, $d=1$, $a_{1,2}=\mp1$ và trọng số tiên nghiệm $p_1,p_2$, ta có
+$\mstar(x,t)=\tanh\bigl(tx/\eps^2+\tfrac12\log(p_2/p_1)\bigr)$.
+\emph{Gợi ý:} (b) $|x+t|^2-|x-t|^2=4tx$.
+\end{exercise}
+
+% ======================================================================
+\subsection{Khi nào một quỹ đạo học được hạ cánh lên một ví dụ train}\label{ch07:sec-relerr}
+\paperref{B, mục \lbl{sec:transfer}; chứng minh ở \lbl{apx:pf-relerr}}
+
+Mạng đã train khác trường chính xác một sai số $\Delta$. Phép hoán đổi exact$\to$net cho biết từ một
+trạng thái cho trước, mạng có hạ cánh hay không. Mục này phát biểu tính chất của $\Delta$ mà việc hạ
+cánh đòi hỏi, \emph{cho từng quỹ đạo}, ở mọi nhãn và mọi độ rộng nhãn.
+
+\paragraph{Thiết lập.} Viết $\mstar=\sum_jq_ja_j$ cho \emph{một trung bình hậu nghiệm bất kỳ} với trọng
+số liên tục $q_j\ge0$, $\sum_jq_j=1$ (ở nhãn định danh, ở độ rộng dương, hay hậu nghiệm theo lớp của
+các mô hình EDM), sao cho $\eps\Delta=\hat x_1-\mstar$ cho một trường dự báo dữ liệu.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=1.3,>=Stealth]
+\coordinate (a) at (0,0);
+\coordinate (m) at (0.35,0.15);
+\coordinate (Z) at (3.2,1.4);
+\coordinate (xh) at (1.0,0.85);
+\fill[net!12] (m) circle (0.75);
+\draw[net!60,dashed] (m) circle (0.75);
+\fill (a) circle (1.5pt) node[below left] {$a$};
+\fill[exact] (m) circle (1.5pt) node[below right] {$\mstar$};
+\fill (Z) circle (1.5pt) node[above right] {$Z_t$};
+\fill[net] (xh) circle (1.5pt) node[above left] {$\hat x_1$};
+\draw[thick] (a) -- node[above left,pos=0.6] {$n_t$} (Z);
+\draw[net,<->] (m) -- node[right,pos=0.6] {\small $e_t$} (xh);
+\draw[->,thick,blend] (Z) -- ($(Z)!0.45!(xh)$) node[above,midway] {\small flow};
+% radial projection of xh-a onto direction of Z-a
+\draw[densely dotted] (xh) -- ($(a)!(xh)!(Z)$);
+\fill[orange!80!black] ($(a)!(xh)!(Z)$) circle (1.2pt);
+\node[orange!80!black,below right] at ($(a)!(xh)!(Z)$) {\small $\langle\hat e_t,\hat x_1-a\rangle$};
+\end{tikzpicture}
+\caption{Hình học của điều kiện hạ cánh (vẽ lại theo Hình \lbl{fig:landing-geometry} của bài B). Trạng
+thái $Z_t$ cách nguyên tử $a$ một khoảng $n_t$; dự đoán $\hat x_1$ cách trung bình hậu nghiệm $\mstar$
+một khoảng $e_t$ (vùng tô: quả cầu bán kính $e_t$ quanh $\mstar$, mà $\mstar$ nằm gần $a$ ở cuối quá
+trình). Flow đẩy $Z_t$ về phía $\hat x_1$; $n_t$ thay đổi với tốc độ do \emph{phần hướng tâm}
+$\langle\hat e_t,\hat x_1-a\rangle$ (điểm cam) quyết định, với $\hat e_t=(Z_t-a)/n_t$.}
+\label{ch07:fig-geom}
+\end{figure}
+
+\begin{theorem}[Hạ cánh dưới sai số trường tương đối; \paperref{B, \lbl{thm:relerr}}]\label{ch07:thm-relerr}
+\emph{Thiết lập.} Cho $\hat x_1$ liên tục trên $\R^d\times[t_1,1)$, và $Z\in C^1([t_1,1);\R^d)$ là nghiệm của
+\[
+\dot Z_t=\frac{\hat x_1(Z_t,t)-Z_t}{\eps_t}\qquad\text{trên }[t_1,1).
+\]
+Cố định một nguyên tử $a=a_i$ và đặt
+\begin{equation}
+n_t=|Z_t-a|,\qquad e_t=|\hat x_1(Z_t,t)-\mstar(Z_t,t)|,\qquad
+\zeta_t=\bigl(1-q_i(Z_t,t)\bigr)\max_k|a_k-a| .
+\label{ch07:eq-relerr-q}
+\end{equation}
+\begin{enumerate}[label=(\alph*),leftmargin=2em]
+\item \emph{Đồng nhất thức hướng tâm.} $n$ liên tục Lipschitz địa phương. Tại nơi $n_t>0$, đặt
+  $\hat e_t=(Z_t-a)/n_t$; khi đó
+  \[
+  \eps_t\dot n_t=\langle\hat e_t,\hat x_1(Z_t,t)-a\rangle-n_t .
+  \]
+  Với hầu hết $t$,
+  \[
+  \eps_t\dot n_t\le e_t+\zeta_t-n_t .
+  \]
+\item \emph{Hạ cánh.} Giả sử với một hằng số $\bar\varrho<1$ và một hàm liên tục $\gamma\ge0$,
+  \[
+  e_t\le\bar\varrho\,n_t+\gamma_t\qquad\text{và}\qquad\gamma_t+\zeta_t\to0\ \text{ khi }t\uparrow1 .
+  \]
+  Khi đó $Z_t\to a$.
+\item \emph{Không hạ cánh.} Cho $\lambda$ liên tục với $\int_{t_1}^1\lambda_t^+/\eps_t\,dt<\infty$.
+  Giả sử $n_{t_1}>0$ và
+  \[
+  \langle\hat e_t,\hat x_1(Z_t,t)-a\rangle\ge(1-\lambda_t)\,n_t\qquad\text{mỗi khi }n_t>0 .
+  \]
+  Khi đó $\inf_tn_t>0$: quỹ đạo không tới được $a$.
+\item \emph{Tính sắc.} Hằng số $\bar\varrho<1$ trong (b) không thể thay bằng $1$.
+\end{enumerate}
+\end{theorem}
+
+\begin{intuition}[: sai số được phép lớn, miễn là nhỏ hơn khoảng cách]
+Phần (b) \emph{không} đòi sai số nhỏ. Nó đòi sai số luôn nhỏ hơn một phần cố định $\bar\varrho<1$ của
+khoảng cách tới ví dụ, cộng một phần dư $\gamma_t$ tiến về $0$. Đại lượng quyết định là \emph{tỉ số
+hướng tâm} $\langle\hat e_t,\hat x_1-a\rangle/n_t$ của (a). Hãy nghĩ trong trường hợp một chiều, một
+nguyên tử $a=0$, và $\hat x_1=\varrho Z$: mạng ``nhắm'' vào điểm nằm giữa $0$ và $Z$, cách $0$ một tỉ
+lệ $\varrho$ của khoảng cách hiện tại. Khi đó $\eps\dot n=-(1-\varrho)n$, nên
+$n_t=n_{t_1}(\eps_t/\eps_{t_1})^{1-\varrho}$: vẫn về $0$, chỉ chậm hơn (lũy thừa $1-\varrho$ thay vì
+$1$). Còn nếu ``độ co'' $1-\varrho_t$ tắt dần đủ nhanh, cụ thể $\int(1-\varrho_t)\,dt/\eps_t<\infty$,
+thì quỹ đạo dừng lại cách $a$ một khoảng dương: đó là (c). Trong tọa độ $\log(1/\eps)$, tổng ``độ co''
+còn lại cuối quá trình là $\int(1-\varrho)\,d\log(1/\eps)$; bài B đo đúng đại lượng này
+(dạng EDM: $\int(1-\varrho)\,d\log(1/\sigma)$).
+\end{intuition}
+
+\paragraph{Ý nghĩa của từng giả thiết.}
+\begin{itemize}[leftmargin=1.5em,itemsep=1pt]
+\item $\hat x_1$ liên tục và $Z\in C^1$: để $n$ khả vi ở nơi $n>0$, và đồng nhất thức (a) có nghĩa.
+\item $\zeta_t\to0$ trong (b): đòi hỏi hậu nghiệm tập trung vào $a$, $q_i\to1$, dọc quỹ đạo. Đây
+  \emph{không} là hệ quả tự động; bài B chỉ ra (Mệnh đề \lbl{prop:trap}, phát biểu cho trọng số đều
+  hoặc trọng số trong lớp; với tiên nghiệm nhiễu nhãn thì $\bar\zeta$ mang thêm thừa số
+  $\max_{k\ne i}p_k/p_i$) rằng nó đúng trên một quả cầu quanh $a$ ở các thời điểm muộn.
+\item $\bar\varrho<1$ là \emph{hằng số}: (d) chỉ ra không thể lấy $\bar\varrho=1$.
+\item Trong (c), $\int\lambda^+/\eps<\infty$: ``độ co'' cho phép còn lại có tổng hữu hạn theo thang
+  thời gian tự nhiên $dt/\eps$.
+\end{itemize}
+Bài B ghi chú: phần (b) là một lập luận ``nhiễu loạn biến mất'' (vanishing perturbation) cổ điển
+(Khalil, Ch.~9), với nhiễu loạn đo \emph{tương đối} so với khoảng cách. Phần (c) là một chiều đảo một
+phần.
+
+\subsubsection{Chứng minh Định lý~\ref{ch07:thm-relerr}}
+\paperref{B, \lbl{apx:pf-relerr}}
+
+Ta dùng một bất đẳng thức đơn giản về trung bình hậu nghiệm. Với $a=a_i$ và
+$\delta_i=\max_k|a_k-a|$, với mọi trọng số $q_j\ge0$, $\sum_jq_j=1$,
+\begin{equation}
+|\mstar-a|=\Big|\sum_jq_j(a_j-a)\Big|=\Big|\sum_{j\ne i}q_j(a_j-a)\Big|\le\sum_{j\ne i}q_j\,\delta_i=(1-q_i)\,\delta_i .
+\label{ch07:eq-offmass}
+\end{equation}
+(Đẳng thức đầu dùng $\sum_jq_j=1$ để viết $\mstar-a=\sum_jq_j(a_j-a)$; số hạng $j=i$ bằng $0$.)
+Đó là tính chất duy nhất của $\mstar$ được dùng. Chú ý vế phải chính là $\zeta_t$ khi tính tại
+$(Z_t,t)$. \paperref{B, phương trình \lbl{eq:offmass}}
+
+\begin{proof}
+\pfstep{Thiết lập.} Viết $\eps_t=1-t$, $\mathbf e=Z-a$ (vector) và $\eta=\gamma+\zeta$.
+
+\pfstep{Bước 1 (đồng nhất thức và bất đẳng thức hướng tâm; đây là (a)).}
+$\mathbf e$ thuộc $C^1$, nên trên mỗi $[t_1,T]$ với $T<1$ nó Lipschitz (đạo hàm liên tục trên đoạn
+compact thì bị chặn), và $n=|\mathbf e|$ cũng Lipschitz vì $\bigl||u|-|w|\bigr|\le|u-w|$.
+Tại nơi $\mathbf e\ne0$, hàm chuẩn trơn với gradient $\mathbf e/|\mathbf e|=\hat e$, nên theo quy tắc dây
+chuyền $\dot n=\langle\hat e,\dot{\mathbf e}\rangle$. Mà
+\[
+\dot{\mathbf e}=\dot Z=\frac{\hat x_1-Z}{\eps}=\frac{(\hat x_1-a)-(Z-a)}{\eps}=\frac{\hat x_1-a-\mathbf e}{\eps},
+\]
+do đó $\eps\dot n=\langle\hat e,\hat x_1-a\rangle-\langle\hat e,\mathbf e\rangle=\langle\hat e,\hat x_1-a\rangle-n$:
+đó là đồng nhất thức. Theo Cauchy--Schwarz ($|\hat e|=1$), bất đẳng thức tam giác và \eqref{ch07:eq-offmass},
+\[
+\langle\hat e,\hat x_1-a\rangle\le|\hat x_1-a|\le|\hat x_1-\mstar|+|\mstar-a|\le e_t+\zeta_t ,
+\]
+nên $\eps\dot n\le e_t+\zeta_t-n$ tại mọi $t$ với $n_t>0$. Tại một điểm $t>t_1$ mà $n_t=0$ và $n$ khả
+vi: vì $n\ge0$ và $n_t=0$, $t$ là điểm cực tiểu trong, nên $\dot n_t=0\le(e_t+\zeta_t)/\eps_t$, tức là
+bất đẳng thức vẫn đúng (vế phải với $n_t=0$ là $e_t+\zeta_t\ge0$). Theo định lý Rademacher (một hàm
+Lipschitz một biến khả vi hầu khắp nơi), bất đẳng thức đúng hầu khắp nơi.
+
+\pfstep{Bước 2 ($n_t\to0$ dưới giả thiết của (b); đây là (b)).}
+Đặt $\nu=1-\bar\varrho>0$. Từ (a) và giả thiết $e\le\bar\varrho n+\gamma$,
+\[
+\eps\dot n\le\bar\varrho n+\gamma+\zeta-n=-\nu n+\eta\qquad\text{hầu khắp nơi.}
+\]
+Xét $u=\eps^{-\nu}n$. Nó Lipschitz địa phương (tích của hàm Lipschitz với hàm trơn trên $[t_1,T]$),
+nên liên tục tuyệt đối trên $[t_1,t]$. Vì $\frac{d}{dt}\eps_t^{-\nu}=\nu\eps_t^{-\nu-1}$ (do $\dot\eps=-1$),
+\[
+\dot u=\nu\eps^{-\nu-1}n+\eps^{-\nu}\dot n\le\nu\eps^{-\nu-1}n+\eps^{-\nu-1}(-\nu n+\eta)=\eps^{-\nu-1}\eta
+\]
+hầu khắp nơi. Tích phân từ $t_1$ tới $t$ (định lý cơ bản của giải tích cho hàm liên tục tuyệt đối) rồi
+nhân với $\eps_t^\nu$:
+\[
+n_t\le\Big(\frac{\eps_t}{\eps_{t_1}}\Big)^{\nu}n_{t_1}
++\int_{t_1}^t\frac{\eta_s}{\eps_s}\Big(\frac{\eps_t}{\eps_s}\Big)^{\nu}ds .
+\]
+Cho $\kappa>0$, chọn $\tau<1$ với $\eta\le\kappa$ trên $[\tau,1)$ (được vì $\eta\to0$). Số hạng đầu
+$\to0$ vì $\eps_t\to0$. Tích phân trên $[t_1,\tau]$ bằng $\eps_t^\nu C_\tau$ với
+$C_\tau=\int_{t_1}^\tau\eta_s\eps_s^{-\nu-1}ds<\infty$ (hàm liên tục trên đoạn compact), nên cũng
+$\to0$. Tích phân trên $[\tau,t]$ không vượt quá
+\[
+\kappa\,\eps_t^\nu\int_\tau^t\eps_s^{-\nu-1}ds=\kappa\,\eps_t^\nu\,\frac{\eps_t^{-\nu}-\eps_\tau^{-\nu}}{\nu}\le\frac{\kappa}{\nu}.
+\]
+Vậy $\limsup n_t\le\kappa/\nu$ với mọi $\kappa>0$, tức $n_t\to0$.
+
+\pfstep{Bước 3 ($n_t\ge n_{t_1}e^{-I}>0$ với mọi $t$; đây là (c)).}
+Đặt $T=\sup\{s:n>0\text{ trên }[t_1,s]\}$; vì $n_{t_1}>0$ và $n$ liên tục, $T>t_1$. Trên $[t_1,T)$,
+$n>0$ nên $n$ thuộc $C^1$, và từ đồng nhất thức (a) cùng giả thiết của (c),
+\[
+\eps\dot n=\langle\hat e,\hat x_1-a\rangle-n\ge(1-\lambda)n-n=-\lambda n\ge-\lambda^+n .
+\]
+Chia cho $n>0$: $\frac{d}{dt}\log n\ge-\lambda^+/\eps$, nên
+\[
+n_t\ge n_{t_1}\exp\Bigl(-\int_{t_1}^t\frac{\lambda^+_s}{\eps_s}\,ds\Bigr)\ge n_{t_1}e^{-I},\qquad
+I=\int_{t_1}^1\frac{\lambda^+}{\eps}<\infty .
+\]
+Nếu $T<1$ thì do liên tục $n_T\ge n_{t_1}e^{-I}>0$, nên $n>0$ trên một lân cận phải của $T$, mâu thuẫn
+với định nghĩa của $T$. Vậy $T=1$ và chặn dưới đúng với mọi $t$.
+
+\pfstep{Bước 4 (ở $\bar\varrho=1$ quỹ đạo có thể không hạ cánh; đây là (d)).}
+Lấy $N=1$ (khi đó $\mstar=a$, $q_i=1$, $\zeta\equiv0$) và $\hat x_1(z,t)=a+\varrho(z-a)$ với hằng số
+$\varrho$. Thì $e_t=|\hat x_1-a|=\varrho n_t$, và
+$\dot Z=(a+\varrho(Z-a)-Z)/\eps=-(1-\varrho)(Z-a)/\eps$, nên
+$\tfrac{d}{dt}\bigl(\eps^{-(1-\varrho)}(Z-a)\bigr)=0$ và
+\[
+Z_t-a=(Z_{t_1}-a)\Big(\frac{\eps_t}{\eps_{t_1}}\Big)^{1-\varrho}.
+\]
+Với $Z_{t_1}\ne a$, khoảng cách tiến về $0$ nếu $\varrho<1$, giữ nguyên nếu $\varrho=1$, và phân kỳ nếu
+$\varrho>1$. Ở $\varrho=1$, giả thiết của (b) đúng với $\bar\varrho=1$, $\gamma=0$ (và $\zeta=0$), nhưng
+$Z_t\not\to a$.
+
+\pfstep{Kết luận.} Các bước 1--4 là các phần (a)--(d).
+\end{proof}
+
+\begin{remark}
+Ngưỡng $\bar\varrho<1$ chỉ sắc \emph{trong lớp các hằng số}: một trường vừa xoay $Z-a$ vừa co nó có thể
+hạ cánh với $e_t=n_t$, nên $\bar\varrho<1$ là đủ, không cần. \paperref{B, sau chứng minh \lbl{thm:relerr}}
+\end{remark}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}
+\begin{loglogaxis}[width=0.72\textwidth,height=6.2cm,x dir=reverse,
+  xlabel={$\eps_t=1-t$},ylabel={$n_t=|Z_t-a|$},xmin=1e-6,xmax=1,ymin=5e-7,ymax=2,
+  legend pos=south west,legend style={font=\small,fill=white,fill opacity=0.85,text opacity=1},grid=major,grid style={gray!20}]
+\addplot[color=exact,thick] coordinates {(1,1) (0.562,0.5623) (0.316,0.3162) (0.178,0.1778) (0.1,0.1) (0.0562,0.05623) (0.0316,0.03162) (0.0178,0.01778) (0.01,0.01) (0.00562,0.005623) (0.00316,0.003162) (0.00178,0.001778) (0.001,0.001) (0.000562,0.0005623) (0.000316,0.0003162) (0.000178,0.0001778) (0.0001,0.0001) (5.62e-05,5.623e-05) (3.16e-05,3.162e-05) (1.78e-05,1.778e-05) (1e-05,1e-05) (5.62e-06,5.623e-06) (3.16e-06,3.162e-06) (1.78e-06,1.778e-06) (1e-06,1e-06)};
+\addlegendentry{(a) chính xác: $n=\eps$}
+\addplot[color=blend,thick,dashed] coordinates {(1,1) (0.562,0.7943) (0.316,0.631) (0.178,0.5012) (0.1,0.3981) (0.0562,0.3162) (0.0316,0.2512) (0.0178,0.1995) (0.01,0.1585) (0.00562,0.1259) (0.00316,0.1) (0.00178,0.07943) (0.001,0.0631) (0.000562,0.05012) (0.000316,0.03981) (0.000178,0.03162) (0.0001,0.02512) (5.62e-05,0.01995) (3.16e-05,0.01585) (1.78e-05,0.01259) (1e-05,0.01) (5.62e-06,0.007943) (3.16e-06,0.00631) (1.78e-06,0.005012) (1e-06,0.003981)};
+\addlegendentry{(b) $\varrho=0.6$: $n=\eps^{0.4}$}
+\addplot[color=net,very thick,dotted] coordinates {(1,1) (0.562,0.7407) (0.316,0.5914) (0.178,0.4996) (0.1,0.4402) (0.0562,0.4003) (0.0316,0.3728) (0.0178,0.3535) (0.01,0.3396) (0.00562,0.3296) (0.00316,0.3222) (0.00178,0.3168) (0.001,0.3128) (0.000562,0.3099) (0.000316,0.3077) (0.000178,0.3061) (0.0001,0.3048) (5.62e-05,0.3039) (3.16e-05,0.3032) (1.78e-05,0.3027) (1e-05,0.3023) (5.62e-06,0.3021) (3.16e-06,0.3018) (1.78e-06,0.3017) (1e-06,0.3016)};
+\addlegendentry{(c) $1-\varrho=0.6\sqrt{\eps}$}
+\end{loglogaxis}
+\end{tikzpicture}
+\caption{Ba trường hợp của Định lý~\ref{ch07:thm-relerr} với một nguyên tử, $n_0=1$ tại $t=0$
+(hộp ``ví dụ ba trường hợp'' ngay dưới; đường cong từ công thức đóng, đã đối chiếu với tích phân số của ODE).}
+\label{ch07:fig-three}
+\end{figure}
+
+\begin{addednote}[: ví dụ ba trường hợp, một nguyên tử]
+Hình \lbl{fig:mechanism} của bài B minh họa ba trường hợp với bốn điểm train và $1500$ nguồn: (a) trường
+chính xác; (b) trường học được $\hat x_1=\mstar+\varrho_t(Z-\mstar)$ với $\varrho_t=0.6$, vẫn sao chép;
+(c) với $1-\varrho_t=0.6\,\eps_t^{1/2}$, có tích phân theo $dt/\eps_t$ hữu hạn, quỹ đạo dừng trước điểm
+train: mẫu mới. Bài báo cáo khoảng cách trung vị tới điểm train gần nhất giảm như $\eps$ ở (a), như
+$\eps^{0.4}$ ở (b), và tiến tới một giới hạn dương ở (c).
+
+Ta tính tay phiên bản một nguyên tử ($N=1$, $a=0$, $d=1$, $Z_0=1$), nơi $\mstar=a$ nên
+$\hat x_1=\varrho_tZ$ và $\eps\dot n=-(1-\varrho_t)n$, tức
+$n_t=\exp\bigl(-\int_0^t(1-\varrho_s)\,ds/\eps_s\bigr)$:
+\begin{itemize}[leftmargin=1.5em,itemsep=1pt]
+\item (a) $\varrho\equiv0$: $n_t=\eps_t$.
+\item (b) $\varrho\equiv0.6$: $n_t=\eps_t^{0.4}$; ví dụ $n=0.1585$ tại $\eps=10^{-2}$.
+\item (c) $1-\varrho_s=0.6\eps_s^{1/2}$: $\int_0^t0.6\,\eps_s^{-1/2}ds=1.2(1-\eps_t^{1/2})$, nên
+  $n_t=\exp(-1.2(1-\sqrt{\eps_t}))\to e^{-1.2}\approx0.3012$.
+\end{itemize}
+Ở (c), giả thiết của Định lý~\ref{ch07:thm-relerr}(c) đúng: ta có
+$\langle\hat e,\hat x_1-a\rangle=\varrho_tn_t=(1-\lambda_t)n_t$ với $\lambda_t=1-\varrho_t=0.6\eps_t^{1/2}$,
+và $\int_0^1\lambda/\eps\,dt=1.2<\infty$; chặn dưới $n_t\ge n_0e^{-1.2}$ của chứng minh đạt dấu bằng ở giới hạn.
+Các giá trị trên đã kiểm bằng tích phân số (RK2 theo biến $\log(1/\eps)$, sai khác $<10^{-9}$).
+\end{addednote}
+
+\begin{exercise}
+(a) Với $N=1$, $a=0$ và $\hat x_1=\varrho_tZ$, chứng minh $Z_t\to0$ khi và chỉ khi
+$\int_{t_1}^1(1-\varrho_t)/\eps_t\,dt=+\infty$ (giả sử $0\le\varrho_t\le1$ liên tục).
+(b) Lấy $d=2$, $a=0$ và $\hat x_1(z)=Rz$ với $R$ là ma trận quay góc $\theta\in(0,\pi/2)$. Tính $e_t/n_t$
+và chứng minh $Z_t\to0$. So sánh với nhận xét sau chứng minh.
+\emph{Gợi ý:} (b) $\langle\hat e,Rz\rangle=n\cos\theta$, còn $|Rz|=n$.
+\end{exercise}
+
+% ======================================================================
+\subsection{Chuyển giao điểm cuối}\label{ch07:sec-transfer}
+\paperref{B, Định lý \lbl{thm:transfer}; chứng minh ở \lbl{apx:pf-transfer-all}}
+
+Định lý~\ref{ch07:thm-relerr} nói một quỹ đạo \emph{có} hạ cánh hay không. Định lý sau chặn
+\emph{khoảng trượt}: điểm cuối có thể kết thúc cách ví dụ train bao xa. Phần (a) là toàn cục khi nhãn
+định danh; phần (b) là cục bộ, gần ví dụ, ở độ rộng dương.
+
+\begin{intuition}
+Ở nhãn định danh, trường chính xác là $(a-Z)/\eps$: một lực kéo về $a$ mạnh dần như $1/\eps$. Sai số
+$\Delta$ đẩy ngược lại. Kết quả của cuộc kéo co là điểm cân bằng: $Z$ dừng ở chỗ lực kéo $|Z-a|/\eps$
+bằng lực đẩy $|\Delta|$, tức $|Z-a|\approx\eps|\Delta|$. Đó chính là bất đẳng thức
+\eqref{ch07:eq-transfer}: khoảng trượt cuối cùng không vượt quá sai số đã nhân tỉ lệ ở cuối quá trình.
+Một sai số cỡ $o(\eps^{-1})$, dù tiến ra vô cùng, vẫn bị lực kéo $1/\eps$ thắng: quỹ đạo vẫn sụp
+(collapse) về $a$.
+\end{intuition}
+
+\begin{theorem}[Chuyển giao điểm cuối; \paperref{B, \lbl{thm:transfer}}]\label{ch07:thm-transfer}
+\begin{enumerate}[label=(\alph*),leftmargin=2em]
+\item \emph{Nhãn định danh.} Cố định một nhãn định danh với nguyên tử $a=a_i$. Cho $Z$ liên tục tuyệt
+  đối trên $[0,1)$ với $Z_0=x_0$ và
+  \[
+  \dot Z_t=\frac{a-Z_t}{\eps_t}+\Delta(Z_t,t)\quad\text{với hầu hết }t,
+  \]
+  trong đó $s\mapsto\Delta(Z_s,s)$ khả tích trên mọi $[0,T]$, $T<1$. Khi đó với $t<1$
+  \begin{equation}
+  Z_t-a=\eps_t(x_0-a)+\eps_t\int_0^t\frac{\Delta(Z_s,s)}{\eps_s}\,ds,
+  \qquad
+  \limsup_{t\uparrow1}|Z_t-a|\le\limsup_{t\uparrow1}\,\eps_t|\Delta(Z_t,t)|.
+  \label{ch07:eq-transfer}
+  \end{equation}
+  Chặn này đạt được: với $\Delta(x,t)=c/\eps_t$ hai vế đều bằng $|c|$ từ mọi $x_0$. Nếu trường dự báo
+  dữ liệu, $v_\theta(x,t)=(\hat x_1(x,t)-x)/\eps$, thì
+  $\limsup_{t\uparrow1}|Z_t-a|\le\limsup_{t\uparrow1}|\hat x_1(Z_t,t)-a|$.
+\item \emph{Độ rộng dương ($h>0$).} Cho $h>0$ và cố định $y$; viết $\vstar=\vstar(\cdot,\cdot,y)$. Cho
+  $a=a_i$ là một nguyên tử, và
+  \[
+  \ell =\min_{j\ne i}|a_j-a|,\qquad r\in(0,\ell /2).
+  \]
+  Tồn tại $t_\star<1$, chỉ phụ thuộc các nguyên tử, $p^{(h)}(y)$ và $r$, có tính chất sau. Cho
+  $\vstar+\Delta$ Lipschitz địa phương trên $\R^d\times[0,1)$, và $t_0\in[t_\star,1)$. Gọi $Z$ là
+  nghiệm cực đại của $\dot Z=\vstar(Z,t)+\Delta(Z,t)$ từ một điểm $Z_{t_0}$. Nếu
+  \[
+  |Z_{t_0}-a|<r/4\qquad\text{và}\qquad\eps_t|\Delta(x,t)|\le r/4\ \text{ mỗi khi }|x-a|\le r
+  \text{ và }t_0\le t<1,
+  \]
+  thì $|Z_t-a|<r$ với mọi $t\in[t_0,1)$, và
+  \[
+  \limsup_{t\uparrow1}|Z_t-a|\le\limsup_{t\uparrow1}\eps_t|\Delta(Z_t,t)|.
+  \]
+\end{enumerate}
+\end{theorem}
+
+\paragraph{Ý nghĩa của các giả thiết.}
+\begin{itemize}[leftmargin=1.5em,itemsep=1pt]
+\item Trong (a), chỉ cần $\Delta$ khả tích \emph{dọc quỹ đạo} trên mỗi $[0,T]$ để tích phân trong
+  \eqref{ch07:eq-transfer} có nghĩa; không cần chặn nào khi $t\to1$ (nếu $\eps|\Delta|$ không bị
+  chặn, vế phải bằng $+\infty$ và chặn tầm thường).
+\item ``Nhãn định danh'' làm trường chính xác đúng bằng $(a-Z)/\eps$ \emph{trên toàn không gian}. Với
+  các mô hình EDM theo lớp, nhãn lớp không định danh, nên (a) không áp dụng (bài B nói rõ điều này),
+  còn điều kiện tương đối của Định lý~\ref{ch07:thm-relerr} vẫn áp dụng.
+\item Trong (b), $r<\ell/2$ bảo đảm quả cầu $B_r(a)$ gần $a$ hơn mọi nguyên tử khác một khoảng
+  dương, nên hậu nghiệm tập trung vào $a$ đủ nhanh; ``$t_0\ge t_\star$'' và ``$|Z_{t_0}-a|<r/4$'' là
+  điều kiện \emph{đã vào bẫy}; Lipschitz địa phương cho tồn tại, duy nhất và định lý kéo dài nghiệm.
+\end{itemize}
+
+\subsubsection{Chứng minh phần (a)}
+\begin{proof}
+\pfstep{Thiết lập.} Đặt $Y_t=Z_t-a$; khi đó $\dot Y_t=-Y_t/\eps_t+\Delta(Z_t,t)$ với hầu hết $t$.
+
+\pfstep{Bước 1 (đồng nhất thức trong \eqref{ch07:eq-transfer}, và từ một $t_0$ bất kỳ).}
+Trên mỗi $[0,T]$, hàm $Y_t/\eps_t$ liên tục tuyệt đối (tích của một hàm liên tục tuyệt đối với hàm
+trơn $1/\eps_t$, bị chặn cùng đạo hàm trên $[0,T]$). Theo quy tắc tích, với $\frac{d}{dt}\eps_t^{-1}=\eps_t^{-2}$,
+\[
+\frac{d}{dt}\,\frac{Y_t}{\eps_t}=\frac{\dot Y_t}{\eps_t}+\frac{Y_t}{\eps_t^2}
+=\frac{1}{\eps_t}\Bigl(-\frac{Y_t}{\eps_t}+\Delta(Z_t,t)\Bigr)+\frac{Y_t}{\eps_t^2}
+=\frac{\Delta(Z_t,t)}{\eps_t}.
+\]
+(Đây chính là ``thừa số tích phân'' $1/\eps_t$ của phương trình tuyến tính $\dot Y=-Y/\eps+\text{nguồn}$.)
+Tích phân từ $0$ tới $t$, dùng $\eps_0=1$, $Y_0=x_0-a$, rồi nhân với $\eps_t$ cho đồng nhất thức trong
+\eqref{ch07:eq-transfer}. Cùng phép tính bắt đầu tại $t_0\in[0,1)$ cho
+\begin{equation}
+Z_t-a=\frac{\eps_t}{\eps_{t_0}}\,(Z_{t_0}-a)+\eps_t\int_{t_0}^t\frac{\Delta(Z_s,s)}{\eps_s}\,ds .
+\label{ch07:eq-transfer-t0}
+\end{equation}
+
+\pfstep{Bước 2 (chặn trong \eqref{ch07:eq-transfer}).}
+Đặt $E(s)=\eps_s|\Delta(Z_s,s)|$ và $L=\limsup_{s\uparrow1}E(s)$; giả sử $L<\infty$ (trường hợp kia
+tầm thường). Cho $\eta>0$, chọn $s_0<1$ sao cho $E\le L+\eta$ trên $[s_0,1)$. Với $t>s_0$, tách tích
+phân tại $s_0$ và viết $|\Delta|/\eps=E/\eps^2$ trên đoạn sau:
+\begin{align*}
+\eps_t\int_0^t\frac{|\Delta(Z_s,s)|}{\eps_s}\,ds
+&\le\eps_t\int_0^{s_0}\frac{|\Delta(Z_s,s)|}{\eps_s}\,ds+\eps_t\int_{s_0}^t\frac{E(s)}{\eps_s^2}\,ds\\
+&\le\eps_t\,C_{s_0}+(L+\eta)\eps_t\Bigl(\frac1{\eps_t}-\frac1{\eps_{s_0}}\Bigr)\\
+&=\eps_t\,C_{s_0}+(L+\eta)\Bigl(1-\frac{\eps_t}{\eps_{s_0}}\Bigr),
+\end{align*}
+trong đó $C_{s_0}=\int_0^{s_0}|\Delta(Z_s,s)|\eps_s^{-1}ds<\infty$ nhờ tính khả tích (trên $[0,s_0]$
+thì $\eps_s^{-1}\le\eps_{s_0}^{-1}$), và ta đã dùng $\int_{s_0}^t\eps_s^{-2}ds=\eps_t^{-1}-\eps_{s_0}^{-1}$.
+Lấy chuẩn trong đồng nhất thức: $|Z_t-a|\le\eps_t|x_0-a|+\eps_t\int_0^t|\Delta|/\eps_s\,ds$. Khi
+$t\uparrow1$: $\eps_t|x_0-a|\to0$, $\eps_tC_{s_0}\to0$, và $(L+\eta)(1-\eps_t/\eps_{s_0})\to L+\eta$.
+Vậy $\limsup_t|Z_t-a|\le L+\eta$ với mọi $\eta>0$.
+
+\pfstep{Bước 3 (chặn đạt được, và dạng của nó cho trường dự báo dữ liệu).}
+Với $\Delta(x,t)=c/\eps_t$ phương trình thành $\dot Z=(a+c-Z)/\eps_t$; nghiệm là
+$Z_t=\eps_tx_0+t(a+c)$ như ở Mệnh đề~\ref{ch07:prop-collapse}(c) với $a+c$ thay cho $a_i$. Vậy
+$|Z_t-a|\to|c|$, trong khi $\eps_t|\Delta|\equiv|c|$. Cuối cùng, cho trường dự báo dữ liệu,
+\[
+\Delta(x,t)=v_\theta(x,t)-\frac{a-x}{\eps}=\frac{\hat x_1(x,t)-x}{\eps}-\frac{a-x}{\eps}
+=\frac{\hat x_1(x,t)-a}{\eps},
+\]
+nên $\eps_t|\Delta(Z_t,t)|=|\hat x_1(Z_t,t)-a|$ và chặn có dạng đã nêu.
+
+\pfstep{Kết luận.} Bước 1 và 2 cho \eqref{ch07:eq-transfer}; Bước 3 cho hai khẳng định còn lại của (a).
+\end{proof}
+
+\paragraph{Đọc phần (a) thế nào.} Phần (a) sơ cấp. Điều nó thêm vào là \emph{cách đọc}: một quỹ đạo học
+được chỉ đứng cách xa nguyên tử của nó nếu sai số đã nhân tỉ lệ $\eps|\Delta|$, tương đương sai số
+của dự báo điểm cuối ngầm $\hat x_1$, \emph{không} tiến về $0$ cho tới $t=1$. Sai số cỡ $o(\eps^{-1})$
+vẫn sụp. Chặn có ích khi sai số đã nhân tỉ lệ được kiểm soát \emph{độc lập} với điểm cuối, ví dụ bởi
+một ước lượng của trường học được; nó không phải một phép thử riêng của điểm cuối. Thật vậy, vì
+\[
+\eps_t\Delta(Z_t,t)=\eps_tv_\theta(Z_t,t)+Z_t-a,
+\]
+nếu $v_\theta$ bị chặn dọc một quỹ đạo có $Z_t\to z$ thì $\eps_t\Delta(Z_t,t)\to z-a$ và chặn đạt dấu
+bằng. Một tương quan giữa hai đại lượng đo được (khoảng trượt và sai số đã nhân tỉ lệ) vì thế mang rất
+ít thông tin thêm.
+
+\begin{addednote}[: hai ví dụ số cho phần (a)]
+(1) $d=1$, $a=0$, $x_0=2$, $\Delta(x,t)=\eps_t^{-1/2}$ (tiến ra vô cùng, nhưng là $o(\eps^{-1})$).
+Đồng nhất thức cho $Z_t=2\eps_t+\eps_t\int_0^t\eps_s^{-3/2}ds=2\eps_t+2\eps_t(\eps_t^{-1/2}-1)=2\sqrt{\eps_t}\to0$:
+quỹ đạo vẫn sụp, và $\eps_t|\Delta|=\sqrt{\eps_t}\to0$, khớp với chặn. Tại $\eps=10^{-4}$: $|Z-a|=0.02$.
+(2) $\Delta=c/\eps$ với $c=0.3$: $Z_t=\eps_tx_0+0.3t\to0.3$, đúng bằng $\eps|\Delta|=0.3$.
+(Đã kiểm bằng số.)
+\end{addednote}
+
+\subsubsection{Chứng minh phần (b)}
+
+\paragraph{Tổng quan.} Gần $a$, trường chính xác bằng trường cứng $(a-x)/\eps$ cộng một sai số nhỏ
+cỡ hàm mũ. Gộp sai số này vào $\Delta$, đồng nhất thức của phần (a) trước hết giữ quỹ đạo trong quả
+cầu, rồi cho giới hạn.
+
+\begin{proof}
+\pfstep{Thiết lập.} Đặt $p=p^{(h)}(y)$, một vector xác suất với mọi thành phần dương. Theo Mệnh
+đề~\ref{ch07:prop-kernel}, $\vstar=(\mstar-x)/\eps$ với $\mstar=\sum_jq_j^{(h)}a_j$ và
+$q_j^{(h)}\propto p_j\,\pi_0\big(\tfrac{x-ta_j}{\eps}\big)\propto p_j\exp\big(-|x-ta_j|^2/(2\eps^2)\big)$
+(thừa số $K_h(y-y^j)$ tỉ lệ với $p_j$, và $\pi_0(u)\propto e^{-|u|^2/2}$).
+
+\pfstep{Bước 1 ($|\mstar-a|\le e_\star(t)\le r/4$ trên $\overline{B_r(a)}\times[t_\star,1)$).}
+Trước hết so sánh trường chính xác với trường cứng gần $a$. Với $|x-a|\le r$ và $j\ne i$, theo bất đẳng
+thức tam giác $|x-a_j|\ge|a_j-a|-|x-a|\ge \ell -r>0$, nên
+\[
+|x-a_j|^2-|x-a|^2\ge(\ell -r)^2-r^2=\ell (\ell -2r)>0 .
+\]
+Hàm $(x,t)\mapsto|x-ta_j|^2-|x-ta|^2$ liên tục, do đó liên tục đều trên tập compact
+$\overline{B_r(a)}\times[0,1]$, và giá trị của nó tại $t=1$ là vế trái ở trên, $\ge\ell(\ell-2r)$.
+Vậy có $t_1<1$ sao cho hiệu này ít nhất bằng $g=\ell (\ell -2r)/2$ với mọi $j\ne i$, $|x-a|\le r$ và
+$t\in[t_1,1]$. Vì
+\[
+\frac{q_j^{(h)}}{q_i^{(h)}}=\frac{p_j}{p_i}\exp\Big(-\frac{|x-ta_j|^2-|x-ta|^2}{2\eps^2}\Big)\le\frac{p_j}{p_i}\,e^{-g/(2\eps^2)},
+\]
+với các $(x,t)$ như vậy (dùng $\sum_jq_j=1$ và $q_i\le1$):
+\[
+|\mstar(x,t)-a|=\Bigl|\sum_{j\ne i}q_j^{(h)}(a_j-a)\Bigr|\le\sum_{j\ne i}\frac{q_j^{(h)}}{q_i^{(h)}}|a_j-a|
+\le C_pe^{-g/(2\eps_t^2)}=:e_\star(t),
+\]
+với $C_p=\sum_{j\ne i}(p_j/p_i)|a_j-a|$.
+Vì $e_\star(t)\to0$ khi $t\uparrow1$, chọn được $t_\star\ge t_1$ với $e_\star\le r/4$ trên $[t_\star,1)$;
+nó chỉ phụ thuộc các nguyên tử, $p$ và $r$.
+
+\pfstep{Bước 2 ($|Z_t-a|<r$ trên $[t_0,1)$).} Viết lại phương trình dưới dạng của phần (a):
+\[
+\dot Z=\frac{a-Z}{\eps_t}+\tilde\Delta,\qquad
+\tilde\Delta=\frac{\mstar(Z,t)-a}{\eps_t}+\Delta(Z,t)
+\]
+(kiểm: $(\mstar-Z)/\eps=(a-Z)/\eps+(\mstar-a)/\eps$). Gọi $[t_0,T_{\max})$ là khoảng tồn tại cực đại.
+Chừng nào $Z$ còn ở trong $\overline{B_r(a)}$, hai chặn (Bước 1 và giả thiết) cho
+$\eps_s|\tilde\Delta(Z_s,s)|\le e_\star(s)+r/4\le r/2$, nên \eqref{ch07:eq-transfer-t0} với $\tilde\Delta$
+thay $\Delta$ cho
+\begin{align*}
+|Z_t-a|
+&\le\frac{\eps_t}{\eps_{t_0}}\,|Z_{t_0}-a|+\eps_t\int_{t_0}^t\frac{\eps_s|\tilde\Delta(Z_s,s)|}{\eps_s^2}\,ds\\
+&<\frac r4+\frac r2\,\eps_t\Bigl(\frac1{\eps_t}-\frac1{\eps_{t_0}}\Bigr)\ \le\ \frac{3r}4 .
+\end{align*}
+(Dùng $\eps_t/\eps_{t_0}\le1$, $|Z_{t_0}-a|<r/4$ và $\eps_t(\eps_t^{-1}-\eps_{t_0}^{-1})\le1$.)
+Nếu $Z$ rời $\overline{B_r(a)}$, tại thời điểm rời đầu tiên ta có $|Z-a|=r$, trong khi trên đoạn trước
+đó $Z$ ở trong quả cầu đóng nên chặn trên cho $|Z-a|<3r/4$: mâu thuẫn. Vậy $Z$ ở trong quả cầu. Nếu
+$T_{\max}<1$, nghiệm sẽ nằm trong tập compact $\overline{B_r(a)}\times[t_0,T_{\max}]$ của
+$\R^d\times[0,1)$, điều mà nghiệm cực đại của một phương trình Lipschitz địa phương không thể làm
+(định lý kéo dài nghiệm: nghiệm cực đại phải rời mọi compact); vậy $T_{\max}=1$ và $|Z_t-a|<r$ trên
+$[t_0,1)$.
+
+\pfstep{Bước 3 (chặn cho $\limsup_{t\uparrow1}|Z_t-a|$).} Áp dụng phần (a) từ $t_0$ với $\tilde\Delta$
+(chú ý $\tilde\Delta$ liên tục dọc quỹ đạo nên khả tích trên mọi $[t_0,T]$; Bước 2 của phần (a) chỉ dùng
+đồng nhất thức \eqref{ch07:eq-transfer-t0}):
+\[
+\limsup_{t\uparrow1}|Z_t-a|\le\limsup_{t\uparrow1}\eps_t|\tilde\Delta(Z_t,t)|
+\le\limsup_{t\uparrow1}\bigl[e_\star(t)+\eps_t|\Delta(Z_t,t)|\bigr]
+=\limsup_{t\uparrow1}\eps_t|\Delta(Z_t,t)|,
+\]
+vì $e_\star(t)\to0$.
+
+\pfstep{Kết luận.} Bước 1 cố định $t_\star$, chỉ phụ thuộc các nguyên tử, $p$ và $r$; Bước 2 và 3 là
+hai khẳng định của (b).
+\end{proof}
+
+\begin{addednote}[: một ví dụ số cho phần (b)]
+Lấy $d=1$, hai nguyên tử $a_1=a=1$, $a_2=-1$, trọng số $p=(1/2,1/2)$, $r=1/2$. Khi đó $\ell=2$,
+$g=\ell(\ell-2r)/2=1$, $C_p=2$, và $|x-ta_2|^2-|x-ta|^2=4tx\ge2t$ trên $|x-1|\le1/2$, nên ta lấy được
+$t_1=1/2$. Điều kiện $e_\star(t)=2e^{-1/(2\eps^2)}\le r/4=1/8$ tương đương $\eps\le(2\log16)^{-1/2}\approx0.4247$.
+Vậy $t_\star=\max(1/2,\,1-0.4247)\approx0.5753$. Kiểm số: tại $t=0.575$, $\max_{|x-1|\le1/2}|\mstar-1|\approx0.0796\le e_\star\approx0.1256$.
+Chạy ODE từ $Z_{0.6}=1.1$ (nên $|Z_{t_0}-a|=0.1<r/4$) với $\Delta=0.1/\eps$ ($\eps|\Delta|=0.1\le r/4$):
+quỹ đạo ở trong $B_{1/2}(1)$ và $Z_t\to1.1$, tức khoảng trượt bằng đúng $0.1=\limsup\eps|\Delta|$.
+Với $\Delta=0$ thì $Z_t\to1$. (Đã kiểm bằng tích phân số.)
+\end{addednote}
+
+\paragraph{Các định lý nói gì và không nói gì.} Định lý~\ref{ch07:thm-relerr} và~\ref{ch07:thm-transfer}
+là \emph{có điều kiện}. Chúng không suy ra sai số dọc quỹ đạo từ loss huấn luyện, và không khẳng định
+rằng một mạng đã train sẽ đi vào quả cầu. Chúng gọi tên cái mà một phép đo phải chỉ ra. (Bài B đo sai số
+dọc quỹ đạo trên bài toán tuyến tính-Gauss và trên các U-Net CIFAR-10 train lại, và đo sai số tương đối
+trên các mô hình EDM; các thí nghiệm này thuộc chương sau.)
+
+\begin{exercise}
+(a) Trong phần (a), cho $\Delta(x,t)=c\,\eps_t^{-\beta}$ với $\beta\in\R$. Tính $\lim|Z_t-a|$ theo
+$\beta$ và đối chiếu với chặn \eqref{ch07:eq-transfer}.
+(b) Chứng minh rằng nếu $\hat x_1$ liên tục trên $\R^d\times[0,1]$ (kể cả $t=1$) và $Z_t\to z$ thì
+$|z-a|=|\hat x_1(z,1)-a|$, tức là $z$ là ``điểm bất động'' theo nghĩa $\hat x_1(z,1)=z$.
+\emph{Gợi ý:} (b) xét $\dot Z=(\hat x_1(Z,t)-Z)/\eps$: nếu $\hat x_1(z,1)\ne z$ thì gần $t=1$ vận tốc có
+một thành phần cố định hướng với độ lớn $\gtrsim1/\eps$, không khả tích, nên $Z_t$ không hội tụ.
+\end{exercise}
+
+% ======================================================================
+\subsection{Loss huấn luyện chứng nhận được gì}\label{ch07:sec-loss}
+\paperref{B, mục \lbl{app:teacher-risk} ``What training loss can certify''}
+
+\subsubsection{Vấn đề: hai luật khác nhau}
+
+Huấn luyện đo sai số vận tốc dưới \emph{luật của nội suy}: loss là trung bình của $|\Delta|^2$ tại các
+điểm $X_t=ta+\eps X_0$ (các ``điểm của thầy'', teacher points). Sinh mẫu thì đi theo \emph{flow học
+được}: sai số có ảnh hưởng là $\Delta$ tại các điểm $Z_t$ mà quỹ đạo học được thực sự đi qua. Hai luật
+này khác nhau, và một khi $Z_t$ lệch khỏi $X_t$, loss không còn nói gì về sai số ở nơi $Z_t$ đang ở. Nối
+hai thứ cần kiểm soát thêm, ví dụ tính chính quy của trường học được (Benton et al.~2024), hoặc điều
+kiện \emph{chuyển rủi ro} (risk transfer) dưới đây.
+
+\begin{intuition}
+Hãy hình dung loss như một kỳ thi chỉ chấm điểm trên con đường thẳng $X_t$. Mạng có thể làm bài hoàn
+hảo trên đường đó, nhưng lúc sinh mẫu, nếu nó lỡ bước khỏi đường thẳng ở gần cuối, nó đi vào vùng
+mà kỳ thi chưa từng chấm. Hơn nữa, sai số trên chính con đường có thể tập trung vào một khoảng thời
+gian rất ngắn, đủ ngắn để đóng góp ít vào loss (trung bình theo $t$) nhưng đủ mạnh để khuếch đại độ
+lệch. Phản ví dụ ở Mệnh đề~\ref{ch07:prop-nocert} làm đúng như vậy.
+\end{intuition}
+
+\subsubsection{Một chứng nhận ở thời điểm hữu hạn với chuyển rủi ro}
+
+\begin{theorem}[Chứng nhận thời điểm hữu hạn với chuyển rủi ro; \paperref{B, \lbl{thm:risktransfer}}]\label{ch07:thm-risk}
+Cố định một nhãn định danh với nguyên tử $a=a_i$, cho $X_0\sim\N(0,I_d)$, và đặt
+$\eps_t=1-t$, $Y_t=ta+\eps_tX_0$, $f(x,t)=(a-x)/\eps_t$.
+Cho $Z_t$ giải $\dot Z_t=f(Z_t,t)+\Delta(Z_t,t)$ từ cùng $X_0$.
+Giả sử nghiệm và công thức biến thiên hằng số của nó tồn tại tới $T<1$.
+Định nghĩa $r(t)=\E|\Delta(Y_t,t)|^2$ và $m(t)=\E|\Delta(Z_t,t)|^2$.
+Nếu $m(t)\le K(t)r(t)$ hầu khắp nơi với một hàm đo được $K\ge0$ và
+\[
+B_T:=\eps_T\int_0^T\frac{\sqrt{K(t)r(t)}}{\eps_t}\,dt<\infty,
+\]
+thì, viết $\nu_T=\law(Z_T)$ và $S(\nu)=\sqrt{\tr\Cov(\nu)}$,
+\begin{align}
+W_2(\nu_T,\law(Y_T))&\le B_T,\label{ch07:eq-risk}\\
+|\E Z_T-Ta|&\le B_T,\qquad
+|S(\nu_T)-\eps_T\sqrt d|\le B_T.\label{ch07:eq-riskmom}
+\end{align}
+Với mọi trọng số đo được dương $w$ làm các thừa số hữu hạn,
+\[
+B_T\le\eps_T\left(\int_0^T w(t)r(t)\,dt\right)^{1/2}
+\left(\int_0^T\frac{K(t)}{\eps_t^2w(t)}\,dt\right)^{1/2}.
+\]
+Không có chuyển rủi ro thì $W_2(\nu_T,\law(Y_T))\le\sqrt{T(1-T)\int_0^T m(t)\,dt}$.
+\end{theorem}
+
+\paragraph{Giải thích các đại lượng.}
+\begin{itemize}[leftmargin=1.5em,itemsep=1pt]
+\item $r(t)$ là \emph{rủi ro của thầy} tại thời điểm $t$: sai số bình phương trung bình trên luật
+  nội suy. Ở nhãn định danh, đích $U$ bằng đúng $f(Y_t,t)$ (vì $f(Y_t,t)=a-X_0$), nên loss điều kiện
+  của nhãn này là $\int_0^1r(t)\,dt$.
+\item $m(t)$ là sai số bình phương trung bình trên \emph{luật của chính flow học được}.
+\item Chuyển rủi ro $m\le Kr$ là giả thiết nối hai luật: nó không suy ra được từ loss.
+\item $W_2$ là khoảng cách Wasserstein bậc hai: $W_2(\mu,\nu)^2=\inf\E|U-V|^2$ trên mọi cặp ghép
+  (coupling) $(U,V)$ với $U\sim\mu$, $V\sim\nu$.
+\item Trọng số $w$ cho phép tách $B_T$ thành ``một loss có trọng số'' $\int wr$ (loại loss mà người ta
+  thực sự train, ví dụ có trọng số theo thời gian) nhân một thừa số chỉ phụ thuộc $K$ và $w$.
+\end{itemize}
+
+\begin{proof}
+\pfstep{Thiết lập.} Vì $\dot Y_t=a-X_0$ và $(a-Y_t)/\eps_t=(a-ta-\eps_tX_0)/\eps_t=a-X_0$, ta có
+$\dot Y_t=f(Y_t,t)$: điểm của thầy đi theo trường cứng. Hiệu $D_t=Z_t-Y_t$ thỏa
+\[
+\dot D_t=\frac{a-Z_t}{\eps_t}-\frac{a-Y_t}{\eps_t}+\Delta(Z_t,t)=-\frac{D_t}{\eps_t}+\Delta(Z_t,t),\qquad D_0=0,
+\]
+vì hai quỹ đạo xuất phát cùng một $X_0$ (khởi tạo chung).
+
+\pfstep{Bước 1 ($Z_T-Y_T=\eps_T\int_0^T\Delta(Z_t,t)/\eps_t\,dt$).} Giống chứng minh
+Định lý~\ref{ch07:thm-transfer}(a), $\frac{d}{dt}(D_t/\eps_t)=\Delta(Z_t,t)/\eps_t$, nên với $D_0=0$
+\[
+Z_T-Y_T=\eps_T\int_0^T\frac{\Delta(Z_t,t)}{\eps_t}\,dt .
+\]
+
+\pfstep{Bước 2 (\eqref{ch07:eq-risk}).} Cặp $(Z_T,Y_T)$ là một cặp ghép của $\nu_T$ và $\law(Y_T)$,
+nên $W_2\le\|Z_T-Y_T\|_{L^2}$ (định nghĩa của $W_2$ như một infimum). Bất đẳng thức tích phân Minkowski
+($\|\int F_t\,dt\|_{L^2}\le\int\|F_t\|_{L^2}dt$: chuẩn của tích phân không vượt tích phân của chuẩn) và
+$m\le Kr$ cho
+\[
+W_2\bigl(\nu_T,\law(Y_T)\bigr)\le\|Z_T-Y_T\|_{L^2}
+\le\eps_T\int_0^T\frac{\|\Delta(Z_t,t)\|_{L^2}}{\eps_t}\,dt
+=\eps_T\int_0^T\frac{\sqrt{m(t)}}{\eps_t}\,dt\le B_T,
+\]
+đó là \eqref{ch07:eq-risk}.
+
+\pfstep{Bước 3 (chặn có trọng số cho $B_T$, và chặn không có chuyển rủi ro).}
+Viết $\sqrt{K r}/\eps=\sqrt{wr}\cdot\sqrt{K/(\eps^2w)}$; bất đẳng thức Cauchy--Schwarz
+$\int fg\le(\int f^2)^{1/2}(\int g^2)^{1/2}$ cho chặn có trọng số của $B_T$. Áp dụng thẳng cho $m$
+(với $f=\sqrt m$, $g=1/\eps$):
+\[
+\eps_T\int_0^T\frac{\sqrt{m(t)}}{\eps_t}\,dt
+\le\Bigl(\int_0^Tm(t)\,dt\Bigr)^{1/2}\Bigl(\eps_T^2\int_0^T\frac{dt}{\eps_t^2}\Bigr)^{1/2}
+=\sqrt{T(1-T)\int_0^Tm(t)\,dt},
+\]
+vì $\eps_T^2\int_0^T\eps_t^{-2}\,dt=\eps_T^2(\eps_T^{-1}-1)=\eps_T(1-\eps_T)=T(1-T)$.
+
+\pfstep{Bước 4 (\eqref{ch07:eq-riskmom}).} Cho $(U,V)$ là một cặp ghép bình phương khả tích bất kỳ.
+Bất đẳng thức Jensen cho $|\E U-\E V|=|\E(U-V)|\le\|U-V\|_{L^2}$. Vì $S(\law U)=\|U-\E U\|_{L^2}$ và
+phép quy tâm $U\mapsto U-\E U$ là phép chiếu trực giao trong $L^2$ (nên có chuẩn toán tử $\le1$), bất
+đẳng thức tam giác ngược cho
+\[
+|S(\law U)-S(\law V)|\le\|(U-\E U)-(V-\E V)\|_{L^2}\le\|U-V\|_{L^2}.
+\]
+Với $(U,V)=(Z_T,Y_T)$, $\E Y_T=Ta$ (vì $\E X_0=0$) và $S(\law Y_T)=\|\eps_TX_0\|_{L^2}=\eps_T\sqrt d$,
+cùng $\|Z_T-Y_T\|_{L^2}\le B_T$ từ Bước 2, ta được \eqref{ch07:eq-riskmom}.
+
+\pfstep{Kết luận.} Các bước 2--4 cho \eqref{ch07:eq-risk}, hai chặn thêm và \eqref{ch07:eq-riskmom}.
+\end{proof}
+
+\paragraph{Hệ quả và hai lớp sai số có chuyển rủi ro tường minh.}
+Đặc biệt $W_2(\nu_T,\delta_a)\le(1-T)\sqrt{|a|^2+d}+B_T$. (Khai triển: theo bất đẳng thức tam giác cho
+$W_2$, $W_2(\nu_T,\delta_a)\le W_2(\nu_T,\law Y_T)+W_2(\law Y_T,\delta_a)$, và với $\delta_a$ chỉ có một
+cặp ghép nên $W_2(\law Y_T,\delta_a)^2=\E|Y_T-a|^2=\eps_T^2\E|X_0-a|^2=\eps_T^2(|a|^2+d)$.)
+Định lý \emph{không} suy ra $K$ từ một loss quan sát được. Hai lớp sai số thỏa chuyển rủi ro với $K$
+tường minh:
+\begin{itemize}[leftmargin=1.5em,itemsep=2pt]
+\item Nếu $\Delta(x,t)=g(t)$ khả tích địa phương và không phụ thuộc $x$, thì $m=r$ và $K\equiv1$.
+\item Nếu $\Delta(x,t)=c(t)(x-ta)$ với $c$ vô hướng khả tích địa phương trên $[0,1)$, thì
+  $U_t=Z_t-ta$ giải phương trình tuyến tính $\dot U_t=(c(t)-\eps_t^{-1})U_t$ với $U_0=X_0$
+  (kiểm: $\dot U=\dot Z-a=(a-Z)/\eps-a+cU$ và $(a-Z)/\eps-a=(ta-Z)/\eps=-U/\eps$), có nghiệm duy nhất
+  $U_t=X_0\,\eps_te^{C(t)}$, nên $Z_t-ta=e^{C(t)}(Y_t-ta)$ với $C(t)=\int_0^tc$, và $m(t)=e^{2C(t)}r(t)$:
+  chuyển rủi ro đúng với $K(t)=e^{2C(t)}$, bị chặn trên $[0,1)$ khi $\int_0^1|c|<\infty$.
+\end{itemize}
+Các trường của mệnh đề tiếp theo có dạng thứ hai với $c=k_\delta+\eps_t^{-1}$, bằng $\eps_t^{-1}$ trên
+$[1-\delta/2,1)$; tích phân của nó phân kỳ, và $K(t)\to\infty$ khi $t\uparrow1$.
+
+\begin{addednote}[: kiểm số cho lớp tuyến tính]
+Với $d=2$, $a=(1,0)$, $c\equiv1$, $T=0.9$: tích phân số ODE khớp công thức $Z_T=Ta+e^{T}\eps_TX_0$ tới
+$2\times10^{-11}$, và tỉ số Monte Carlo $m(T)/r(T)$ bằng $e^{2T}\approx6.0496$. Đồng nhất thức
+$\eps_T^2\int_0^T\eps_t^{-2}dt=T(1-T)$ cũng đã kiểm ($=0.09$ tại $T=0.9$).
+\end{addednote}
+
+\subsubsection{Loss nhỏ không chứng nhận điểm cuối}
+
+\begin{proposition}[Loss nhỏ không chứng nhận điểm cuối]\label{ch07:prop-nocert}
+\paperref{B, \lbl{prop:loss-no-certificate} ``Small teacher loss does not certify the endpoint''}\par
+Có các trường affine theo không gian và liên tục từng khúc theo thời gian, mỗi trường có hằng số
+Lipschitz theo không gian hữu hạn và đều theo thời gian, sao cho loss điều kiện cứng của chúng tiến về
+$0$ trong khi luật điểm cuối của tất cả đều là $\N(a,I_d)$. Do đó không có chặn nào dạng
+$W_2(\nu_1,\delta_a)\le\Phi(L_0(v))$ với $\Phi(u)\to0$ khi $u\downarrow0$ đúng trên lớp này, và cũng không
+có chặn triệt tiêu nào cho phương sai điểm cuối.
+\end{proposition}
+
+\begin{intuition}
+Trường $v_\delta$ đúng y như trường chính xác cho tới thời điểm $1-\delta$ (nên tới đó $Z_t=Y_t$ và
+residual bằng $0$). Sau đó, trong một cửa sổ dài $\delta/2$, nó \emph{khuếch đại} độ lệch $Z-ta$ lên
+theo hàm mũ, đúng $1/\delta$ lần, đưa nó từ $\delta X_0$ trở lại $X_0$; rồi trong cửa sổ cuối nó
+``đóng băng'' độ lệch. Kết quả: $Z_1=a+X_0$, như thể chưa hề khử nhiễu. Cái giá trong loss chỉ là sai
+số trên một khoảng thời gian dài $\delta$, nhân với $\log^2(1/\delta)$: tiến về $0$.
+\end{intuition}
+
+\begin{proof}
+\pfstep{Thiết lập.} Cho $0<\delta<1/2$, $A_\delta=\log(1/\delta)$, và $v_\delta(x,t,y^j)=a_j+k_\delta(t)(x-ta_j)$ tại
+mọi nhãn quan sát $y^j$; tại nhãn được chọn, với $a=a_i$,
+$v_\delta(x,t,y^i)=a+k_\delta(t)(x-ta)$, trong đó
+\[
+k_\delta(t)=
+\begin{cases}
+-\eps_t^{-1},&0\le t<1-\delta,\\
+2A_\delta/\delta,&1-\delta\le t<1-\delta/2,\\
+0,&1-\delta/2\le t\le1.
+\end{cases}
+\]
+(Trên khúc đầu, $a+(-1/\eps)(x-ta)=(a-x)/\eps$: đúng là trường cứng.)
+
+\pfstep{Bước 1 (luật điểm cuối là $\N(a,I_d)$ với mọi $\delta$).}
+Với nghiệm Carathéodory tại hai bước nhảy thời gian (nghiệm liên tục tuyệt đối, thỏa phương trình hầu
+khắp nơi), $U_t=Z_t-ta$ thỏa $\dot U_t=\dot Z_t-a=k_\delta(t)U_t$ với $U_0=X_0$. Giải trên ba khoảng
+(phương trình tuyến tính vô hướng hệ số $k_\delta$, nối liên tục tại các điểm nhảy):
+\begin{itemize}[leftmargin=1.5em,itemsep=1pt]
+\item $0\le t\le1-\delta$: $\dot U=-U/\eps$, nghiệm $U_t=\eps_tX_0$ (kiểm: $\frac{d}{dt}\eps_tX_0=-X_0=-U/\eps$);
+  tại $t=1-\delta$: $U=\delta X_0$.
+\item $1-\delta\le t\le1-\delta/2$: $\dot U=(2A_\delta/\delta)U$, nên
+  $U_t=\delta X_0\exp\bigl(2A_\delta(t-1+\delta)/\delta\bigr)$; tại $t=1-\delta/2$ số mũ bằng
+  $2A_\delta(\delta/2)/\delta=A_\delta$, nên $U=\delta e^{A_\delta}X_0=\delta\cdot\delta^{-1}X_0=X_0$.
+\item $1-\delta/2\le t\le1$: $\dot U=0$, nên $U_t=X_0$.
+\end{itemize}
+Vậy $Z_1=a+X_0$ và $\nu_1=\N(a,I_d)$.
+
+\pfstep{Bước 2 (residual tại mọi điểm của thầy là $(1+\eps_tk_\delta(t))X_0$).}
+Tại mỗi nhãn quan sát, điểm của thầy là $Y_t=ta_j+\eps_tX_0$ và trường cứng là
+$f(Y_t,t)=a_j-X_0$, nên residual là
+\[
+\Delta(Y_t,t)=v_\delta(Y_t,t,y^j)-f(Y_t,t)=a_j+k_\delta(t)\,\eps_tX_0-a_j+X_0=\bigl(1+\eps_tk_\delta(t)\bigr)X_0,
+\]
+bằng $0$ khi $t<1-\delta$ và không phụ thuộc $j$.
+
+\pfstep{Bước 3 ($L_0(v_\delta)\to0$ khi $\delta\downarrow0$, trong khi $W_2(\nu_1,\delta_a)$ và
+$\tr\Cov(\nu_1)$ không co lại).} Ở $h=0$, loss là $L_0=\E|U-v(X_t,t,Y)|^2$ và $U=f(Y_t,t)$ tại điểm
+của thầy, nên loss điều kiện của nhãn $j$ bằng $\E|\Delta(Y_t,t)|^2$. Lấy trung bình các loss điều kiện
+giống hệt nhau này theo $t\sim\mathrm{Unif}(0,1)$, với $\E|X_0|^2=d$ và phép đổi biến $\eps=1-t$
+(khúc giữa ứng với $\eps\in(\delta/2,\delta]$, khúc cuối với $\eps\in[0,\delta/2]$ cho tích phân
+$\delta/2$), rồi đổi biến $\eps=\delta u$:
+\begin{align*}
+L_0(v_\delta)
+&=d\int_0^1\bigl(1+\eps_tk_\delta(t)\bigr)^2\,dt
+=d\left[\int_{\delta/2}^{\delta}\Bigl(1+\frac{2A_\delta\eps}{\delta}\Bigr)^2d\eps+\frac\delta2\right]
+=d\left[\delta\int_{1/2}^{1}\bigl(1+2A_\delta u\bigr)^2du+\frac\delta2\right]\\
+&=d\left[\delta\Bigl(u+2A_\delta u^2+\tfrac43A_\delta^2u^3\Bigr)\Big|_{1/2}^{1}+\frac\delta2\right]
+=d\delta\Bigl(1+\tfrac32A_\delta+\tfrac76A_\delta^2\Bigr)\longrightarrow0,
+\end{align*}
+(ở dòng hai: $(1+2Au)^2=1+4Au+4A^2u^2$ có nguyên hàm $u+2Au^2+\tfrac43A^2u^3$; hiệu giữa $u=1$ và
+$u=1/2$ là $\tfrac12+\tfrac32A+\tfrac76A^2$; cộng $\tfrac12$), vì $\delta\log^2(1/\delta)\to0$, trong khi
+$W_2(\nu_1,\delta_a)=(\E|X_0|^2)^{1/2}=\sqrt d$ và $\tr\Cov(\nu_1)=d$.
+
+\pfstep{Kết luận.} Theo Bước 1 và 3, loss tiến về $0$ trong khi mọi luật điểm cuối là $\N(a,I_d)$, với
+$W_2(\nu_1,\delta_a)=\sqrt d$ và $\tr\Cov(\nu_1)=d$. Hằng số Lipschitz theo không gian $|k_\delta|$
+hữu hạn với mỗi $\delta$ nhưng không bị chặn đều khi $\delta\downarrow0$.
+\end{proof}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.72\textwidth,height=5.6cm,xlabel={$t$},ylabel={$U_t/X_0=(Z_t-ta)/X_0$},
+  xmin=0,xmax=1,ymin=0,ymax=1.1,grid=major,grid style={gray!20},
+  legend pos=north west,legend style={font=\small}]
+\addplot[color=exact,thick,domain=0:1,samples=2] {1-x};
+\addlegendentry{trường cứng ($Y_t-ta=\eps_tX_0$)}
+\addplot[color=net,very thick,domain=0:0.8,samples=2] {1-x};
+\addlegendentry{$v_\delta$, $\delta=0.2$}
+\addplot[color=net,very thick,domain=0.8:0.9,samples=60,forget plot] {0.2*exp(2*ln(5)*(x-0.8)/0.2)};
+\addplot[color=net,very thick,domain=0.9:1,samples=2,forget plot] {1};
+\draw[dashed,gray] (axis cs:0.8,0) -- (axis cs:0.8,1.1);
+\draw[dashed,gray] (axis cs:0.9,0) -- (axis cs:0.9,1.1);
+\node[font=\footnotesize,anchor=south] at (axis cs:0.85,0.02) {khuếch đại};
+\end{axis}
+\end{tikzpicture}
+\caption{Phản ví dụ của Mệnh đề~\ref{ch07:prop-nocert} với $\delta=0.2$: độ lệch $Z_t-ta$ đi theo trường
+cứng tới $t=1-\delta$, bị khuếch đại $1/\delta$ lần trên $[1-\delta,1-\delta/2]$, rồi được giữ nguyên. Điểm
+cuối $Z_1=a+X_0$.}
+\label{ch07:fig-nocert}
+\end{figure}
+
+\begin{addednote}[: bảng số cho phản ví dụ]
+Đã kiểm bằng cầu phương số (và với $\delta\ge0.01$ cả bằng lưới đều $2\cdot10^6$ điểm) rằng
+$L_0(v_\delta)/d=\delta(1+\tfrac32A_\delta+\tfrac76A_\delta^2)$:
+\begin{center}
+\begin{tabular}{ccccc}
+\toprule
+$\delta$ & $0.1$ & $0.01$ & $0.001$ & $10^{-4}$\\
+\midrule
+$L_0(v_\delta)/d$ & $1.0639$ & $0.3265$ & $0.0670$ & $0.0114$\\
+$W_2(\nu_1,\delta_a)/\sqrt d$ & $1$ & $1$ & $1$ & $1$\\
+\bottomrule
+\end{tabular}
+\end{center}
+Loss giảm chậm (cỡ $\delta\log^2(1/\delta)$) nhưng tiến về $0$, còn khoảng cách điểm cuối tới $a$ không
+đổi. Đồng thời $U_1/X_0=\delta e^{A_\delta}=1$ (kiểm số tới sai số làm tròn).
+\end{addednote}
+
+\paragraph{Ví dụ này nói gì.} Bài B nhấn mạnh: ví dụ chỉ ra \emph{mảnh còn thiếu} trong một lập luận chỉ
+dùng loss, đó là chuyển giao theo phân phối; nó \emph{không} phải bằng chứng rằng mạng đã train hiện
+thực hóa trường này. Định lý~\ref{ch07:thm-transfer}(a) áp dụng cho nó với dấu bằng: dọc mỗi quỹ đạo,
+$\eps_t|\Delta(Z_t,t)|=|X_0|=|Z_1-a|$ trên $[1-\delta/2,1)$. (Kiểm: ở khúc cuối $k=0$, nên
+$\Delta=(k+\eps^{-1})(Z-ta)=X_0/\eps$.) Nói cách khác, sai số \emph{dọc quỹ đạo} chứng nhận đúng điểm
+cuối, còn sai số \emph{trên luật của thầy} thì không. Đối chiếu với Định lý~\ref{ch07:thm-risk}: ở đây
+$K(t)=e^{2C(t)}$ với $C(t)=\int_0^tc\to\infty$, nên chuyển rủi ro hỏng ở cuối quá trình.
+
+\begin{exercise}
+(a) Với các trường $v_\delta$, tính $r(t)$ và $m(t)$ và kiểm $m(t)=e^{2C(t)}r(t)$ trên từng khúc.
+(b) Sửa $k_\delta$ để cửa sổ khuếch đại đưa $U$ về $\lambda X_0$ với $0<\lambda<1$ cho trước. Tính
+luật điểm cuối và loss, và chứng minh rằng loss vẫn có thể tiến về $0$.
+\emph{Gợi ý:} (b) thay $A_\delta$ bằng $\log(\lambda/\delta)$.
+\end{exercise}
+
+% ======================================================================
+\subsection{Trường học được có chính quy khả tích thì không có nguyên tử điểm cuối}\label{ch07:sec-noatom}
+\paperref{B, \lbl{apx:no-atom}; thảo luận ở cuối \lbl{sec:transfer}}
+
+\paragraph{Động cơ.} Các định lý trước nói khi nào quỹ đạo tiến \emph{tới gần} một nguyên tử. Liệu một
+trường học được có thể kết thúc \emph{đúng trên} một nguyên tử, tức luật điểm cuối có một Dirac, như
+trường chính xác? Câu trả lời phụ thuộc vào cách tính chính quy của trường suy biến tại $t=1$. Trường
+chính xác $(a-x)/\eps$ có hằng số Lipschitz $1/\eps$, \emph{không khả tích} trên $[0,1)$; đó là lý do
+nó có thể ép cả $\R^d$ về một điểm. Nếu hằng số Lipschitz của mạng khả tích thì không thể.
+
+\begin{intuition}
+Một flow có hằng số Lipschitz $L(t)$ thì hai quỹ đạo không thể lại gần nhau nhanh hơn tốc độ
+$e^{-\int L}$ (Grönwall chạy ngược). Nếu $\int_0^1L<\infty$, khoảng cách giữa hai điểm cuối ít nhất
+bằng $e^{-\Lambda}$ lần khoảng cách ban đầu: hai điểm xuất phát khác nhau không thể nhập làm một. Ánh
+xạ điểm cuối là đơn ánh, thậm chí song Lipschitz (bi-Lipschitz), nên nó không thể dồn một tập có độ
+đo dương vào một điểm.
+\end{intuition}
+
+\begin{lemma}[Trường học được chính quy; \paperref{B, \lbl{lem:no-atom}}]\label{ch07:lem-noatom}
+Cho $v_\theta$ liên tục và Lipschitz địa phương theo $x$ trên $\R^d\times[0,1)$. Nếu hằng số Lipschitz
+theo không gian $L(t)$ của nó và $|v_\theta(0,t)|$ khả tích trên $[0,1)$, thì ánh xạ điểm cuối
+$x_0\mapsto X_1$ là một đồng phôi song Lipschitz của $\R^d$; dưới mọi nguồn liên tục tuyệt đối, luật
+điểm cuối liên tục tuyệt đối và không có nguyên tử.
+\end{lemma}
+
+\paragraph{Ý nghĩa giả thiết.} Khả tích của $L$ cho Grönwall hai chiều với hằng số hữu hạn $e^\Lambda$;
+khả tích của $|v_\theta(0,t)|$ cùng với $L$ cho $|v_\theta(x,t)|\le|v_\theta(0,t)|+L(t)|x|$ khả tích, nên
+quỹ đạo bị chặn và có giới hạn tại $t=1$. Trường chính xác vi phạm cả hai: $L=1/\eps$ và
+$|v(0,t)|=|a|/\eps$.
+
+\paragraph{Công cụ.} Mở rộng $v_\theta$ sang thời gian âm bởi $v_\theta(x,t)=v_\theta(x,0)$, để nó liên tục
+và Lipschitz địa phương trên một tập mở, và các định lý tồn tại, duy nhất (Picard--Lindelöf), phụ thuộc
+liên tục và kéo dài nghiệm áp dụng được. Ta dùng bất đẳng thức Grönwall với nhân khả tích theo cả hai
+chiều thời gian: nếu $u\ge0$ liên tục trên $[\alpha,\beta]$, $A\ge0$ và $L\ge0$ khả tích, thì
+\[
+u(s)\le A+\int_\alpha^sLu\ \Rightarrow\ u(s)\le Ae^{\int_\alpha^sL},\qquad
+u(s)\le A+\int_s^\beta Lu\ \Rightarrow\ u(s)\le Ae^{\int_s^\beta L}.
+\]
+Hàm $L$ là supremum của các hàm liên tục theo $t$ (các thương $|v(x,t)-v(x',t)|/|x-x'|$), nên nửa liên
+tục dưới và đo được.
+
+\begin{proof}
+\pfstep{Thiết lập.} Gọi $\Phi$ là ánh xạ điểm cuối $x_0\mapsto X_1$ và
+\[
+\Lambda=\int_0^1L,\qquad \kappa=\int_0^1|v_\theta(0,t)|\,dt,
+\qquad\text{sao cho}\qquad |v_\theta(x,t)|\le|v_\theta(0,t)|+L(t)|x| .
+\]
+(Bất đẳng thức cuối: $|v(x,t)|\le|v(0,t)|+|v(x,t)-v(0,t)|\le|v(0,t)|+L(t)|x|$.)
+
+\pfstep{Bước 1 (nghiệm tồn tại trên $[0,1)$, bị chặn bởi $R$, và $X_1$ tồn tại).} Trên khoảng cực đại
+$[0,T^*)$ của một nghiệm, viết $X_t=x_0+\int_0^tv_\theta(X_r,r)\,dr$:
+\[
+|X_t|\le|x_0|+\int_0^t(|v_\theta(0,r)|+L|X_r|)\,dr\le(|x_0|+\kappa)+\int_0^tL|X_r|\,dr,
+\]
+nên $|X_t|\le R:=(|x_0|+\kappa)e^\Lambda$
+theo Grönwall (chiều thuận). Nếu $T^*<1$, nghiệm nằm trong compact $\overline{B_R(0)}\times[0,T^*]$ của
+miền, trái với định lý kéo dài nghiệm; vậy $T^*=1$. Với $r<t<1$,
+\[
+|X_t-X_r|\le\int_r^t(|v_\theta(0,\cdot)|+LR)\to0\quad\text{khi }r\uparrow1
+\]
+(đuôi của một tích phân hội tụ), nên $(X_t)$ thỏa tiêu chuẩn Cauchy khi $t\uparrow1$ và $X_1$ tồn tại.
+
+\pfstep{Bước 2 ($e^{-\Lambda}|x_0-y_0|\le|\Phi(x_0)-\Phi(y_0)|\le e^\Lambda|x_0-y_0|$).} Với hai nghiệm
+$X,Y$, hàm $d(t)=|X_t-Y_t|$ thỏa
+\[
+d(t)\le d(0)+\int_0^tLd,\qquad d(r)\le d(t)+\int_r^tLd\quad(r\le t)
+\]
+(viết $X_t-Y_t=X_0-Y_0+\int_0^t(v(X)-v(Y))$, rồi $X_r-Y_r=X_t-Y_t-\int_r^t(v(X)-v(Y))$, và dùng
+$|v(X_s,s)-v(Y_s,s)|\le L(s)d(s)$). Grönwall thuận cho $d(t)\le e^{\Lambda}d(0)$; Grönwall ngược trên
+$[0,t]$ với $A=d(t)$ cho $d(0)\le e^{\int_0^tL}d(t)\le e^\Lambda d(t)$. Vậy
+$e^{-\Lambda}d(0)\le d(t)\le e^\Lambda d(0)$; cho $t\uparrow1$.
+
+\pfstep{Bước 3 ($\Phi$ là toàn ánh).} Cố định $z$ và dãy $t_n\uparrow1$, và gọi $Y^n$ là nghiệm với
+$Y^n_{t_n}=z$. Grönwall ngược chặn $|Y^n|$ bởi $R_z:=(|z|+\kappa)e^\Lambda$ trên khoảng ngược của nó
+(bài ký hiệu hằng số này là $a$; ở đây đổi tên để khỏi lẫn với nguyên tử), nên $Y^n$ chạy ngược được
+tới thời điểm $0$ (lại theo định lý kéo dài); đặt $x_n=Y^n_0$. Chạy xuôi,
+$|Y^n_t|\le R'=(R_z+\kappa)e^\Lambda$ đều theo $n$ (Bước 1 với $|x_n|\le R_z$), và
+\[
+\eta_n=\int_{t_n}^1(|v_\theta(0,\cdot)|+LR')\to0 .
+\]
+Với $m>n$, áp dụng Bước 2 (chiều ngược, trên $[0,t_m]$) cho $Y^n$ và $Y^m$:
+\[
+|x_n-x_m|\le e^\Lambda|Y^n_{t_m}-Y^m_{t_m}|=e^\Lambda|Y^n_{t_m}-Y^n_{t_n}|\le e^\Lambda\eta_n,
+\]
+(vì $Y^m_{t_m}=z=Y^n_{t_n}$, và $|Y^n_{t_m}-Y^n_{t_n}|\le\int_{t_n}^{t_m}|v(Y^n)|\le\eta_n$), nên $(x_n)$ là
+dãy Cauchy, $x_n\to x^\ast$. Vì $|\Phi(x_n)-z|=|Y^n_1-Y^n_{t_n}|\le\eta_n\to0$ và $\Phi$ liên tục
+(Lipschitz theo Bước 2), $\Phi(x^\ast)=\lim\Phi(x_n)=z$.
+
+\pfstep{Bước 4 (luật điểm cuối không có nguyên tử).} $X_1=\Phi(X_0)$. Nếu $N$ là một tập Borel có độ
+đo Lebesgue không, thì $\Phi^{-1}(N)$ là Borel (tạo ảnh qua ánh xạ liên tục) và, là ảnh của $N$ qua ánh
+xạ $e^\Lambda$-Lipschitz $\Phi^{-1}$, có độ đo không (ánh xạ Lipschitz trên $\R^d$ biến tập độ đo không
+thành tập độ đo không: phủ $N$ bằng các hình cầu có tổng thể tích nhỏ, ảnh của mỗi hình cầu nằm trong
+hình cầu bán kính gấp $e^\Lambda$ lần). Vậy
+\[
+\Prob(X_1\in N)=\Prob(X_0\in\Phi^{-1}(N))=0
+\]
+với $X_0$ liên tục tuyệt đối. Các điểm là tập độ đo không, nên không có nguyên tử.
+
+\pfstep{Kết luận.} Theo Bước 2 và 3, $\Phi$ là song ánh song Lipschitz, và theo Bước 4 luật điểm cuối
+liên tục tuyệt đối, không có nguyên tử.
+\end{proof}
+
+\paragraph{Hệ quả cho các mạng thật.} Nếu hằng số Lipschitz theo không gian của một mạng vận tốc và
+$|v_\theta(0,t)|$ đều khả tích tới $t=1$, flow của nó song Lipschitz, nên đẩy nguồn Gauss tới một luật
+liên tục tuyệt đối, không có nguyên tử. Vì vậy, khi bài B quan sát một mạng như vậy ``sụp'' về ảnh
+train trong thí nghiệm, đó là việc \emph{tiến gần} nguyên tử tại một ngưỡng cắt hữu hạn, không phải
+\emph{đúng} nguyên tử. Để kết thúc đúng trên nguyên tử, trường phải suy biến tại $t=1$ không khả tích,
+như trường chính xác.
+
+\begin{addednote}[: so sánh với trường chính xác và với Định lý~\ref{ch07:thm-relerr}]
+Với trường $\hat x_1=a+\varrho(Z-a)$ ở Bước 4 của chứng minh Định lý~\ref{ch07:thm-relerr}, vận tốc là
+$-(1-\varrho)(Z-a)/\eps$, có $L(t)=(1-\varrho)/\eps$ không khả tích khi $\varrho<1$: Bổ đề không áp dụng,
+và quả thật mọi quỹ đạo về $a$. Ngược lại, ở trường hợp (c) của ví dụ một nguyên tử (Hình~\ref{ch07:fig-three}),
+$L(t)=0.6\,\eps^{-1/2}$ khả tích, và ánh xạ điểm cuối là $Z_0\mapsto e^{-1.2}Z_0$: song Lipschitz với
+hằng số $e^{1.2}=e^\Lambda$, đúng như Bước 2 (dấu bằng).
+\end{addednote}
+
+\begin{exercise}
+(a) Chứng minh rằng ánh xạ điểm cuối của trường chính xác ở nhãn định danh là hằng $x_0\mapsto a_i$,
+và chỉ ra giả thiết nào của Bổ đề~\ref{ch07:lem-noatom} bị vi phạm.
+(b) Cho $d=1$, $v(x,t)=-\eps_t^{-\beta}x$ với $\beta\in(0,1)$. Tính ánh xạ điểm cuối và hằng số song
+Lipschitz; so sánh với $e^\Lambda$.
+\end{exercise}
+
+% ======================================================================
+\subsection{Tóm tắt chương}\label{ch07:sec-summary}
+
+\begin{itemize}[leftmargin=1.5em,itemsep=2pt]
+\item Trường chính xác $(\mstar-x)/\eps$ của một tập train hữu hạn luôn trả về ảnh train; một mạng
+  sinh ảnh mới chỉ qua sai số $\eps\Delta=\hat x_1-\mstar$. Phép hoán đổi denoiser (net$\to$exact,
+  exact$\to$net) cho phép tách ``chọn ảnh nào'' khỏi ``có hạ cánh không'', và hiệu seen trừ unseen tách
+  phần đặc thù của tập train.
+\item Hạ cánh được quyết định bởi \emph{sai số tương đối} $e_t/n_t$, không bởi độ lớn sai số: dưới một
+  hằng số $\bar\varrho<1$ thì hạ cánh; nếu độ co $1-\varrho$ có tích phân hữu hạn theo $dt/\eps$ thì không.
+\item Khoảng trượt cuối cùng bị chặn bởi sai số đã nhân tỉ lệ $\limsup\eps|\Delta|$, đạt dấu bằng; sai
+  số $o(\eps^{-1})$ vẫn sụp.
+\item Loss huấn luyện đo sai số trên luật của thầy; không có chuyển rủi ro thì loss nhỏ tùy ý vẫn có thể
+  đi kèm điểm cuối $\N(a,I_d)$. Với chuyển rủi ro $m\le Kr$, có chặn $W_2$ ở mọi thời điểm hữu hạn.
+\item Trường có hằng số Lipschitz khả tích không thể kết thúc đúng trên một nguyên tử: ``sụp'' của mạng
+  là tiến gần tại một ngưỡng cắt hữu hạn.
+\end{itemize}

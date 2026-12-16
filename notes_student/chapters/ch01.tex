@@ -1,0 +1,1270 @@
+% =====================================================================
+% Chương 1. Bài A (1): trường chính xác, ba bổ đề, điều kiện cứng và nhiễu nhãn
+% Nguồn: paper_theory/main.tex, các mục sec:setup, sec:theory, apx:lemmas,
+% apx:pf-hard, apx:pf-kernel, app:noise (và apx:intervention-notation cho tau, beta, b_j).
+% =====================================================================
+\section{Bài A (1): trường chính xác, ba bổ đề, điều kiện cứng và nhiễu nhãn}
+\label{ch:01}
+
+Chương này đặt nền móng cho toàn bộ bài A. Câu hỏi xuất phát rất đơn giản: \emph{nếu một mô hình
+flow matching có điều kiện học được \textbf{hoàn hảo} hàm mục tiêu trên một tập huấn luyện hữu hạn,
+thì nó sinh ra cái gì?} Vì tập huấn luyện hữu hạn, cực tiểu của hàm mục tiêu, gọi là \emph{trường
+chính xác} (exact field), có công thức đóng, và ta có thể trả lời chính xác:
+\begin{itemize}[leftmargin=1.5em]
+\item dưới \emph{điều kiện cứng} (hard conditioning, $h=0$), tại mỗi nhãn huấn luyện $y^i$, mọi điểm
+  nhiễu ban đầu đều bị đưa về đúng một ví dụ huấn luyện $a_i$: mô hình \emph{sao chép};
+\item dưới \emph{nhiễu nhãn} (label noise, $h>0$), phân phối đầu ra là một tổ hợp các ví dụ huấn
+  luyện, với trọng số tính được trực tiếp từ các nhãn; đầu ra \emph{không bao giờ} rời khỏi các
+  ví dụ huấn luyện;
+\item thêm nhiễu Gauss vào điểm cuối thì đầu ra thành một hỗn hợp Gauss quanh các ví dụ.
+\end{itemize}
+Các kết quả này, theo chính bài, phần lớn đã được biết; bài gom chúng lại thành một ``sự kiện''
+(fact) và một định lý, rồi dùng chúng làm \emph{mốc tham chiếu} (reference) để đo mọi can thiệp
+(intervention) ở các chương sau: trộn trường, dẫn hướng (guidance), kết hợp điều kiện
+(composition), và mạng đã huấn luyện. Ba bổ đề kỹ thuật ở mục~\ref{ch01:sec-lemmas} (đổi biến, tính
+đặt đúng của ODE, coupling hỗn hợp tương đương) được dùng lại rất nhiều lần trong toàn bài.
+
+\paragraph{Lộ trình.} Mục~\ref{ch01:sec-setup}: thiết lập và ký hiệu. Mục~\ref{ch01:sec-exact}:
+phát biểu trường chính xác và luật điểm cuối. Mục~\ref{ch01:sec-softmax}: viết lại trọng số hậu
+nghiệm dưới dạng softmax và đổi sang thời gian logarit $\tau=-\log\eps$. Mục~\ref{ch01:sec-lemmas}:
+ba bổ đề với chứng minh. Mục~\ref{ch01:sec-hard}: điều kiện cứng và trường không điều kiện.
+Mục~\ref{ch01:sec-label}: nhiễu nhãn. Mục~\ref{ch01:sec-example}: ví dụ một chiều với ba nguyên tử,
+có hình. Mục~\ref{ch01:sec-noise}: nhiễu ở điểm cuối.
+
+% =====================================================================
+\subsection{Thiết lập và ký hiệu}
+\label{ch01:sec-setup}
+\paperref{A, mục \lbl{sec:setup}}
+
+Với vector, $|\cdot|$ là chuẩn Euclid. Với một vector ngẫu nhiên, $\Var$ là \emph{phương sai toàn
+phần} $\tr\Cov$ (tổng phương sai các tọa độ).
+
+\subsubsection{Luật lấy mẫu}
+
+Cố định một tập huấn luyện $\D=\{(x^i,y^i)\}_{i=1}^N$, với $x^i\in\R^d$ (dữ liệu, ví dụ ảnh) và
+$y^i\in\R^k$ (nhãn, ví dụ một vector mô tả). Gọi $a_i:=x^i$ là các \emph{nguyên tử} (atoms), và đặt
+$\rhohat_X=N^{-1}\sum_i\delta_{a_i}$ là phân phối thực nghiệm của dữ liệu. Lấy độc lập
+\begin{equation}
+I\sim\mathrm{Unif}\{1,\dots,N\},\qquad X_0\sim\pi_0=\N(0,I_d),\qquad t\sim\mathrm{Unif}(0,1),
+\label{ch01:eq-sampling}
+\end{equation}
+rồi đặt $X_1=a_I$ và $Y=y^I$. \emph{Nội suy} (interpolant) là
+\[
+X_t=(1-t)X_0+tX_1,
+\]
+và \emph{mục tiêu hồi quy} là $U=X_1-X_0$. Ta viết $\eps:=1-t$ cho \emph{thời gian còn lại}.
+
+\begin{intuition}
+Trong mô hình sinh kiểu flow matching, ta muốn biến nhiễu Gauss $X_0$ thành dữ liệu $X_1$ bằng cách
+giải một phương trình vi phân thường (ODE) $\dot x_t=v(x_t,t,y)$ từ $t=0$ đến $t=1$. Để học $v$,
+ta nối mỗi cặp (nhiễu, dữ liệu) bằng một \emph{đường thẳng} $t\mapsto X_t$; vận tốc của đường thẳng
+đó là hằng số $\frac{d}{dt}X_t=X_1-X_0=U$. Ta hồi quy $U$ theo vị trí hiện tại $X_t$, thời gian $t$
+và nhãn. Vấn đề là: một điểm $x$ ở thời điểm $t$ có thể nằm trên nhiều đường thẳng khác nhau (tới
+từ những cặp $(X_0,a_i)$ khác nhau), nên trường tối ưu phải \emph{lấy trung bình} các vận tốc đó.
+Toàn bộ chương này là phân tích phép lấy trung bình ấy.
+\end{intuition}
+
+\subsubsection{Điều kiện hóa và hàm mục tiêu}
+
+Ở \emph{độ rộng băng} (bandwidth) $h>0$, lấy $\omega\sim\N(0,I_k)$ độc lập và đặt
+$\widetilde Y=Y+h\omega$ (nhãn bị làm nhòe), với \emph{nhân nhãn} (label kernel)
+\[
+K_h(u)=(2\pi h^2)^{-k/2}\exp\bigl(-|u|^2/2h^2\bigr),
+\]
+chính là mật độ của $\N(0,h^2I_k)$. Ta cực tiểu
+\begin{equation}
+L_h(v)=\E\bigl[\,|U-v(X_t,t,\widetilde Y)|^2\,\bigr]
+\label{ch01:eq-objective}
+\end{equation}
+trên các trường vector bình phương khả tích. \emph{Điều kiện cứng} là $h=0$, khi đó
+$\widetilde Y=Y$; hàm mục tiêu \emph{không điều kiện} (unconditional) bỏ nhãn đi. Ta viết
+$p_1^{(h)}(\cdot\mid y)$ cho \emph{luật điểm cuối} (endpoint law) của flow của cực tiểu xuất phát từ
+$\pi_0$, tại một điều kiện cố định $y$; đây là một giới hạn yếu khi $t\uparrow1$. Tương tự,
+$p_1^{\mathrm{unc}}$ là luật điểm cuối của trường không điều kiện.
+
+Ở $h=0$, hàm mục tiêu chỉ ràng buộc trường tại các nhãn \emph{quan sát được} $y^1,\dots,y^N$ (vì
+$\widetilde Y=Y$ chỉ nhận các giá trị đó); do đó mọi phát biểu về điều kiện cứng là phát biểu tại
+nhãn huấn luyện. Ở $h>0$, $\widetilde Y$ có mật độ dương trên toàn $\R^k$, nên mốc tham chiếu được
+định nghĩa tại \emph{mọi} nhãn.
+
+\begin{assumption}[Giả thiết nền; \lbl{as:standing}]
+\label{ch01:as-standing}
+\emph{(i)} $\D$ cố định: kỳ vọng trong \eqref{ch01:eq-objective} chỉ lấy theo $(I,X_0,t,\omega)$.
+\emph{(ii)} Nội suy là nội suy tuyến tính ở trên.
+\emph{(iii)} Nhãn phân biệt được: $y^i\neq y^j$ khi $i\neq j$.
+\end{assumption}
+\paperref{A, Giả thiết \lbl{as:standing}}
+
+\paragraph{Mỗi giả thiết dùng để làm gì.}
+\begin{itemize}[leftmargin=1.5em]
+\item \emph{(i)} nói rằng ta nghiên cứu cực tiểu của rủi ro \emph{thực nghiệm}: phân phối dữ liệu
+  mà hàm mục tiêu ``thấy'' chính là $\rhohat_X$, với $N$ cố định. Mọi kết luận của chương (sao chép,
+  luật điểm cuối nằm trên các nguyên tử) là về đối tượng này, không phải về một mạng nơ-ron có dung
+  lượng hữu hạn.
+\item \emph{(ii)} cho công thức $X_t=\eps X_0+tX_1$, từ đó ra phép đổi biến của
+  Bổ đề~\ref{ch01:lem-cov} và vận tốc $(a_i-x)/\eps$. Với nội suy khác, các công thức đóng dưới đây
+  phải viết lại.
+\item \emph{(iii)} bảo đảm biến cố $\{Y=y^i\}$ trùng với $\{I=i\}$; đây là bước đầu tiên của chứng
+  minh Sự kiện~\ref{ch01:fact-exact}(b). Nếu nhiều ví dụ chung một nhãn $c$, thì ở $h=0$ trường tại
+  $c$ là trường của tiên nghiệm đều trên tập $S=\{i:y^i=c\}$ (bài xử lý trường hợp này ở phụ lục về
+  phép hội dưới điều kiện cứng, \paperref{A, mục ``The conjunction under hard conditioning''}), và
+  điểm cuối không còn là một nguyên tử duy nhất.
+\end{itemize}
+
+\paragraph{Thuật ngữ.} Một \emph{can thiệp} (intervention) là một phép sửa trường chính xác (bởi
+người học hoặc bộ lấy mẫu: nhiễu nhãn, lấy trung bình, guidance, composition); chữ này không mang
+nghĩa nhân quả. Một \emph{điểm trộn} (blend) là một điểm \emph{ngoài} các nguyên tử mà luật điểm cuối
+gán xác suất dương; nó tương tự một ``điểm hút giả'' (spurious attractor) trong tài liệu, nhưng là
+của trường chính xác. Chương này cho thấy hai trường chính xác cơ bản \emph{không} có điểm trộn.
+
+\paragraph{Thí nghiệm tuyến tính--Gauss.} Bài còn dùng một thí nghiệm với $y=Ax+\eta$,
+$\eta\sim\N(0,\sigma_{\mathrm{obs}}^2I_k)$; hậu nghiệm giải tích có hiệp phương sai $\Sigmapost$, và
+$\Xhat$ là hiệp phương sai của $\rhohat_X$. Ta chỉ cần ký hiệu $\Xhat$ ở chương này.
+
+% =====================================================================
+\subsection{Trường chính xác và luật điểm cuối: các phát biểu}
+\label{ch01:sec-exact}
+\paperref{A, mục \lbl{sec:theory}}
+
+Mục này phát biểu hai kết quả mà mọi chương sau dùng làm mốc. Chứng minh ở các
+mục~\ref{ch01:sec-lemmas}--\ref{ch01:sec-label}. Bài nói rõ: phần (a) của sự kiện dưới đây là phân
+tích $L^2$ chuẩn đằng sau các hàm mục tiêu flow matching; phần (b) đã được biết (Baptista và cộng sự,
+Định lý~6.4); phần (c) là một hồi quy Nadaraya--Watson trên các nguyên tử. Bài gom chúng thành một
+``sự kiện'', \emph{không} xem là đóng góp mới.
+
+\begin{intuition}
+Hồi quy bình phương tối thiểu luôn cho \emph{kỳ vọng có điều kiện}. Khi biết $X_t=x$ và biết luôn
+chỉ số $I=i$, thì $X_0$ được xác định hoàn toàn ($X_0=(x-ta_i)/\eps$), nên vận tốc mục tiêu là
+$(a_i-x)/\eps$: ``mũi tên chỉ thẳng về $a_i$, tới nơi đúng lúc $t=1$''. Khi không biết $I$, ta lấy
+trung bình các mũi tên ấy với trọng số là xác suất hậu nghiệm của $I$. Với điều kiện cứng, nhãn cho
+biết chính xác $I$, nên chỉ còn một mũi tên. Với nhãn nhòe, nhãn chỉ cho một tiên nghiệm mềm trên
+$I$, và vị trí $x$ cập nhật tiên nghiệm ấy theo Bayes.
+\end{intuition}
+
+\begin{definition}[Ký hiệu ngắn]
+Trong toàn chương, với $t<1$,
+\[
+\src{i}\quad\text{viết tắt}\quad\pi_0\Bigl(\frac{x-ta_i}{\eps}\Bigr),
+\]
+tức mật độ Gauss chuẩn tại điểm $X_0$ mà đường thẳng tới $a_i$ phải xuất phát để có mặt ở $x$ lúc
+$t$. Trọng số nhãn (label weights) là
+\begin{equation}
+p_i^{(h)}(y)=\frac{K_h(y-y^i)}{\sum_jK_h(y-y^j)} .
+\label{ch01:eq-labelweights}
+\end{equation}
+\end{definition}
+
+\begin{theorem}[Sự kiện: trường chính xác; \lbl{fact:exact}]
+\label{ch01:fact-exact}
+\begin{enumerate}[label=(\alph*),leftmargin=2em]
+\item \emph{(Chiếu $L^2$.)} Với mọi $v$ bình phương khả tích,
+  \begin{equation}
+  L_h(v)=\E\bigl[\Var(U\mid X_t,t,\widetilde Y)\bigr]
+  +\E\,\bigl|v-\E[U\mid X_t,t,\widetilde Y]\bigr|^2 .
+  \label{ch01:eq-projection}
+  \end{equation}
+  Do đó cực tiểu, duy nhất hầu khắp nơi, là $\vstar(x,t,y)=\E[U\mid X_t=x,t,\widetilde Y=y]$, với
+  $\inf_v L_h=\E[\Var(U\mid X_t,t,\widetilde Y)]$.
+\item \emph{(Điều kiện cứng, $h=0$.)}
+  (i) $v_0^\star(x,t,y^i)=(a_i-x)/\eps$ với $t<1$;
+  (ii) $\inf_v L_0(v)=0$;
+  (iii) ODE $\dot x_t=(a_i-x_t)/\eps$ có nghiệm tường minh $x_t=\eps x_0+ta_i$, nên
+  $x_t\to a_i$ với mọi $x_0$;
+  (iv) $p_1^{(0)}(\cdot\mid y^i)=\delta_{a_i}$, do đó $\Cov[p_1^{(0)}(\cdot\mid y^i)]=0$.
+\item \emph{(Nhiễu nhãn, $h>0$.)} Với $t<1$,
+  \begin{equation}
+  \vstar(x,t,y)=\sum_i q^{(h)}_i(x,t,y)\,\frac{a_i-x}{\eps},\qquad
+  q^{(h)}_i=\frac{\pi_0\!\big(\tfrac{x-ta_i}{\eps}\big)K_h(y-y^i)}
+  {\sum_j\pi_0\!\big(\tfrac{x-ta_j}{\eps}\big)K_h(y-y^j)}.
+  \label{ch01:eq-kernel-field}
+  \end{equation}
+\end{enumerate}
+\end{theorem}
+\paperref{A, Fact \lbl{fact:exact}; (b) theo Baptista và cộng sự 2025, Định lý 6.4}
+
+(Trong bài đây là môi trường ``Fact''; ghi chú đánh số chung với định lý.)
+
+\begin{remark}[Chọn phiên bản liên tục]
+\label{ch01:rem-version}
+Cực tiểu chỉ duy nhất \emph{hầu khắp nơi}. Với $h>0$, bộ ba $(X_t,t,\widetilde Y)$ có mật độ dương,
+còn ở $h=0$ nhãn chỉ nhận các giá trị $y^i$; vì vậy bài \emph{luôn} dùng phiên bản liên tục tường
+minh ở trên. Mọi trường tường minh của bài đều Lipschitz địa phương trên $\R^d\times[0,1)$, nên flow
+của chúng đặt đúng (Bổ đề~\ref{ch01:lem-wellposed}).
+\end{remark}
+
+\begin{addednote}
+Vì sao cần nói điều này: một trường chỉ xác định hầu khắp nơi thì ``giải ODE'' của nó không có
+nghĩa (một quỹ đạo là tập có độ đo không, ta có thể đổi trường trên đó tùy ý). Việc cố định phiên
+bản liên tục là điều kiện để nói về ``flow của cực tiểu''.
+\end{addednote}
+
+Trường không điều kiện thì đạt tới toàn bộ phân phối thực nghiệm $\rhohat_X$
+(Mệnh đề~\ref{ch01:prop-uncond}). Cả hai flow chính xác đều \emph{ghi nhớ} (memorise); chúng khác nhau
+ở phương sai có điều kiện của đầu ra: $0$ so với $\tr\Xhat$.
+
+Với trọng số nhãn \eqref{ch01:eq-labelweights}, Bổ đề~\ref{ch01:lem-mixture} đồng nhất $\vstar$ với
+vận tốc có điều kiện của coupling $I\sim p^{(h)}(y)$, $X_1=a_I$; các biên của coupling này giải
+phương trình liên tục của flow và tiến tới $\law(a_I)$. Đó là nội dung của định lý sau.
+
+\begin{theorem}[Luật điểm cuối dưới nhiễu nhãn; \lbl{thm:endpoint}]
+\label{ch01:thm-endpoint}
+\emph{Bối cảnh.} Cố định một nhãn truy vấn $y$.
+\begin{enumerate}[label=(\alph*),leftmargin=2em]
+\item \emph{(Luật.)} Với mọi $h>0$,
+  \begin{equation}
+  p_1^{(h)}(\cdot\mid y)=\sum_{i=1}^N p_i^{(h)}(y)\,\delta_{a_i}.
+  \label{ch01:eq-endpoint}
+  \end{equation}
+\item \emph{(Giới hạn băng thông ở $N$ cố định.)} Khi $h\to\infty$, $p_i^{(h)}(y)\to1/N$ và
+  $p_1^{(h)}(\cdot\mid y)\Rightarrow p_1^{\mathrm{unc}}$. Nếu $y$ có nhãn gần nhất duy nhất
+  $y^{i_\star}$, thì khi $h\to0$, $p_i^{(h)}(y)\to\ind\{i=i_\star\}$ và
+  $p_1^{(h)}(\cdot\mid y)\Rightarrow\delta_{a_{i_\star}}$.
+\item \emph{(Giá và sàn $W_2$.)} Với mọi $h>0$, và với $h=0$ tại $y=y^i$,
+  $\supp(p_1^{(h)}(\cdot\mid y))\subseteq\{a_1,\dots,a_N\}$. Do đó, nếu hậu nghiệm thật
+  $p(\cdot\mid y)$ không đặt khối lượng nào lên $\{a_1,\dots,a_N\}$, thì trong $[0,\infty]$
+  \begin{equation}
+  W_2^2\big(p_1^{(h)}(\cdot\mid y),\,p(\cdot\mid y)\big)\ \ge\
+  \int\dist\big(x,\{a_1,\dots,a_N\}\big)^2\,p(dx\mid y)\ >\ 0,
+  \label{ch01:eq-w2floor}
+  \end{equation}
+  và cận dưới này không phụ thuộc $h$. Cả hai vế hữu hạn khi và chỉ khi $p(\cdot\mid y)$ có mômen
+  bậc hai hữu hạn.
+\end{enumerate}
+\end{theorem}
+\paperref{A, Định lý \lbl{thm:endpoint}; (a) theo Wan và cộng sự 2025, Định lý 5.3}
+
+\paragraph{Giải thích các giả thiết của Định lý~\ref{ch01:thm-endpoint}.}
+\begin{itemize}[leftmargin=1.5em]
+\item $h>0$ trong (a): bảo đảm các trọng số $q_i^{(h)}$ trơn và dương (để dùng
+  Bổ đề~\ref{ch01:lem-wellposed}) và trường được định nghĩa tại mọi $y$. Ở $h=0$ ta chỉ có kết quả tại
+  nhãn huấn luyện, và đó là Sự kiện~\ref{ch01:fact-exact}(b)(iv).
+\item ``Nhãn gần nhất duy nhất'' trong (b): nếu hai nhãn cách $y$ bằng nhau, tỉ số trọng số của chúng
+  bằng $1$ với mọi $h$, nên giới hạn $h\to0$ chia khối lượng giữa các nhãn gần nhất (hiển nhiên từ
+  công thức), chứ không về một nguyên tử.
+\item ``Hậu nghiệm không có khối lượng trên các nguyên tử'' trong (c): cần cho dấu $>0$. Nếu chẳng
+  hạn $p(\cdot\mid y)=\delta_{a_1}$ thì vế phải bằng $0$.
+\item Mômen bậc hai: chỉ quyết định tính hữu hạn của hai vế, không ảnh hưởng tới bất đẳng thức.
+\end{itemize}
+
+\paragraph{Mômen của luật điểm cuối.} Kỳ vọng và hiệp phương sai của \eqref{ch01:eq-endpoint},
+\begin{equation}
+\bar x_h(y)=\sum_ip_i^{(h)}(y)\,a_i,\qquad
+\Covh(y)=\sum_ip_i^{(h)}(y)\,\bigl(a_i-\bar x_h(y)\bigr)\bigl(a_i-\bar x_h(y)\bigr)^\top,
+\label{ch01:eq-covh}
+\end{equation}
+tính được từ tập huấn luyện, và là mốc tham chiếu cho các mômen được sinh ra. Khớp các mômen này
+\emph{không} có nghĩa là khôi phục được hậu nghiệm. Nhiễu nhãn chỉ phân bổ lại trọng số trên các
+nguyên tử và không bao giờ kết thúc ngoài chúng, nên khớp $\tr\Covh$ với một phương sai hậu nghiệm
+là khớp một mômen bậc hai, không phải khớp hậu nghiệm. Sàn trong \eqref{ch01:eq-w2floor} là một phát
+biểu về \emph{giá}: nó là khoảng cách bình phương trung bình từ hậu nghiệm tới nguyên tử gần nhất;
+với các nguyên tử lấy từ một luật có mật độ dương, sàn này giảm khi $N$ tăng, thường cỡ $N^{-2/d}$
+với hậu nghiệm có mật độ dương trên một tập $d$ chiều (lý thuyết lượng tử hóa, Graf--Luschgy), và
+nó không nói gì về việc các trọng số $p_i^{(h)}$ khớp hậu nghiệm tốt đến đâu. Bài so sánh $\tr\Covh$
+với phương sai sinh ra bởi các mạng huấn luyện với nhiễu nhãn ở phần thực nghiệm.
+
+\begin{intuition}
+Định lý~\ref{ch01:thm-endpoint} nói: nhiễu nhãn \emph{chỉ đổi trọng số}. Một người kiểm toán có tập
+huấn luyện có thể tính, với mọi nhãn truy vấn $y$, chính xác ví dụ nào sẽ được trả về với xác suất
+bao nhiêu, \emph{mà không cần chạy ODE}: đó là softmax của $-|y-y^i|^2/2h^2$. Băng thông $h$ nội suy
+giữa ``tra bảng nhãn gần nhất'' ($h\to0$) và ``lấy mẫu đều tập huấn luyện'' ($h\to\infty$).
+\end{intuition}
+
+% =====================================================================
+\subsection{Trọng số hậu nghiệm dạng softmax và phép đổi thời gian}
+\label{ch01:sec-softmax}
+\paperref{A, mục \lbl{apx:intervention-notation}}
+
+Các chương sau làm việc gần như hoàn toàn trong một hệ tọa độ thời gian khác, nên ta chuẩn bị ngay
+bây giờ. Mọi thứ ở mục này là khai triển đại số các định nghĩa của bài.
+
+\subsubsection{Trọng số là một softmax}
+
+Bài đặt, với $t>0$,
+\begin{equation}
+\tau=-\log\eps,\qquad \alpha=\frac{\eps^2}{t},\qquad \beta=\frac1\alpha=\frac{t}{\eps^2},
+\qquad b_j(x,t)=x\cdot a_j-\frac t2|a_j|^2 .
+\label{ch01:eq-tau-beta}
+\end{equation}
+
+\begin{claim}
+\label{ch01:claim-softmax}
+$-|x-ta_j|^2/(2\eps^2)=-|x|^2/(2\eps^2)+\beta b_j$. Do đó với mọi vector xác suất $p$, các trọng số
+hậu nghiệm $q_{p,j}\propto p_j\,\src{j}$ (xem Bổ đề~\ref{ch01:lem-mixture}) và kỳ vọng của chúng là
+\begin{equation}
+q_{p,j}=\frac{p_je^{\beta b_j}}{\sum_\ell p_\ell e^{\beta b_\ell}},\qquad
+m_p=\sum_jq_{p,j}a_j,\qquad v_p=\frac{m_p-x}{\eps}.
+\label{ch01:eq-softmax}
+\end{equation}
+\end{claim}
+
+\begin{proof}
+\pfstep{Bước 1 (khai triển bình phương).}
+\[
+|x-ta_j|^2=|x|^2-2t\,x\cdot a_j+t^2|a_j|^2 .
+\]
+Chia cho $-2\eps^2$:
+\[
+-\frac{|x-ta_j|^2}{2\eps^2}=-\frac{|x|^2}{2\eps^2}+\frac{t}{\eps^2}\Bigl(x\cdot a_j-\frac t2|a_j|^2\Bigr)
+=-\frac{|x|^2}{2\eps^2}+\beta b_j .
+\]
+\pfstep{Bước 2 (hằng số chung triệt tiêu).} $\pi_0(z)=(2\pi)^{-d/2}e^{-|z|^2/2}$, nên
+\[
+\src{j}=(2\pi)^{-d/2}\,e^{-|x|^2/(2\eps^2)}\,e^{\beta b_j}.
+\]
+Thừa số $(2\pi)^{-d/2}e^{-|x|^2/(2\eps^2)}$ không phụ thuộc $j$, nên triệt tiêu giữa tử và mẫu của
+$q_{p,j}=p_j\src{j}/\sum_\ell p_\ell\src{\ell}$. Còn lại \eqref{ch01:eq-softmax}. Cuối cùng
+$\sum_jq_{p,j}(a_j-x)/\eps=(m_p-x)/\eps$ vì $\sum_jq_{p,j}=1$.
+\end{proof}
+
+Với $p=p^{(h)}(y)$, vì thừa số chuẩn hóa $\sum_jK_h(y-y^j)$ của trọng số nhãn cũng triệt tiêu, ta
+được đúng $q^{(h)}_i$ của \eqref{ch01:eq-kernel-field}. Như vậy:
+\[
+\boxed{\;q^{(h)}_i(x,t,y)=\frac{p_i^{(h)}(y)\,e^{\beta b_i(x,t)}}{\sum_jp_j^{(h)}(y)\,e^{\beta b_j(x,t)}},\qquad
+\vstar(x,t,y)=\frac{m_{p^{(h)}(y)}(x,t)-x}{\eps}.\;}
+\]
+
+\begin{intuition}
+$\beta=t/\eps^2$ đóng vai trò \emph{nghịch đảo nhiệt độ}: $\beta=0$ lúc $t=0$ và $\beta\to\infty$ khi
+$t\to1$. Lúc $t=0$, $q^{(h)}=p^{(h)}(y)$: vị trí chưa cho thông tin gì, hậu nghiệm bằng tiên nghiệm
+của nhãn. Khi $t$ tăng, điểm số tuyến tính $b_j$ (lớn khi $x$ ``gần'' $ta_j$) được khuếch đại bởi
+$\beta$, và softmax dần trở thành $\arg\max$: hậu nghiệm dồn về các nguyên tử gần nhất. Trường
+$\vstar$ luôn chỉ về \emph{kỳ vọng hậu nghiệm} $m$, một ``bộ khử nhiễu'' (denoiser) trong ngôn ngữ
+AI.
+\end{intuition}
+
+\subsubsection{Thời gian logarit}
+
+Đổi biến $t\mapsto\tau=-\log(1-t)$ là song ánh tăng, trơn từ $[0,1)$ lên $[0,\infty)$, với
+\[
+t=1-e^{-\tau},\qquad \frac{dt}{d\tau}=e^{-\tau}=\eps,\qquad \frac{d\eps}{d\tau}=-\eps,\qquad
+\beta(\tau)=\frac{1-e^{-\tau}}{e^{-2\tau}}=e^{2\tau}-e^{\tau}.
+\]
+Theo quy tắc dây chuyền, nếu $x$ giải $\frac{dx}{dt}=\frac{m-x}{\eps}$ thì
+\[
+\frac{dx}{d\tau}=\frac{dx}{dt}\,\frac{dt}{d\tau}=\frac{m-x}{\eps}\cdot\eps=m-x .
+\]
+Bài phát biểu: \emph{một trường $(m-x)/\eps$ trong thời gian $t$ trở thành $\dot x=m-x$ trong thời gian
+$\tau$}. Điểm kỳ dị $1/\eps$ ở $t=1$ được ``kéo giãn'' ra thành $\tau=\infty$; câu hỏi ``điểm cuối là
+gì'' thành câu hỏi ``nghiệm của $\dot x=m(x,\tau)-x$ hội tụ về đâu khi $\tau\to\infty$''. Đây là
+khuôn chung của mọi chương sau.
+
+\begin{addednote}
+\textbf{Điều kiện cứng trong thời gian $\tau$.} Với $m\equiv a_i$, phương trình
+$\frac{dx}{d\tau}=a_i-x$ là phương trình tuyến tính hệ số hằng, nghiệm
+$x(\tau)-a_i=e^{-\tau}(x_0-a_i)=\eps(x_0-a_i)$, khớp với
+Sự kiện~\ref{ch01:fact-exact}(b)(iii): hội tụ về $a_i$ với tốc độ mũ trong $\tau$, tức tuyến tính
+trong $\eps$.
+\end{addednote}
+
+\begin{example}[Tính tay một trọng số hậu nghiệm]
+\label{ch01:ex-handcalc}
+Lấy $d=1$, ba nguyên tử $a=(-1,0,2)$, điểm $x=0.5$ tại $t=0.5$. Khi đó $\eps=0.5$,
+$\beta=0.5/0.25=2$ và
+\[
+b_1=0.5\cdot(-1)-0.25\cdot1=-0.75,\qquad b_2=0,\qquad b_3=0.5\cdot2-0.25\cdot4=0 .
+\]
+Với tiên nghiệm đều (trường không điều kiện), $q\propto(e^{-1.5},1,1)$, tức
+$q\approx(0.1004,\,0.4498,\,0.4498)$, $m\approx0.7993$ và $v=(m-x)/\eps\approx0.5985$.
+\end{example}
+
+\begin{addednote}
+Các số trong Ví dụ~\ref{ch01:ex-handcalc} (và ví dụ ba nguyên tử ở mục~\ref{ch01:sec-example}) do
+người soạn chọn, không có trong bài; đã kiểm bằng Python theo hai cách: công thức softmax
+\eqref{ch01:eq-softmax} và công thức Gauss trực tiếp $q_j\propto\pi_0((x-ta_j)/\eps)$, cho cùng kết
+quả $q=(0.10037,0.44982,0.44982)$. Lưu ý $a_2=0$ và $a_3=2$ có cùng $b$ tại $(x,t)=(0.5,0.5)$: điểm
+$x=0.5=t\cdot1$ nằm đúng giữa $ta_2=0$ và $ta_3=1$.
+\end{addednote}
+
+\begin{exercise}
+(a) Chứng minh $\beta(\tau)=e^{2\tau}-e^\tau$ tăng ngặt trên $(0,\infty)$.
+(b) Chứng minh $q^{(h)}_i(x,0,y)=p_i^{(h)}(y)$ với mọi $x$.
+(c) Với $d=1$, hai nguyên tử $a_1<a_2$ và tiên nghiệm $p$, chứng minh
+$q_{p,2}=\bigl(1+\tfrac{p_1}{p_2}e^{-\beta(b_2-b_1)}\bigr)^{-1}$ với
+$b_2-b_1=(a_2-a_1)\bigl(x-\tfrac t2(a_1+a_2)\bigr)$, và suy ra khi $t\to1$ với $x$ cố định khác
+$\tfrac12(a_1+a_2)$, hậu nghiệm dồn về nguyên tử gần $x$ hơn.\\
+\emph{Gợi ý:} (b) $\beta=0$ khi $t=0$. (c) Chia tử và mẫu cho $p_2e^{\beta b_2}$.
+\end{exercise}
+
+% =====================================================================
+\subsection{Ba bổ đề}
+\label{ch01:sec-lemmas}
+\paperref{A, mục \lbl{apx:lemmas}}
+
+Ba bổ đề sau là ``đồ nghề'' của bài. Bổ đề~\ref{ch01:lem-cov} cho mật độ của $X_t$ khi biết nguyên
+tử; Bổ đề~\ref{ch01:lem-wellposed} cho biết mọi trường dạng ``trung bình có trọng số các mũi tên về
+nguyên tử'' đều có flow toàn cục trên $[0,1)$, và phương trình liên tục của nó có nghiệm duy nhất;
+Bổ đề~\ref{ch01:lem-mixture} đồng nhất trường như vậy với vận tốc có điều kiện của một coupling cụ
+thể. Ghép Bổ đề~\ref{ch01:lem-wellposed}(c) với Bổ đề~\ref{ch01:lem-mixture} là chìa khóa của
+Định lý~\ref{ch01:thm-endpoint}: luật của $X_t$ trong coupling \emph{chính là} ảnh của $\pi_0$ qua
+flow.
+
+\begin{intuition}
+Tại sao cần tính duy nhất của phương trình liên tục? Ta biết hai đường cong độ đo: (1) ảnh đẩy
+$(\Phi_t)_\#\pi_0$ của flow (thứ mô hình sinh ra), và (2) luật biên $\law(X_t)$ của một coupling
+mà ta hiểu rõ (nó tiến tới $\law(a_I)$). Cả hai đều giải cùng một phương trình liên tục với cùng dữ
+kiện đầu. Nếu nghiệm duy nhất thì chúng trùng nhau, và ta đọc được điểm cuối của flow từ coupling
+mà không cần giải ODE.
+\end{intuition}
+
+\subsubsection{Bổ đề đổi biến}
+
+\begin{lemma}[Đổi biến; \lbl{lem:cov}]
+\label{ch01:lem-cov}
+Khi biết $I=i$, ánh xạ $X_0\mapsto X_t=\eps X_0+ta_i$ là một song ánh affine của $\R^d$, và $X_t$ có
+mật độ
+\[
+p(x\mid I=i,t)=\eps^{-d}\src{i}>0 .
+\]
+Thừa số $\eps^{-d}$ không phụ thuộc $i$, nên nó triệt tiêu trong mọi hậu nghiệm theo $I$.
+\end{lemma}
+
+\begin{proof}
+\pfstep{Nhắc lại định lý chuẩn.} Nếu $Z$ có mật độ $f$ trên $\R^d$ và $T$ là một song ánh $C^1$ với
+nghịch đảo $C^1$, thì $T(Z)$ có mật độ $x\mapsto f(T^{-1}(x))\,|\det DT^{-1}(x)|$.
+
+\pfstep{Bước 1 (ánh xạ).} Khi biết $I=i$ (và $t$ cố định, $t<1$ nên $\eps>0$), $X_t=T_{i,t}(X_0)$ với
+$T_{i,t}(x_0)=\eps x_0+ta_i$. Đây là phép co giãn hệ số $\eps\neq0$ rồi tịnh tiến, nên là song ánh
+affine với
+\[
+T_{i,t}^{-1}(x)=\frac{x-ta_i}{\eps},\qquad DT_{i,t}^{-1}=\eps^{-1}I_d .
+\]
+\pfstep{Bước 2 (độc lập).} $X_0$ độc lập với $I$, nên khi biết $I=i$, $X_0$ vẫn có mật độ $\pi_0$.
+
+\pfstep{Bước 3 (áp dụng công thức).}
+\[
+p(x\mid I=i,t)=\pi_0\bigl(T_{i,t}^{-1}(x)\bigr)\,\bigl|\det DT_{i,t}^{-1}(x)\bigr|
+=\src{i}\,\Bigl|\det\Bigl(\frac{I_d}{\eps}\Bigr)\Bigr|=\eps^{-d}\src{i},
+\]
+vì định thức của $\eps^{-1}I_d$ là $\eps^{-d}$. Biểu thức dương vì $\pi_0>0$ khắp nơi. Thừa số
+$\eps^{-d}$ như nhau với mọi $i$.
+\end{proof}
+
+\subsubsection{Bổ đề đặt đúng}
+
+\begin{lemma}[Tính đặt đúng; \lbl{lem:wellposed}]
+\label{ch01:lem-wellposed}
+Cho $q_1,\dots,q_N:\R^d\times[0,1)\to[0,1]$ là các hàm $C^\infty$ với $\sum_iq_i\equiv1$, và đặt
+\[
+v(x,t)=\sum_iq_i(x,t)\,\frac{a_i-x}{\eps},\qquad M=\max_i|a_i| .
+\]
+Khi đó:
+\begin{enumerate}[label=(\alph*),leftmargin=2em]
+\item $v$ là $C^\infty$;
+\item với mọi $x_0$, phương trình $\dot x_t=v(x_t,t)$ có nghiệm duy nhất trên $[0,1)$, và
+  \[
+  |x_t|+M\le\frac{|x_0|+M}{\eps};
+  \]
+\item với mọi độ đo xác suất $\mu_0$, đường cong $\mu_t=(\Phi_t)_\#\mu_0$ (ảnh đẩy bởi flow
+  $\Phi_t$) là nghiệm \emph{duy nhất} liên tục hẹp của $\partial_t\mu_t+\nabla\!\cdot(v\mu_t)=0$ trên
+  $[0,1)$ với dữ kiện đầu $\mu_0$.
+\end{enumerate}
+\end{lemma}
+
+\paragraph{Các khái niệm dùng trong bổ đề.}
+\begin{itemize}[leftmargin=1.5em]
+\item $\Phi_{s,r}(x)$ là vị trí lúc $r$ của nghiệm đi qua $x$ lúc $s$; $\Phi_t=\Phi_{0,t}$.
+\item $(\Phi_t)_\#\mu_0$ là luật của $\Phi_t(Z)$ khi $Z\sim\mu_0$, tức
+  $\int\varphi\,d(\Phi_t)_\#\mu_0=\int\varphi\circ\Phi_t\,d\mu_0$.
+\item $(\mu_t)$ \emph{liên tục hẹp} (narrowly continuous) nếu $t\mapsto\int\varphi\,d\mu_t$ liên tục
+  với mọi $\varphi$ liên tục bị chặn.
+\item $(\mu_t)$ là \emph{nghiệm yếu} của phương trình liên tục nếu với mọi
+  $\varphi\in C_c^\infty(\R^d)$, $t\mapsto\int\varphi\,d\mu_t$ khả vi và
+  $\frac{d}{dt}\int\varphi\,d\mu_t=\int\nabla\varphi\cdot v(\cdot,t)\,d\mu_t$. (Đây là phương trình
+  $\partial_t\mu_t+\nabla\cdot(v\mu_t)=0$ sau khi nhân với $\varphi$ và tích phân từng phần.)
+\end{itemize}
+
+\paragraph{Mỗi giả thiết dùng để làm gì.} $q_i\ge0$ và $\sum q_i=1$ cho cận tăng trưởng tuyến tính
+$|v|\le(M+|x|)/\eps$, từ đó không có nổ (blow-up) trước $t=1$; tính trơn của $q_i$ cho tính Lipschitz
+địa phương, từ đó có nghiệm duy nhất. Hệ số $1/\eps$ làm cận nổ khi $t\to1$, nên bổ đề chỉ nói về
+$[0,1)$; điểm cuối được xử lý riêng (bằng coupling).
+
+\begin{proof}
+\pfstep{Thiết lập.} $\Phi_{s,r}$ là flow của $v$ từ thời điểm $s$ tới thời điểm $r$,
+$\Phi_t=\Phi_{0,t}$, và $\varphi\in C_c^\infty$ là một hàm thử.
+
+\pfstep{Bước 1 ($v$ là $C^\infty$; đây là (a)).} Các trọng số trơn theo giả thiết, và
+$(x,t)\mapsto(a_i-x)/\eps=(a_i-x)/(1-t)$ là $C^\infty$ trên $\R^d\times[0,1)$ vì mẫu số khác $0$.
+Tổng hữu hạn các tích hàm $C^\infty$ là $C^\infty$.
+
+\pfstep{Bước 2a (nghiệm địa phương).} Hàm $C^1$ thì Lipschitz địa phương (theo định lý giá trị
+trung bình trên mỗi tập compact lồi). Theo định lý Picard--Lindelöf, với mỗi $x_0$ tồn tại một
+nghiệm duy nhất trên một khoảng tối đại $[0,t^\ast)$, $t^\ast\le1$; và theo định lý kéo dài nghiệm,
+nếu $t^\ast<1$ thì $|x_t|\to\infty$ khi $t\uparrow t^\ast$ (Hartman, chương~II).
+
+\pfstep{Bước 2b (cận tăng trưởng).} Vì các trọng số không âm và có tổng bằng một, theo bất đẳng
+thức tam giác $|a_i-x|\le|a_i|+|x|\le M+|x|$,
+\[
+|v(x,t)|\le\sum_iq_i(x,t)\,\frac{|a_i|+|x|}{\eps}\le\frac{M+|x|}{\eps}.
+\]
+\pfstep{Bước 2c (Grönwall).} Đặt $g(t)=|x_t|+M$. Từ $x_t=x_0+\int_0^tv(x_s,s)\,ds$,
+\[
+g(t)\le|x_0|+M+\int_0^t|v(x_s,s)|\,ds\le g(0)+\int_0^t\frac{g(s)}{1-s}\,ds .
+\]
+Bất đẳng thức Grönwall dạng tích phân (nếu $g$ liên tục, không âm và $g(t)\le c+\int_0^tk(s)g(s)\,ds$
+với $k\ge0$, thì $g(t)\le c\exp\int_0^tk$) cho
+\[
+g(t)\le g(0)\exp\Bigl(\int_0^t\frac{ds}{1-s}\Bigr)=g(0)\exp\bigl(-\log(1-t)\bigr)=\frac{g(0)}{\eps}.
+\]
+Vậy $|x_t|+M\le(|x_0|+M)/\eps$. Vế phải hữu hạn với mọi $t<1$, nên nghiệm không nổ trước $t=1$; theo
+Bước 2a, $t^\ast=1$. Đây là (b).
+
+\pfstep{Bước 3 (ảnh đẩy là nghiệm yếu liên tục hẹp).} Cố định $t<1$. Theo định nghĩa ảnh đẩy,
+$\int\varphi\,d\mu_t=\int\varphi(\Phi_t(x))\,\mu_0(dx)$. Với mỗi $x$, $s\mapsto\varphi(\Phi_s(x))$ khả
+vi với đạo hàm $\nabla\varphi(\Phi_s(x))\cdot v(\Phi_s(x),s)$ (quy tắc dây chuyền). Đạo hàm này bằng
+$0$ trừ khi $\Phi_s(x)\in\supp\varphi$; trên tập compact $\supp\varphi\times[0,t]$, hàm liên tục $v$
+bị chặn, nên đạo hàm bị chặn đều theo $x$ và theo $s\in[0,t]$. Theo định lý đạo hàm dưới dấu tích
+phân (hội tụ trội cho các thương sai phân), ta được
+\[
+\frac{d}{dt}\int\varphi\,d\mu_t=\frac{d}{dt}\int\varphi(\Phi_t(x))\,\mu_0(dx)
+=\int\nabla\varphi(\Phi_t(x))\cdot v(\Phi_t(x),t)\,\mu_0(dx)=\int\nabla\varphi\cdot v\,d\mu_t .
+\]
+Tính liên tục hẹp: với $\varphi$ liên tục bị chặn, $t\mapsto\varphi(\Phi_t(x))$ liên tục với mỗi $x$,
+và bị chặn bởi $\|\varphi\|_\infty$, nên hội tụ trội cho tính liên tục của $t\mapsto\int\varphi\,d\mu_t$.
+
+\pfstep{Bước 4a (hàm thử đi ngược theo flow).} Cho $(\mu_t)_{t\le T}$, $T<1$, là một nghiệm liên tục
+hẹp bất kỳ với dữ kiện đầu $\mu_0$. Đặt
+\[
+\psi(x,s)=\varphi(\Phi_{s,T}(x)),\qquad s\in[0,T],
+\]
+tức là: đi theo flow từ $x$ lúc $s$ tới thời điểm $T$, rồi đánh giá $\varphi$.
+
+\pfstep{Bước 4b (flow ngược tồn tại).} Chạy lập luận Grönwall của Bước 2 ngược từ $T$: với $s\le T$,
+$g(s)=|x_s|+M$ thỏa $g(s)\le g(T)+\int_s^T g(r)/(1-r)\,dr$, nên
+\[
+|x_s|+M\le(|x_T|+M)\exp\Bigl(\int_s^T\frac{dr}{1-r}\Bigr)=(|x_T|+M)\,\frac{1-s}{1-T}\qquad\forall\,s\le T .
+\]
+Vậy nghiệm đi ngược từ mọi điểm lúc $T$ không nổ trên $[0,T]$, và $\Phi_{T,s}$ được định nghĩa với
+mọi $s\in[0,T]$.
+
+\pfstep{Bước 4c (tính chất của $\psi$).} Vì $v$ trơn, flow $\Phi_{s,T}(x)$ là $C^1$ theo $(x,s)$ (sự
+phụ thuộc trơn vào dữ kiện đầu), nên $\psi$ là $C^1$. Hơn nữa $\psi(\cdot,s)$ có giá trong tập compact
+$\Phi_{T,s}(\supp\varphi)$; theo cận của Bước 4b, các tập này nằm trong một quả cầu cố định khi
+$s\in[0,T]$.
+
+\pfstep{Bước 4d (phương trình vận chuyển).} Với mỗi $x$, hàm
+\[
+s\mapsto\psi(\Phi_{0,s}(x),s)=\varphi(\Phi_{s,T}(\Phi_{0,s}(x)))=\varphi(\Phi_{0,T}(x))
+\]
+là hằng số (tính chất nhóm của flow). Lấy đạo hàm theo $s$ bằng quy tắc dây chuyền:
+\[
+0=\partial_s\psi(\Phi_{0,s}(x),s)+v(\Phi_{0,s}(x),s)\cdot\nabla\psi(\Phi_{0,s}(x),s).
+\]
+Vì $\Phi_{0,s}$ là song ánh của $\R^d$, mọi điểm đều có dạng $\Phi_{0,s}(x)$, nên
+\[
+\partial_s\psi+v\cdot\nabla\psi=0,\qquad\psi(\cdot,T)=\varphi .
+\]
+\pfstep{Bước 4e (dạng yếu với hàm thử phụ thuộc thời gian).} Dạng yếu của phương trình liên tục mở
+rộng cho các hàm thử $C^1$ phụ thuộc thời gian có giá compact đều như $\psi$, bằng cách làm trơn theo
+thời gian (Ambrosio--Gigli--Savaré, chương~8): $\frac{d}{ds}\int\psi(\cdot,s)\,d\mu_s
+=\int(\partial_s\psi+v\cdot\nabla\psi)(\cdot,s)\,d\mu_s$. Do Bước 4d, vế phải bằng $0$:
+\[
+\frac{d}{ds}\int\psi(\cdot,s)\,d\mu_s=0 .
+\]
+\pfstep{Bước 4f (so sánh hai đầu).} Đánh giá tại $s=T$ và $s=0$:
+\[
+\int\varphi\,d\mu_T=\int\psi(\cdot,T)\,d\mu_T=\int\psi(\cdot,0)\,d\mu_0=\int\varphi\circ\Phi_{0,T}\,d\mu_0 .
+\]
+\pfstep{Kết luận.} Bước 1 và 2 là (a) và (b). Theo Bước 3, ảnh đẩy là một nghiệm; theo Bước 4, vì
+$\varphi\in C_c^\infty$ tùy ý (và $C_c^\infty$ xác định độ đo xác suất), mọi nghiệm đều thỏa
+$\mu_T=(\Phi_T)_\#\mu_0$, với mọi $T<1$. Đây là (c).
+\end{proof}
+
+\begin{addednote}
+Ý tưởng của Bước 4 là \emph{đối ngẫu}: phương trình liên tục (cho độ đo, đi xuôi) là đối ngẫu của
+phương trình vận chuyển (cho hàm, đi ngược). Hàm $\psi$ là ``giá trị tương lai'' của $\varphi$; nó
+được bảo toàn dọc mọi nghiệm của phương trình liên tục, nên $\int\varphi\,d\mu_T$ bị xác định bởi
+$\mu_0$. Đây là kỹ thuật chuẩn (phương pháp đặc trưng), áp dụng được vì trường Lipschitz địa phương
+và không có nổ.
+\end{addednote}
+
+\subsubsection{Bổ đề coupling hỗn hợp tương đương}
+
+\begin{lemma}[Coupling hỗn hợp tương đương; \lbl{lem:mixture-coupling}]
+\label{ch01:lem-mixture}
+Cố định một vector xác suất $p$ và lấy $I\sim p$, $X_0\sim\pi_0$ độc lập, $X_1=a_I$ và
+$X_t=\eps X_0+tX_1$. Khi đó
+\begin{gather*}
+\Pr(I=i\mid X_t=x,t)\propto p_i\,\src{i},\\
+\E[X_1-X_0\mid X_t=x,t]=\sum_i\Pr(I=i\mid X_t=x,t)\,\frac{a_i-x}{\eps}.
+\end{gather*}
+Với $p=p^{(h)}(y)$, đây là $\vstar(x,t,y)$ của \eqref{ch01:eq-kernel-field}.
+\end{lemma}
+
+\begin{intuition}
+Bổ đề nói: trường chính xác dưới nhiễu nhãn tại truy vấn $y$ \emph{giống hệt} trường chính xác không
+điều kiện của một bài toán khác, trong đó dữ liệu là các nguyên tử nhưng được lấy với trọng số
+$p^{(h)}(y)$ thay vì đều. Nhãn chỉ còn đóng vai trò một tiên nghiệm trên các nguyên tử.
+\end{intuition}
+
+\begin{proof}
+\pfstep{Bước 1 (hậu nghiệm theo $I$).} Theo quy tắc Bayes cho một biến rời rạc $I$ và một biến có
+mật độ $X_t$, rồi dùng Bổ đề~\ref{ch01:lem-cov} (trong đó thừa số $\eps^{-d}$ triệt tiêu),
+\[
+\Pr(I=i\mid X_t=x,t)=\frac{p_i\,p(x\mid I=i,t)}{\sum_jp_j\,p(x\mid I=j,t)}
+=\frac{p_i\,\eps^{-d}\src{i}}{\sum_jp_j\,\eps^{-d}\src{j}}
+=\frac{p_i\,\src{i}}{\sum_jp_j\,\src{j}} .
+\]
+\pfstep{Bước 2 ($X_1-X_0=(a_i-x)/\eps$ trên $\{I=i,\ X_t=x\}$).} Trên biến cố này $X_1=a_i$, và từ
+$x=\eps X_0+ta_i$ ta có $X_0=(x-ta_i)/\eps$. Do đó
+\[
+X_1-X_0=a_i-\frac{x-ta_i}{\eps}=\frac{\eps a_i-x+ta_i}{\eps}=\frac{a_i-x}{\eps},
+\]
+vì $\eps+t=1$.
+
+\pfstep{Bước 3 (vận tốc có điều kiện).} Điều kiện hóa theo $I$ (công thức kỳ vọng toàn phần cho một
+phân hoạch hữu hạn) và dùng Bước 2, trong đó $X_1-X_0$ là hằng số trên biến cố:
+\begin{align*}
+\E[X_1-X_0\mid X_t=x,t]
+&=\sum_i\Pr(I=i\mid X_t=x,t)\,\E[X_1-X_0\mid I=i,X_t=x,t]\\
+&=\sum_i\Pr(I=i\mid X_t=x,t)\,\frac{a_i-x}{\eps}.
+\end{align*}
+\pfstep{Bước 4 (trường hợp $p=p^{(h)}(y)$).} Khi $p_i=K_h(y-y^i)/\sum_jK_h(y-y^j)$, mẫu số
+$\sum_jK_h(y-y^j)$ xuất hiện ở cả tử và mẫu của Bước 1 và triệt tiêu, nên hậu nghiệm là
+\[
+\frac{\src{i}\KK{i}}{\sum_j\src{j}\KK{j}}=q^{(h)}_i(x,t,y).
+\]
+Theo Bước 3, vận tốc có điều kiện là $\vstar(x,t,y)$ của \eqref{ch01:eq-kernel-field}.
+\end{proof}
+
+\begin{exercise}
+(a) Kiểm tra trực tiếp cận của Bổ đề~\ref{ch01:lem-wellposed}(b) cho nghiệm
+$x_t=\eps x_0+ta_i$ của trường điều kiện cứng.
+(b) Trong Bổ đề~\ref{ch01:lem-mixture}, giả sử $p_1=0$. Chứng minh $\Pr(I=1\mid X_t=x,t)=0$ với mọi
+$x$, tức các nguyên tử có tiên nghiệm bằng $0$ không bao giờ ``kéo'' quỹ đạo.
+(c) Với $d=1$, $N=1$, viết rõ $\Phi_{s,r}(x)$ của trường $(a-x)/\eps$ và kiểm tra trực tiếp phương
+trình vận chuyển $\partial_s\psi+v\,\partial_x\psi=0$ cho $\psi(x,s)=\varphi(\Phi_{s,T}(x))$.\\
+\emph{Gợi ý:} (a) $|\eps x_0+ta_i|+M\le\eps|x_0|+2M$ và $\eps\le1$. (c)
+$\Phi_{s,r}(x)=a+\frac{1-r}{1-s}(x-a)$.
+\end{exercise}
+
+% =====================================================================
+\subsection{Điều kiện cứng}
+\label{ch01:sec-hard}
+\paperref{A, mục \lbl{apx:pf-hard}}
+
+\subsubsection{Chứng minh phần chiếu $L^2$}
+
+\begin{proof}[Chứng minh Sự kiện~\ref{ch01:fact-exact}(a)]
+\pfstep{Thiết lập.} $\mathcal G=\sigma(X_t,t,\widetilde Y)$, $m=\E[U\mid\mathcal G]$, và
+$v=v(X_t,t,\widetilde Y)$.
+
+\pfstep{Bước 1 (mọi số hạng đều bình phương khả tích).} $X_1$ bị chặn (nhận hữu hạn giá trị) và $X_0$
+là Gauss, nên $\E|U|^2\le2\E|X_1|^2+2\E|X_0|^2<\infty$. Bất đẳng thức Jensen cho kỳ vọng có điều kiện
+cho $\E|m|^2\le\E|U|^2<\infty$. Trường $v$ đo được theo $\mathcal G$ và bình phương khả tích theo giả
+thiết.
+
+\pfstep{Bước 2 (khai triển bình phương).} Viết $U-v=(U-m)+(m-v)$:
+\[
+L_h(v)=\E|U-m|^2+\E|m-v|^2+2\,\E\langle U-m,\,m-v\rangle .
+\]
+Số hạng chéo khả tích theo Cauchy--Schwarz:
+$\E|\langle U-m,m-v\rangle|\le(\E|U-m|^2)^{1/2}(\E|m-v|^2)^{1/2}<\infty$ (Bước 1).
+
+\pfstep{Bước 3 (tháp kỳ vọng).} Theo tính chất tháp $\E[\cdot]=\E[\E[\cdot\mid\mathcal G]]$:
+\begin{itemize}[leftmargin=1.5em]
+\item $\E|U-m|^2=\E\bigl[\E[|U-m|^2\mid\mathcal G]\bigr]=\E[\Var(U\mid\mathcal G)]$, vì
+  $\E[|U-m|^2\mid\mathcal G]$ chính là phương sai toàn phần có điều kiện;
+\item $\E\langle U-m,m-v\rangle=\E\langle\E[U-m\mid\mathcal G],\,m-v\rangle$, vì $m-v$ đo được theo
+  $\mathcal G$ nên được rút ra khỏi kỳ vọng có điều kiện; và $\E[U-m\mid\mathcal G]=m-m=0$.
+\end{itemize}
+Do đó
+\[
+L_h(v)=\E\bigl[\Var(U\mid\mathcal G)\bigr]+\E|v-m|^2 .
+\]
+\pfstep{Kết luận.} Số hạng thứ nhất không phụ thuộc $v$, còn số hạng thứ hai $\ge0$ và bằng $0$ khi
+và chỉ khi $v=m$ hầu chắc chắn. Vậy $L_h$ đạt cực tiểu đúng khi $v=m$ hầu khắp nơi, với giá trị
+nhỏ nhất $\E[\Var(U\mid\mathcal G)]$.
+\end{proof}
+
+\begin{remark}
+Phép phân tích \eqref{ch01:eq-projection} là \emph{định lý Pythagoras} trong $L^2$: $m$ là hình chiếu
+trực giao của $U$ lên không gian con các biến $\mathcal G$-đo được, $U-m$ vuông góc với không gian ấy,
+và $v-m$ nằm trong nó. Đại lượng $\inf L_h=\E[\Var(U\mid\mathcal G)]$ là phần ``không thể học'' của
+hàm mất mát. Bài dùng phiên bản liên tục của $m$ theo Nhận xét~\ref{ch01:rem-version}.
+\end{remark}
+
+\subsubsection{Chứng minh phần điều kiện cứng}
+
+\begin{intuition}
+Ở $h=0$, nhãn tiết lộ $I$. Khi đã biết $I=i$ và vị trí $x$ lúc $t$, không còn gì ngẫu nhiên: $X_0$
+bị xác định, nên vận tốc mục tiêu là tất định và hàm mất mát có thể bằng $0$. Trường
+$(a_i-x)/\eps$ có một tính chất đẹp: tỉ số $(x_t-a_i)/\eps$ là hằng số dọc quỹ đạo, nên mỗi quỹ đạo
+là \emph{đoạn thẳng} nối $x_0$ tới $a_i$, đi với vận tốc đều. Mọi điểm nhiễu đều về $a_i$: mô hình
+sao chép ví dụ huấn luyện (Hình~\ref{ch01:fig-hard}).
+\end{intuition}
+
+\begin{proof}[Chứng minh Sự kiện~\ref{ch01:fact-exact}(b)]
+\pfstep{Thiết lập.} Theo Giả thiết~\ref{ch01:as-standing}(iii), biến cố $\{Y=y^i\}$ bằng $\{I=i\}$:
+nếu $Y=y^i$ thì $y^I=y^i$, và vì các nhãn phân biệt nên $I=i$; chiều ngược lại hiển nhiên.
+
+\pfstep{Bước 1 ($U$ là một hàm của $(X_t,t,Y)$; cho (i) và (ii)).} Trên $\{I=i\}$, khi $X_t=x$,
+Bổ đề~\ref{ch01:lem-cov} (song ánh affine) cho $X_0=(x-ta_i)/\eps$. Do đó
+\[
+U=a_i-X_0=a_i-\frac{x-ta_i}{\eps}=\frac{a_i-x}{\eps},
+\]
+và vì thế
+\[
+v_0^\star(x,t,y^i)=\E[U\mid X_t=x,t,Y=y^i]=\frac{a_i-x}{\eps},
+\]
+đây là (i). Khi đó $U=v_0^\star(X_t,t,Y)$ hầu chắc chắn, nên $L_0(v_0^\star)=\E|U-v_0^\star|^2=0$; vì
+$L_0\ge0$, ta có (ii).
+
+\pfstep{Bước 2 (quỹ đạo tường minh; đây là (iii)).} Với mỗi $T<1$, trường $(a_i-x)/\eps$ Lipschitz
+theo $x$ với hằng số $1/(1-T)$ trên $[0,T]$, nên nghiệm duy nhất (Picard--Lindelöf). Dọc nghiệm,
+dùng quy tắc thương và $\dot\eps=-1$:
+\[
+\frac{d}{dt}\,\frac{x_t-a_i}{\eps}=\frac{\dot x_t}{\eps}-\frac{(x_t-a_i)\dot\eps}{\eps^2}
+=\frac{\dot x_t}{\eps}+\frac{x_t-a_i}{\eps^2}
+=\frac{a_i-x_t}{\eps^2}+\frac{x_t-a_i}{\eps^2}=0 .
+\]
+Vậy $(x_t-a_i)/\eps$ bằng giá trị của nó lúc $t=0$ (khi $\eps=1$), tức $x_0-a_i$:
+\[
+x_t=\eps x_0+ta_i,\qquad |x_t-a_i|=\eps|x_0-a_i|\to0\quad\forall\,x_0 .
+\]
+(Kiểm tra: $x_t-a_i=\eps x_0+ta_i-a_i=\eps x_0-\eps a_i$.)
+
+\pfstep{Bước 3 (luật điểm cuối; đây là (iv)).} Theo Bước 2, biên lúc $t$ của flow xuất phát từ
+$\pi_0$ là luật của $\eps X_0+ta_i$ với $X_0\sim\pi_0$, tức $\N(ta_i,\eps^2I_d)$. Với $\varphi$ liên
+tục bị chặn, $\varphi(\eps X_0+ta_i)\to\varphi(a_i)$ hầu chắc chắn và bị chặn bởi $\|\varphi\|_\infty$,
+nên theo hội tụ trội $\E\varphi(\eps X_0+ta_i)\to\varphi(a_i)$: luật hội tụ yếu về $\delta_{a_i}$ khi
+$t\uparrow1$. Hiệp phương sai của $\delta_{a_i}$ bằng $0$.
+\end{proof}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.62\textwidth,height=5.2cm,xmin=0,xmax=1,ymin=-2.6,ymax=2.6,
+  xlabel={$t$},ylabel={$x_t$},axis lines=left,tick label style={font=\small},
+  label style={font=\small}]
+\addplot[gray,dashed,domain=0:1] {0};
+\foreach \xz in {-2.4,-1.6,-0.8,0.8,1.6,2.4}{
+  \addplot[exact,thick,domain=0:1,samples=2] {(1-x)*\xz};
+}
+\addplot[net,very thick,domain=0:1,samples=2] {(1-x)*(-2.4)+x*2};
+\addplot[net,very thick,domain=0:1,samples=2] {(1-x)*(1.6)+x*2};
+\end{axis}
+\end{tikzpicture}
+\caption{Điều kiện cứng trong một chiều (Sự kiện~\ref{ch01:fact-exact}(b)(iii)): quỹ đạo
+$x_t=\eps x_0+ta_i$ là đoạn thẳng. Màu xanh: nhãn của nguyên tử $a_i=0$, sáu điểm xuất phát; màu cam:
+nhãn của nguyên tử $a_i=2$, hai điểm xuất phát. Mọi quỹ đạo tới đúng nguyên tử của nhãn lúc $t=1$.}
+\label{ch01:fig-hard}
+\end{figure}
+
+\subsubsection{Trường không điều kiện}
+
+\begin{proposition}[Điểm cuối không điều kiện; \lbl{prop:uncond}]
+\label{ch01:prop-uncond}
+Cực tiểu không điều kiện là
+\[
+v_{\mathrm{unc}}^\star(x,t)=\sum_iq_i(x,t)\,\frac{a_i-x}{\eps},\qquad q_i\propto\src{i},
+\]
+và $p_1^{\mathrm{unc}}=\rhohat_X$. Hàm mất mát của nó dương khi có hai nguyên tử khác nhau.
+\end{proposition}
+\paperref{A, Mệnh đề \lbl{prop:uncond}}
+
+\begin{proof}
+\pfstep{Thiết lập.} Khi biết $X_t=x$, đặt $u_i=(a_i-x)/\eps$ và $\bar u=\sum_jq_ju_j$.
+
+\pfstep{Bước 1 (cực tiểu).} Hàm mục tiêu không điều kiện là \eqref{ch01:eq-objective} bỏ nhãn, và
+Sự kiện~\ref{ch01:fact-exact}(a) áp dụng nguyên văn với $\mathcal G=\sigma(X_t,t)$. Cực tiểu
+$\E[U\mid X_t=x,t]$ được cho bởi Bổ đề~\ref{ch01:lem-mixture} với $p$ đều ($p_i=1/N$), cho trọng số
+$q_i\propto N^{-1}\src{i}\propto\src{i}$.
+
+\pfstep{Bước 2 (luật điểm cuối).} Luật điểm cuối suy ra như trong chứng minh
+Định lý~\ref{ch01:thm-endpoint}(a) (mục~\ref{ch01:sec-label}) với $p^{(h)}(y)$ thay bằng vector đều,
+nên
+\[
+p_1^{\mathrm{unc}}=N^{-1}\sum_i\delta_{a_i}=\rhohat_X .
+\]
+\pfstep{Bước 3 (mất mát dương).} Khi biết $X_t=x$, theo Bổ đề~\ref{ch01:lem-mixture} (Bước 1--2),
+$U$ nhận giá trị $u_i$ với xác suất $q_i>0$ (dương vì $\pi_0>0$). Do đó
+\[
+\Var(U\mid X_t=x,t)=\sum_iq_i\,|u_i-\bar u|^2 ,
+\]
+một tổng các số hạng không âm với hệ số dương; nó bằng $0$ chỉ khi mọi $u_i$ bằng nhau, tức (nhân
+với $\eps$ và cộng $x$) chỉ khi mọi nguyên tử trùng nhau. Khi có hai nguyên tử khác nhau, phương sai
+có điều kiện dương với mọi $(x,t)$.
+
+\pfstep{Kết luận.} Bước 1 và 2 cho cực tiểu và $p_1^{\mathrm{unc}}$. Theo Bước 3,
+Sự kiện~\ref{ch01:fact-exact}(a) cho mất mát nhỏ nhất dương $\E[\Var(U\mid X_t,t)]$ (kỳ vọng của một
+hàm dương khắp nơi).
+\end{proof}
+
+\begin{remark}
+So sánh: điều kiện cứng có mất mát $0$ và phương sai có điều kiện của đầu ra bằng $0$; trường không
+điều kiện có mất mát dương nhưng đầu ra có phương sai $\tr\Xhat$ (của $\rhohat_X$). Cả hai đều
+\emph{ghi nhớ}: đầu ra luôn là một ví dụ huấn luyện.
+\end{remark}
+
+\begin{addednote}
+Với dữ liệu của Ví dụ~\ref{ch01:ex-handcalc} (tiên nghiệm đều, $x=0.5$, $t=0.5$):
+$u=(a-x)/\eps=(-3,-1,3)$, $q\approx(0.1004,0.4498,0.4498)$, và
+$\Var(U\mid X_t=x,t)=\sum_iq_iu_i^2-(\sum_iq_iu_i)^2\approx5.043$. Đã kiểm bằng Python.
+\end{addednote}
+
+\begin{exercise}
+(a) Với hai nguyên tử, chứng minh $\Var(U\mid X_t=x,t)=q_1q_2\,|a_1-a_2|^2/\eps^2$.
+(b) Giải thích vì sao ở $h=0$ ta không thể nói về trường tại một nhãn $y\notin\{y^1,\dots,y^N\}$.
+(c) Tính $L_0(v)$ cho trường $v\equiv0$ trong ví dụ một chiều với $N=1$, $a_1=0$.\\
+\emph{Gợi ý:} (a) phương sai của biến hai giá trị. (c) $U=-X_0$, nên $L_0(0)=\E X_0^2=1$.
+\end{exercise}
+
+% =====================================================================
+\subsection{Nhiễu nhãn}
+\label{ch01:sec-label}
+\paperref{A, mục \lbl{apx:pf-kernel}}
+
+\subsubsection{Công thức trường}
+
+\begin{proof}[Chứng minh Sự kiện~\ref{ch01:fact-exact}(c)]
+\pfstep{Bước 1 (hậu nghiệm theo $I$ là $q^{(h)}$).} Khi biết $I=i$, hai biến $X_t=\eps X_0+ta_i$ và
+$\widetilde Y=y^i+h\omega$ độc lập (vì $X_0\perp\omega$), với mật độ của Bổ đề~\ref{ch01:lem-cov} và
+mật độ $K_h(\cdot-y^i)$ của $\N(y^i,h^2I_k)$. Mật độ chung có điều kiện là tích hai mật độ. Vì
+$\Pr(I=i)=1/N$, quy tắc Bayes cho
+\[
+\Pr(I=i\mid X_t=x,t,\widetilde Y=y)
+=\frac{N^{-1}\eps^{-d}\src{i}\,\KK{i}}{\sum_jN^{-1}\eps^{-d}\src{j}\,\KK{j}}
+=q^{(h)}_i(x,t,y),
+\]
+sau khi triệt tiêu $N^{-1}\eps^{-d}$.
+
+\pfstep{Bước 2 (kỳ vọng có điều kiện của $U$).} Trên $\{I=i,\ X_t=x\}$ ta có $U=(a_i-x)/\eps$, như
+Bước 2 của chứng minh Bổ đề~\ref{ch01:lem-mixture}; điều kiện hóa thêm theo $\widetilde Y$ không đổi
+giá trị này. Do đó, theo Bước 1 và công thức kỳ vọng toàn phần theo $I$,
+\[
+\E[U\mid X_t=x,t,\widetilde Y=y]
+=\sum_i\Pr(I=i\mid X_t=x,t,\widetilde Y=y)\,\frac{a_i-x}{\eps}
+=\sum_iq^{(h)}_i(x,t,y)\,\frac{a_i-x}{\eps}.
+\]
+\pfstep{Kết luận.} Sự kiện~\ref{ch01:fact-exact}(a) đồng nhất kỳ vọng có điều kiện này với cực tiểu,
+và đó là \eqref{ch01:eq-kernel-field}.
+\end{proof}
+
+\begin{remark}[Nadaraya--Watson]
+Kỳ vọng hậu nghiệm $m=\sum_iq^{(h)}_ia_i$ là một ước lượng hồi quy Nadaraya--Watson: trung bình có
+trọng số các ``đáp án'' $a_i$, với trọng số là tích của hai nhân, một nhân Gauss trong không gian
+$x$ (độ rộng $\eps$, quanh $ta_i$) và một nhân Gauss trong không gian nhãn (độ rộng $h$).
+\end{remark}
+
+\subsubsection{Luật điểm cuối}
+
+\begin{proof}[Chứng minh Định lý~\ref{ch01:thm-endpoint}(a)]
+\pfstep{Thiết lập.} $\Phi_t$ là flow của $\vstar(\cdot,\cdot,y)$, đặt đúng theo
+Bổ đề~\ref{ch01:lem-wellposed} vì các trọng số $q^{(h)}_i$ trơn, dương và có tổng một (tử và mẫu của
+$q^{(h)}_i$ là các hàm trơn của $(x,t)$ trên $\R^d\times[0,1)$, mẫu dương). $(I,X_0,X_1,X_t)$ là
+coupling của Bổ đề~\ref{ch01:lem-mixture} với $p=p^{(h)}(y)$, trong đó thời gian $t$ là \emph{tất
+định} (không lấy mẫu), và $p_t=\law(X_t)$.
+
+\pfstep{Bước 1 ($p_t$ giải phương trình liên tục của $\vstar(\cdot,\cdot,y)$).} Với
+$\varphi\in C_c^\infty$, $t\mapsto\varphi(X_t)$ khả vi với
+$\frac{d}{dt}\varphi(X_t)=\langle\nabla\varphi(X_t),X_1-X_0\rangle$ (vì $\frac{d}{dt}X_t=X_1-X_0$).
+Đạo hàm này bị trội bởi biến khả tích $\|\nabla\varphi\|_\infty(|X_0|+|X_1|)$, không phụ thuộc $t$,
+nên ta đạo hàm được dưới dấu kỳ vọng (hội tụ trội áp dụng cho thương sai phân, qua định lý giá trị
+trung bình). Do đó
+\begin{align*}
+\frac{d}{dt}\E\varphi(X_t)
+&=\E\langle\nabla\varphi(X_t),\,X_1-X_0\rangle
+=\E\bigl\langle\nabla\varphi(X_t),\,\E[X_1-X_0\mid X_t]\bigr\rangle
+=\E\langle\nabla\varphi(X_t),\,\vstar(X_t,t,y)\rangle ,
+\end{align*}
+trong đó đẳng thức thứ hai là tính chất tháp ($\nabla\varphi(X_t)$ đo được theo $\sigma(X_t)$) và
+đẳng thức thứ ba là Bổ đề~\ref{ch01:lem-mixture}. Vế phải là $\int\nabla\varphi\cdot\vstar\,dp_t$.
+Vậy $(p_t)$ là một nghiệm yếu với $p_0=\law(X_0)=\pi_0$; nó liên tục hẹp vì $t\mapsto X_t$ liên tục
+(và hội tụ trội cho $\varphi$ liên tục bị chặn).
+
+\pfstep{Bước 2 ($p_t=(\Phi_t)_\#\pi_0$).} Theo Bước 1 và tính duy nhất của
+Bổ đề~\ref{ch01:lem-wellposed}(c), $p_t=(\Phi_t)_\#\pi_0$ với mọi $t<1$.
+
+\pfstep{Bước 3 (giới hạn $t\uparrow1$).} $X_t=\eps X_0+ta_I\to a_I$ hầu chắc chắn khi $t\uparrow1$. Với
+$\varphi$ liên tục bị chặn, Bước 2 và hội tụ trội (cận $\|\varphi\|_\infty$) cho
+\[
+\int\varphi\,d(\Phi_t)_\#\pi_0=\E\varphi(X_t)\longrightarrow\E\varphi(a_I)
+=\sum_ip_i^{(h)}(y)\,\varphi(a_i).
+\]
+\pfstep{Kết luận.} Theo Bước 3, $(\Phi_t)_\#\pi_0$ hội tụ yếu về $\sum_ip_i^{(h)}(y)\delta_{a_i}$, chính
+là \eqref{ch01:eq-endpoint}.
+\end{proof}
+
+\begin{addednote}
+\textbf{Điều Định lý~\ref{ch01:thm-endpoint}(a) không nói.} Định lý khẳng định về \emph{luật} điểm
+cuối của $(\Phi_t)_\#\pi_0$; nó được chứng minh hoàn toàn qua coupling, không theo dõi từng quỹ đạo.
+Việc mỗi quỹ đạo riêng lẻ hội tụ về một nguyên tử, và \emph{nguyên tử nào}, là chủ đề của các chương
+sau (khuôn hai bước trong thời gian $\tau$). Ví dụ ở mục~\ref{ch01:sec-example} minh họa bằng số.
+\end{addednote}
+
+\begin{proof}[Chứng minh Định lý~\ref{ch01:thm-endpoint}(b)]
+\pfstep{Thiết lập.} Hằng số chuẩn hóa $(2\pi h^2)^{-k/2}$ của $K_h$ triệt tiêu trong trọng số nhãn,
+nên
+\[
+p_i^{(h)}(y)=\frac{\exp\bigl(-|y-y^i|^2/2h^2\bigr)}{\sum_j\exp\bigl(-|y-y^j|^2/2h^2\bigr)} .
+\]
+\pfstep{Bước 1 ($h\to\infty$).} Mỗi số mũ $-|y-y^j|^2/2h^2\to0$ nên mỗi hàm mũ tiến tới $1$; tử tiến
+tới $1$, mẫu tới $N$, nên $p_i^{(h)}(y)\to1/N$. Theo Định lý~\ref{ch01:thm-endpoint}(a),
+$p_1^{(h)}(\cdot\mid y)=\sum_ip_i^{(h)}(y)\delta_{a_i}$ có các nguyên tử cố định và trọng số hội tụ. Do
+đó với $\varphi$ liên tục bị chặn,
+\[
+\int\varphi\,dp_1^{(h)}(\cdot\mid y)=\sum_ip_i^{(h)}(y)\varphi(a_i)\to N^{-1}\sum_i\varphi(a_i)
+\]
+(tổng hữu hạn các giới hạn), tức $p_1^{(h)}(\cdot\mid y)\Rightarrow\rhohat_X=p_1^{\mathrm{unc}}$ theo
+Mệnh đề~\ref{ch01:prop-uncond}.
+
+\pfstep{Bước 2 ($h\to0$).} Lấy $i\ne i_\star$ và đặt
+\[
+g_i=|y-y^i|^2-|y-y^{i_\star}|^2>0,
+\]
+dương vì $y^{i_\star}$ là nhãn gần nhất duy nhất. Vì $p_{i_\star}^{(h)}(y)\le1$,
+\[
+p_i^{(h)}(y)\le\frac{p_i^{(h)}(y)}{p_{i_\star}^{(h)}(y)}
+=\frac{K_h(y-y^i)}{K_h(y-y^{i_\star})}=\exp\Bigl(-\frac{g_i}{2h^2}\Bigr)\longrightarrow0,
+\]
+và $p_{i_\star}^{(h)}(y)=1-\sum_{i\ne i_\star}p_i^{(h)}(y)\to1$. Như ở Bước 1,
+Định lý~\ref{ch01:thm-endpoint}(a) cho $p_1^{(h)}(\cdot\mid y)\Rightarrow\delta_{a_{i_\star}}$.
+\end{proof}
+
+\begin{proof}[Chứng minh Định lý~\ref{ch01:thm-endpoint}(c)]
+\pfstep{Thiết lập.} $\mathcal X=\{a_1,\dots,a_N\}$, $M=\max_i|a_i|$, và $(X,X')$ là một coupling bất
+kỳ của $p_1^{(h)}(\cdot\mid y)$ và $p(\cdot\mid y)$ (tức một cặp biến ngẫu nhiên với các luật biên
+đó). Nhắc lại $W_2^2(\mu,\nu)=\inf_{(X,X')}\E|X-X'|^2$, infimum lấy trên mọi coupling.
+
+\pfstep{Bước 1 (giá).} Theo Định lý~\ref{ch01:thm-endpoint}(a) với $h>0$ và
+Sự kiện~\ref{ch01:fact-exact}(b)(iv) với $h=0$, $\supp p_1^{(h)}(\cdot\mid y)\subseteq\mathcal X$.
+
+\pfstep{Bước 2 (sàn).} Theo Bước 1, $X\in\mathcal X$ hầu chắc chắn, nên
+$|X-X'|\ge\min_{a\in\mathcal X}|a-X'|=\dist(X',\mathcal X)$. Do đó, cho phép giá trị $+\infty$,
+\[
+\E|X-X'|^2\ \ge\ \E\dist(X',\mathcal X)^2\ =\ \int\dist(x,\mathcal X)^2\,p(dx\mid y),
+\]
+đẳng thức cuối vì $X'\sim p(\cdot\mid y)$. Vế phải không phụ thuộc coupling, nên lấy infimum theo
+coupling ta được \eqref{ch01:eq-w2floor}; vế phải không chứa $h$.
+
+\pfstep{Bước 3 (sàn dương).} $\dist(x,\mathcal X)>0$ với $x\notin\mathcal X$ ($\mathcal X$ hữu hạn nên
+đóng), và $\mathcal X$ có độ đo $0$ dưới $p(\cdot\mid y)$, nên hàm dưới dấu tích phân dương
+$p(\cdot\mid y)$-hầu khắp nơi. Tích phân của một hàm dương hầu khắp nơi theo một độ đo xác suất là
+dương.
+
+\pfstep{Bước 4 (tính hữu hạn).} Bất đẳng thức tam giác cho $|x|-M\le|x-a_i|\le|x|+M$ với mọi $i$. Do
+đó
+\[
+\bigl((|x|-M)_+\bigr)^2\ \le\ \dist(x,\mathcal X)^2\ \le\ (|x|+M)^2 ,
+\]
+và vì $((|x|-M)_+)^2\ge\tfrac12|x|^2-M^2$, vế phải của \eqref{ch01:eq-w2floor} hữu hạn khi và chỉ khi
+$p(\cdot\mid y)$ có mômen bậc hai hữu hạn. Khi đó coupling tích (độc lập) chặn vế trái bởi
+$2M^2+2\int|x|^2p(dx\mid y)<\infty$; ngược lại cả hai vế bằng $+\infty$.
+
+\pfstep{Kết luận.} Bước 2--4 cho \eqref{ch01:eq-w2floor}, tính không phụ thuộc $h$, tính dương, và
+khẳng định về tính hữu hạn.
+\end{proof}
+
+\begin{addednote}
+\textbf{Các bất đẳng thức nhỏ ở Bước 4.} (1) $((|x|-M)_+)^2\ge\tfrac12|x|^2-M^2$: nếu $|x|<M$ thì vế
+trái $0$ và vế phải $<0$; nếu $|x|\ge M$ thì hiệu hai vế bằng
+$\tfrac12|x|^2-2M|x|+2M^2=\tfrac12(|x|-2M)^2\ge0$. (2) Cận trên dưới coupling tích:
+$|X-X'|^2\le2|X|^2+2|X'|^2$ và $|X|\le M$. (3) Cận dưới cho ``chỉ khi'': nếu
+$\int\dist^2\,dp<\infty$ thì $\int(\tfrac12|x|^2-M^2)\,dp<\infty$.
+\end{addednote}
+
+\begin{example}[Sàn $W_2$ trong một chiều]
+\label{ch01:ex-floor}
+Hai nguyên tử $\mathcal X=\{0,1\}$ và hậu nghiệm $p(\cdot\mid y)=\mathrm{Unif}[0,1]$. Khoảng cách tới
+nguyên tử gần nhất là $\min(x,1-x)$, nên
+\[
+\int_0^1\min(x,1-x)^2\,dx=2\int_0^{1/2}x^2\,dx=\frac{1}{12}.
+\]
+Dù $h$ là bao nhiêu, $W_2^2(p_1^{(h)}(\cdot\mid y),\mathrm{Unif}[0,1])\ge1/12$.
+\end{example}
+
+\begin{addednote}
+Ví dụ~\ref{ch01:ex-floor} và tổng quát hóa sau không có trong bài. Với $N$ nguyên tử cách đều tại
+$(k-\tfrac12)/N$, $k=1,\dots,N$, mỗi ô có độ dài $1/N$ và khoảng cách bình phương trung bình tới tâm
+ô là $(1/N)^2/12$, nên sàn bằng $1/(12N^2)$: đúng bậc $N^{-2/d}$ với $d=1$ mà bài nhắc tới (lý
+thuyết lượng tử hóa). Sàn nhỏ khi $N$ lớn, nhưng giá vẫn nằm trên các nguyên tử.
+\end{addednote}
+
+\begin{exercise}
+(a) Trong Định lý~\ref{ch01:thm-endpoint}(b), chỉ ra tốc độ: $p_i^{(h)}(y)\le e^{-g_i/2h^2}$ với
+$i\ne i_\star$, và $1-p_{i_\star}^{(h)}(y)\le(N-1)e^{-g/2h^2}$ với $g=\min_{i\ne i_\star}g_i$.
+(b) Cho $y$ cách đều hai nhãn gần nhất $y^1,y^2$ và xa hơn mọi nhãn khác. Tìm giới hạn của
+$p_1^{(h)}(\cdot\mid y)$ khi $h\to0$.
+(c) Chứng minh $\tr\Covh(y)\le\sum_ip_i^{(h)}(y)|a_i|^2\le M^2$.\\
+\emph{Gợi ý:} (b) $\tfrac12\delta_{a_1}+\tfrac12\delta_{a_2}$. (c) phương sai không vượt mômen bậc hai
+không tâm.
+\end{exercise}
+
+% =====================================================================
+\subsection{Ví dụ một chiều với ba nguyên tử}
+\label{ch01:sec-example}
+
+\begin{addednote}[: toàn bộ mục này]
+Mục này là ví dụ do người soạn xây dựng để minh họa Định lý~\ref{ch01:thm-endpoint}; nó không có
+trong bài. Mọi con số đã được kiểm bằng Python (numpy/scipy): quỹ đạo tích phân bằng Runge--Kutta
+bậc 4 trong thời gian $\tau$ (phương trình $\dot x=m-x$), tới $\tau=8$--$14$.
+\end{addednote}
+
+\paragraph{Dữ liệu.} $d=k=1$, $N=3$, nguyên tử $a=(-1,0,2)$, nhãn $y^1=0$, $y^2=1$, $y^3=2$. Băng
+thông $h=0.5$, truy vấn $y=0.8$. Khoảng cách bình phương tới các nhãn là $(0.64,\,0.04,\,1.44)$, chia
+cho $2h^2=0.5$:
+\[
+p^{(h)}(0.8)\propto\bigl(e^{-1.28},\,e^{-0.08},\,e^{-2.88}\bigr)\approx(0.2780,\,0.9231,\,0.0561),
+\qquad\text{tổng}\approx1.2573,
+\]
+nên
+\[
+p^{(0.5)}(0.8)\approx(0.2211,\;0.7342,\;0.0446).
+\]
+Theo Định lý~\ref{ch01:thm-endpoint}(a), flow chính xác tại $y=0.8$ đưa $22.1\%$ điểm nhiễu về $-1$,
+$73.4\%$ về $0$ và $4.5\%$ về $2$. Mô phỏng $4000$ điểm xuất phát $X_0\sim\N(0,1)$ cho tần suất
+$(0.2278,\,0.7280,\,0.04425)$, khớp trong sai số Monte Carlo (độ lệch chuẩn cỡ $0.007$).
+
+\paragraph{Băng thông.} Theo Định lý~\ref{ch01:thm-endpoint}(b), khi $h\to0$ trọng số dồn về nhãn
+gần nhất $y^2=1$, khi $h\to\infty$ về $1/3$. Bằng số: $h=0.25$ cho $(0.0082,\,0.9918,\,0.0000136)$;
+$h=1$ cho $(0.3311,\,0.4469,\,0.2219)$; $h=10$ cho $(0.3334,\,0.3344,\,0.3321)$
+(Hình~\ref{ch01:fig-bandwidth}).
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.62\textwidth,height=5cm,xmode=log,xmin=0.15,xmax=10,ymin=0,ymax=1.02,xtick={0.2,0.5,1,2,5,10},xticklabels={0.2,0.5,1,2,5,10},
+  xlabel={$h$},ylabel={$p_i^{(h)}(0.8)$},axis lines=left,legend pos=north east,
+  legend style={font=\small},tick label style={font=\small},label style={font=\small}]
+\addplot[exact,thick,domain=0.15:10,samples=120] {1/(1+exp((0.64-0.04)/(2*x^2))+exp((0.64-1.44)/(2*x^2)))};
+\addplot[net,thick,domain=0.15:10,samples=120] {1/(1+exp((0.04-0.64)/(2*x^2))+exp((0.04-1.44)/(2*x^2)))};
+\addplot[blend,thick,domain=0.15:10,samples=120] {1/(1+exp((1.44-0.64)/(2*x^2))+exp((1.44-0.04)/(2*x^2)))};
+\addplot[gray,dashed,domain=0.15:10,samples=2] {1/3};
+\legend{$i=1$ ($a=-1$),$i=2$ ($a=0$),$i=3$ ($a=2$)}
+\end{axis}
+\end{tikzpicture}
+\caption{Trọng số nhãn tại truy vấn $y=0.8$ theo băng thông $h$ (thang log). Khi $h$ nhỏ, nhãn gần
+nhất $y^2=1$ chiếm hết; khi $h$ lớn, mọi trọng số về $1/3$ (đường đứt).}
+\label{ch01:fig-bandwidth}
+\end{figure}
+
+\paragraph{Quỹ đạo.} Hình~\ref{ch01:fig-traj} vẽ chín quỹ đạo của $\vstar(\cdot,\cdot,0.8)$. Khác với
+điều kiện cứng, quỹ đạo không còn thẳng: lúc đầu (khi $\beta$ nhỏ) chúng bị kéo về kỳ vọng hậu nghiệm
+$m\approx\bar x_h=-0.132$; khoảng $t\in[0.6,0.85]$ (khi $\beta$ cỡ vài chục) hậu nghiệm ``quyết
+định'' và mỗi quỹ đạo rẽ về một nguyên tử. Hai quỹ đạo xuất phát ở $-0.8$ và $-0.7$ gần nhau tới
+$t\approx0.75$ rồi tách về $-1$ và $0$.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.8\textwidth,height=6.2cm,xmin=0,xmax=1,ymin=-2.1,ymax=2.6,
+  xlabel={$t$},ylabel={$x_t$},axis lines=left,tick label style={font=\small},
+  label style={font=\small}]
+\addplot[gray,dashed,domain=0:1,samples=2] {-1};
+\addplot[gray,dashed,domain=0:1,samples=2] {0};
+\addplot[gray,dashed,domain=0:1,samples=2] {2};
+\addplot[exact,thick] coordinates {(0.000,-2.000) (0.050,-1.907) (0.100,-1.817) (0.150,-1.729) (0.200,-1.644) (0.250,-1.561) (0.300,-1.482) (0.350,-1.406) (0.400,-1.335) (0.450,-1.270) (0.500,-1.212) (0.550,-1.163) (0.600,-1.125) (0.650,-1.098) (0.700,-1.080) (0.750,-1.066) (0.800,-1.053) (0.850,-1.040) (0.900,-1.027) (0.920,-1.021) (0.940,-1.016) (0.960,-1.011) (0.980,-1.005) (0.990,-1.003) (0.999,-1.000)};
+\addplot[exact,thick] coordinates {(0.000,-1.200) (0.050,-1.147) (0.100,-1.096) (0.150,-1.046) (0.200,-0.997) (0.250,-0.951) (0.300,-0.907) (0.350,-0.865) (0.400,-0.825) (0.450,-0.789) (0.500,-0.757) (0.550,-0.729) (0.600,-0.708) (0.650,-0.699) (0.700,-0.708) (0.750,-0.740) (0.800,-0.790) (0.850,-0.842) (0.900,-0.895) (0.920,-0.916) (0.940,-0.937) (0.960,-0.958) (0.980,-0.979) (0.990,-0.989) (0.999,-0.999)};
+\addplot[exact,thick] coordinates {(0.000,-0.800) (0.050,-0.767) (0.100,-0.735) (0.150,-0.704) (0.200,-0.674) (0.250,-0.646) (0.300,-0.619) (0.350,-0.594) (0.400,-0.570) (0.450,-0.549) (0.500,-0.529) (0.550,-0.512) (0.600,-0.497) (0.650,-0.484) (0.700,-0.477) (0.750,-0.476) (0.800,-0.496) (0.850,-0.591) (0.900,-0.727) (0.920,-0.782) (0.940,-0.836) (0.960,-0.891) (0.980,-0.945) (0.990,-0.973) (0.999,-0.997)};
+\addplot[net,thick] coordinates {(0.000,-0.700) (0.050,-0.672) (0.100,-0.645) (0.150,-0.618) (0.200,-0.593) (0.250,-0.569) (0.300,-0.547) (0.350,-0.526) (0.400,-0.506) (0.450,-0.489) (0.500,-0.473) (0.550,-0.458) (0.600,-0.444) (0.650,-0.432) (0.700,-0.419) (0.750,-0.403) (0.800,-0.368) (0.850,-0.286) (0.900,-0.191) (0.920,-0.152) (0.940,-0.114) (0.960,-0.076) (0.980,-0.038) (0.990,-0.019) (0.999,-0.002)};
+\addplot[net,thick] coordinates {(0.000,0.000) (0.050,-0.007) (0.100,-0.013) (0.150,-0.020) (0.200,-0.027) (0.250,-0.034) (0.300,-0.042) (0.350,-0.050) (0.400,-0.059) (0.450,-0.068) (0.500,-0.077) (0.550,-0.085) (0.600,-0.091) (0.650,-0.092) (0.700,-0.087) (0.750,-0.076) (0.800,-0.061) (0.850,-0.046) (0.900,-0.031) (0.920,-0.024) (0.940,-0.018) (0.960,-0.012) (0.980,-0.006) (0.990,-0.003) (0.999,-0.000)};
+\addplot[net,thick] coordinates {(0.000,0.800) (0.050,0.754) (0.100,0.708) (0.150,0.664) (0.200,0.621) (0.250,0.579) (0.300,0.538) (0.350,0.498) (0.400,0.459) (0.450,0.420) (0.500,0.382) (0.550,0.342) (0.600,0.302) (0.650,0.263) (0.700,0.224) (0.750,0.187) (0.800,0.149) (0.850,0.112) (0.900,0.075) (0.920,0.060) (0.940,0.045) (0.960,0.030) (0.980,0.015) (0.990,0.007) (0.999,0.001)};
+\addplot[net,thick] coordinates {(0.000,1.650) (0.050,1.561) (0.100,1.475) (0.150,1.391) (0.200,1.310) (0.250,1.233) (0.300,1.159) (0.350,1.090) (0.400,1.028) (0.450,0.971) (0.500,0.922) (0.550,0.880) (0.600,0.841) (0.650,0.799) (0.700,0.732) (0.750,0.620) (0.800,0.496) (0.850,0.372) (0.900,0.248) (0.920,0.198) (0.940,0.149) (0.960,0.099) (0.980,0.050) (0.990,0.025) (0.999,0.002)};
+\addplot[blend,thick] coordinates {(0.000,1.750) (0.050,1.656) (0.100,1.565) (0.150,1.477) (0.200,1.392) (0.250,1.310) (0.300,1.233) (0.350,1.161) (0.400,1.097) (0.450,1.040) (0.500,0.994) (0.550,0.959) (0.600,0.940) (0.650,0.949) (0.700,1.028) (0.750,1.184) (0.800,1.347) (0.850,1.510) (0.900,1.673) (0.920,1.739) (0.940,1.804) (0.960,1.869) (0.980,1.935) (0.990,1.967) (0.999,1.997)};
+\addplot[blend,thick] coordinates {(0.000,2.500) (0.050,2.369) (0.100,2.242) (0.150,2.119) (0.200,2.001) (0.250,1.890) (0.300,1.789) (0.350,1.700) (0.400,1.630) (0.450,1.586) (0.500,1.574) (0.550,1.595) (0.600,1.635) (0.650,1.680) (0.700,1.725) (0.750,1.771) (0.800,1.817) (0.850,1.863) (0.900,1.908) (0.920,1.927) (0.940,1.945) (0.960,1.963) (0.980,1.982) (0.990,1.991) (0.999,1.999)};
+\end{axis}
+\end{tikzpicture}
+\caption{Quỹ đạo của trường chính xác dưới nhiễu nhãn ($a=(-1,0,2)$, $y^i=(0,1,2)$, $h=0.5$, truy
+vấn $y=0.8$), từ $x_0\in\{-2,-1.2,-0.8,-0.7,0,0.8,1.65,1.75,2.5\}$. Màu theo nguyên tử đích: xanh
+$\to-1$, cam $\to0$, tím $\to2$. Đường đứt: các nguyên tử. Tính bằng RK4 trong thời gian $\tau$.}
+\label{ch01:fig-traj}
+\end{figure}
+
+\paragraph{Trọng số hậu nghiệm dọc một quỹ đạo.} Hình~\ref{ch01:fig-weights} vẽ $q^{(h)}_i(x_t,t,0.8)$
+dọc quỹ đạo xuất phát từ $x_0=0.3$. Lúc $t=0$, $q=p^{(h)}(0.8)$ (Bài tập ở
+mục~\ref{ch01:sec-softmax}); khi $t$ tăng, $q_2\to1$, và quỹ đạo về $a_2=0$.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.7\textwidth,height=5.2cm,xmin=0,xmax=1,ymin=0,ymax=1.02,
+  xlabel={$t$},ylabel={$q_i^{(h)}(x_t,t,0.8)$},axis lines=left,legend style={at={(0.97,0.55)},anchor=east},
+  legend style={font=\small},tick label style={font=\small},label style={font=\small}]
+\addplot[exact,thick] coordinates {(0.000,0.2211) (0.050,0.2180) (0.100,0.2143) (0.150,0.2099) (0.200,0.2045) (0.250,0.1980) (0.300,0.1900) (0.350,0.1800) (0.400,0.1673) (0.450,0.1511) (0.500,0.1304) (0.550,0.1043) (0.600,0.0734) (0.650,0.0412) (0.700,0.0152) (0.750,0.0025) (0.800,0.0001) (0.850,0.0000) (0.900,0.0000) (0.920,0.0000) (0.940,0.0000) (0.960,0.0000) (0.980,0.0000) (0.990,0.0000) (0.999,0.0000)};
+\addplot[net,thick] coordinates {(0.000,0.7342) (0.050,0.7361) (0.100,0.7390) (0.150,0.7433) (0.200,0.7494) (0.250,0.7580) (0.300,0.7698) (0.350,0.7855) (0.400,0.8056) (0.450,0.8304) (0.500,0.8593) (0.550,0.8917) (0.600,0.9257) (0.650,0.9587) (0.700,0.9848) (0.750,0.9975) (0.800,0.9999) (0.850,1.0000) (0.900,1.0000) (0.920,1.0000) (0.940,1.0000) (0.960,1.0000) (0.980,1.0000) (0.990,1.0000) (0.999,1.0000)};
+\addplot[blend,thick] coordinates {(0.000,0.0446) (0.050,0.0459) (0.100,0.0467) (0.150,0.0469) (0.200,0.0460) (0.250,0.0439) (0.300,0.0402) (0.350,0.0345) (0.400,0.0271) (0.450,0.0185) (0.500,0.0103) (0.550,0.0041) (0.600,0.0009) (0.650,0.0001) (0.700,0.0000) (0.750,0.0000) (0.800,0.0000) (0.850,0.0000) (0.900,0.0000) (0.920,0.0000) (0.940,0.0000) (0.960,0.0000) (0.980,0.0000) (0.990,0.0000) (0.999,0.0000)};
+\legend{$q_1$ ($a=-1$),$q_2$ ($a=0$),$q_3$ ($a=2$)}
+\end{axis}
+\end{tikzpicture}
+\caption{Trọng số hậu nghiệm dọc quỹ đạo từ $x_0=0.3$, cùng dữ liệu như Hình~\ref{ch01:fig-traj}. Lúc
+$t=0$ chúng bằng trọng số nhãn $(0.2211,0.7342,0.0446)$; tới $t\approx0.8$ hậu nghiệm đã dồn hết về
+$a_2=0$.}
+\label{ch01:fig-weights}
+\end{figure}
+
+\begin{addednote}
+\textbf{Lưu vực trong một chiều.} Trong một chiều, hai nghiệm phân biệt của một ODE có nghiệm duy nhất không thể cắt nhau, nên flow
+$\Phi_t$ bảo toàn thứ tự: $x_0<x_0'\Rightarrow\Phi_t(x_0)<\Phi_t(x_0')$. Giả sử thêm (đúng trong ví dụ,
+kiểm bằng số) mọi quỹ đạo hội tụ về một nguyên tử. Ánh xạ điểm cuối $x_0\mapsto\lim_t\Phi_t(x_0)$
+khi đó không giảm, và đẩy $\N(0,1)$ thành $\sum_ip_i\delta_{a_i}$ (Định lý~\ref{ch01:thm-endpoint}(a)).
+Một ánh xạ không giảm như vậy chỉ có thể là: lưu vực của $a_1=-1$ là $(-\infty,z_1)$, của $a_2=0$ là
+$(z_1,z_2)$, của $a_3=2$ là $(z_2,\infty)$, với $\Phi_{\N}(z_1)=p_1$ và $\Phi_{\N}(z_1)+p_2=\Phi_{\N}(z_2)$
+($\Phi_{\N}$ là hàm phân phối Gauss chuẩn). Vậy
+\[
+z_1=\Phi_{\N}^{-1}(0.2211)\approx-0.768,\qquad z_2=\Phi_{\N}^{-1}(0.9554)\approx1.699 .
+\]
+Kiểm bằng số: $x_0=z_1-0.02$ về $-1$, $x_0=z_1+0.02$ về $0$; $x_0=z_2-0.02$ về $0$, $x_0=z_2+0.02$
+về $2$. Điều này khớp Hình~\ref{ch01:fig-traj}: $-0.8<z_1<-0.7$ và $1.65<z_2<1.75$. Trong nhiều chiều
+không có thứ tự, và hình học của lưu vực phức tạp hơn nhiều.
+\end{addednote}
+
+% =====================================================================
+\subsection{Nhiễu ở điểm cuối}
+\label{ch01:sec-noise}
+\paperref{A, mục \lbl{app:noise}}
+
+\paragraph{Động cơ.} Với nguồn Gauss, nhiễu nhãn và các hỗn hợp dương của các trường chính xác trên
+một giá hữu hạn chung với tiên nghiệm dương đều cho luật điểm cuối nằm trên các nguyên tử. Nếu ta
+thêm nhiễu Gauss độc lập ở điểm cuối (tức làm nhòe chính dữ liệu đích khi huấn luyện), luật điểm cuối
+thành một hỗn hợp quanh các nguyên tử. Với nhiễu nhỏ, nguyên tử gần nhất vẫn khôi phục vị trí nguồn
+với xác suất cao. 
+
+\begin{intuition}
+Làm nhòe điểm đích bởi $\rho\upsilon$ giống như thay mỗi nguyên tử bằng một ``đám mây'' Gauss bán kính
+$\rho$. Khi đó dữ liệu có mật độ, phương sai của $X_t$ quanh $ta_i$ không còn tiến về $0$ (nó tiến tới
+$\rho^2$), trường không còn điểm kỳ dị $1/\eps$, và đầu ra là một hỗn hợp Gauss với đúng trọng số
+nhãn cũ.
+\end{intuition}
+
+\begin{proposition}[Làm trơn điểm cuối; \lbl{prop:tgtnoise}]
+\label{ch01:prop-tgtnoise}
+Cố định $\rho\ge0$ và thay điểm cuối bởi $X_1=a_I+\rho\,\upsilon$ với $\upsilon\sim\N(0,I_d)$ độc lập
+với $(I,X_0,\omega)$ và lấy lại ở mỗi bước huấn luyện, giữ băng thông nhãn $h>0$. Viết
+$s_t^2=\eps^2+t^2\rho^2$ và $\varphi_s$ cho mật độ của $\N(0,s^2I_d)$. Khi đó $\vstar$ là trung bình
+có trọng số của các trường theo từng nguyên tử, với trọng số không gian $\varphi_{s_t}(x-ta_i)$ thay
+cho $\src{i}$, cho bởi \eqref{ch01:eq-tgtfield}, và luật điểm cuối là
+\begin{equation}
+p_1(\cdot\mid y)=\sum_i p_i^{(h)}(y)\,\N(a_i,\rho^2I_d),
+\qquad
+\text{kỳ vọng}=\bar x_h(y),\quad \Cov=\Covh(y)+\rho^2I_d.
+\label{ch01:eq-tgtendpoint}
+\end{equation}
+Với mọi $\rho>0$, luật này liên tục tuyệt đối, nên \eqref{ch01:eq-w2floor} không áp dụng cho nó, và
+$\vstar$ thác triển liên tục tới $t=1$.
+\end{proposition}
+\paperref{A, Mệnh đề \lbl{prop:tgtnoise}}
+
+\paragraph{Các giả thiết.} $\upsilon$ độc lập với $(I,X_0,\omega)$: để $X_t-ta_i$ là Gauss khi biết
+$I=i$, và $\widetilde Y$ độc lập có điều kiện với $(X_0,\upsilon)$ khi biết $I$. ``Lấy lại ở mỗi
+bước'': để kỳ vọng trong hàm mục tiêu lấy cả theo $\upsilon$ (nếu $\upsilon$ cố định, dữ liệu lại là
+$N$ điểm $a_i+\rho\upsilon^i$ và ta quay về Định lý~\ref{ch01:thm-endpoint} với các nguyên tử mới).
+$h>0$: như trong Định lý~\ref{ch01:thm-endpoint}.
+
+\begin{proof}
+Với $\rho=0$ đây là Định lý~\ref{ch01:thm-endpoint}, với $\N(a_i,0)$ hiểu là $\delta_{a_i}$; giả sử
+$\rho>0$.
+
+\pfstep{Thiết lập.} Trên $\{I=i\}$ đặt
+\[
+r:=X_t-ta_i,\qquad U=a_i+\rho\upsilon-X_0,
+\]
+và đặt $q_i:=\Pr(I=i\mid X_t=x,t,\widetilde Y=y)$.
+
+\pfstep{Bước 1 (luật có điều kiện của $X_t$ và trọng số hậu nghiệm).} Khi biết $I=i$,
+$X_t=\eps X_0+t(a_i+\rho\upsilon)$, nên
+\[
+r=\eps X_0+t\rho\,\upsilon\sim\N(0,s_t^2I_d),\qquad p(x\mid I=i,t)=\varphi_{s_t}(x-ta_i),
+\]
+vì tổng của hai Gauss độc lập tâm $0$ với hiệp phương sai $\eps^2I_d$ và $t^2\rho^2I_d$ là Gauss tâm
+$0$ với hiệp phương sai $(\eps^2+t^2\rho^2)I_d=s_t^2I_d$. Vì $\widetilde Y$ độc lập có điều kiện với
+$(X_0,\upsilon)$ khi biết $I$, quy tắc Bayes như trong chứng minh Sự kiện~\ref{ch01:fact-exact}(c) cho
+\[
+q_i\propto\varphi_{s_t}(x-ta_i)\KK{i}.
+\]
+\pfstep{Bước 2 (trường chính xác là \eqref{ch01:eq-tgtfield}).} Vector $(X_0,\upsilon,r)$ là Gauss
+đồng thời (là ảnh tuyến tính của $(X_0,\upsilon)$), tâm $0$, với
+\[
+\Cov(X_0,r)=\Cov(X_0,\eps X_0+t\rho\upsilon)=\eps I_d,\qquad
+\Cov(\upsilon,r)=t\rho\,I_d,\qquad\Cov(r)=s_t^2I_d .
+\]
+Nhắc lại công thức điều kiện hóa Gauss: nếu $(Z,R)$ Gauss đồng thời tâm $0$ và $\Cov(R)$ khả nghịch
+thì $\E[Z\mid R]=\Cov(Z,R)\Cov(R)^{-1}R$. Do đó
+\[
+\E[X_0\mid r]=\frac{\eps}{s_t^2}\,r,\qquad \E[\upsilon\mid r]=\frac{t\rho}{s_t^2}\,r .
+\]
+Khi biết $I=i$, cặp $(X_0,\upsilon)$ vẫn có cùng luật (độc lập với $I$), và điều kiện $X_t=x$ tương
+đương $r=x-ta_i$. Vậy
+\[
+\E[U\mid I=i,X_t=x,t]=a_i+\rho\,\frac{t\rho}{s_t^2}(x-ta_i)-\frac{\eps}{s_t^2}(x-ta_i)
+=a_i+\frac{t\rho^2-\eps}{s_t^2}\,(x-ta_i).
+\]
+Điều kiện hóa thêm theo $\widetilde Y$ không đổi đại lượng này (độc lập có điều kiện). Điều kiện hóa
+theo $I$ và Sự kiện~\ref{ch01:fact-exact}(a) cho
+\begin{equation}
+\vstar(x,t,y)=\sum_iq_i\,\E[U\mid I=i,X_t=x,t]
+=\sum_iq_i\Big[a_i+\frac{t\rho^2-\eps}{s_t^2}\,(x-ta_i)\Big].
+\label{ch01:eq-tgtfield}
+\end{equation}
+\pfstep{Bước 3 (trường trơn tới $t=1$, flow toàn cục và duy nhất).} Hàm $s_t^2=(1-t)^2+t^2\rho^2$ là
+đa thức bậc hai lồi theo $t$; đạo hàm $-2(1-t)+2t\rho^2$ triệt tiêu tại $t=1/(1+\rho^2)$, nên trên
+$[0,1]$
+\[
+s_t^2\ge\Bigl(\frac{\rho^2}{1+\rho^2}\Bigr)^2+\frac{\rho^2}{(1+\rho^2)^2}=\frac{\rho^2}{1+\rho^2}>0 .
+\]
+Do đó trọng số (tỉ số các mật độ Gauss có phương sai bị chặn dưới, nhân với trọng số nhãn) và hệ số
+trong \eqref{ch01:eq-tgtfield} trơn trên $\R^d\times[0,1]$, trường có tăng trưởng tuyến tính (các
+$q_i\in[0,1]$, hệ số bị chặn), và flow của nó toàn cục. Lập luận duy nhất của
+Bổ đề~\ref{ch01:lem-wellposed}(c), vốn chỉ dùng tính Lipschitz địa phương và việc không có nổ, áp
+dụng được tới tận $t=1$.
+
+\pfstep{Bước 4 (luật điểm cuối là \eqref{ch01:eq-tgtendpoint}).} Lấy coupling với $I\sim p^{(h)}(y)$,
+$X_0\sim\pi_0$ và $\upsilon\sim\N(0,I_d)$ độc lập, và $X_1=a_I+\rho\upsilon$. Phép tính ở Bước 1--2, với
+trọng số tiên nghiệm $p^{(h)}_i(y)\propto\KK{i}$ (như Bước 4 của Bổ đề~\ref{ch01:lem-mixture}: hằng số
+chuẩn hóa triệt tiêu), cho thấy vận tốc có điều kiện của coupling là $\vstar$. Như trong chứng minh
+Định lý~\ref{ch01:thm-endpoint}, luật điểm cuối do đó là
+\[
+\law(a_I+\rho\upsilon)=\sum_ip_i^{(h)}(y)\,\N(a_i,\rho^2I_d),
+\]
+một hỗn hợp Gauss liên tục tuyệt đối. Kỳ vọng của nó là $\sum_ip_i^{(h)}(y)a_i=\bar x_h(y)$, và theo
+luật hiệp phương sai toàn phần
+\[
+\Cov(a_I+\rho\upsilon)=\E\bigl[\Cov(a_I+\rho\upsilon\mid I)\bigr]+\Cov\bigl(\E[a_I+\rho\upsilon\mid I]\bigr)
+=\rho^2I_d+\Cov(a_I)=\rho^2I_d+\Covh(y).
+\]
+\pfstep{Kết luận.} Bước 2 cho trường \eqref{ch01:eq-tgtfield}, Bước 3 thác triển liên tục của nó tới
+$t=1$, và Bước 4 luật điểm cuối liên tục tuyệt đối \eqref{ch01:eq-tgtendpoint}.
+\end{proof}
+
+\begin{addednote}
+\textbf{Ba kiểm tra nhỏ (không có trong bài).}
+(1) \emph{$\rho=0$ cho lại trường cũ:} khi đó $s_t=\eps$ và hệ số là $-1/\eps$, nên mỗi số hạng là
+$a_i-(x-ta_i)/\eps=(a_i-x)/\eps$ (vì $\eps+t=1$), và $\varphi_\eps(x-ta_i)=\eps^{-d}\src{i}$, đúng
+trọng số của \eqref{ch01:eq-kernel-field}.
+(2) \emph{Tại $t=1$:} $s_1^2=\rho^2$ và hệ số $(\rho^2-0)/\rho^2=1$, nên
+$\vstar(x,1,y)=\sum_iq_i[a_i+(x-a_i)]=x$. Điều này hợp lý: lúc $t=1$, $X_1$ độc lập với $X_0$, nên
+$\E[X_1-X_0\mid X_1=x]=x-\E X_0=x$.
+(3) \emph{Bằng số} với ví dụ ba nguyên tử ở mục~\ref{ch01:sec-example} và $\rho=0.3$: kỳ vọng
+$\bar x_h=-0.1318$, $\Covh=0.3823$, phương sai toàn phần $0.3823+0.09=0.4723$; mô phỏng $10^6$ mẫu của
+$a_I+\rho\upsilon$ cho kỳ vọng $-0.1312$ và phương sai $0.4713$. Cực tiểu của $s_t^2$ đạt tại
+$t=1/1.09\approx0.917$, giá trị $0.09/1.09\approx0.0826$.
+\end{addednote}
+
+\begin{exercise}
+(a) Kiểm tra $\Cov(X_0,r)=\eps I_d$ và $\Cov(\upsilon,r)=t\rho I_d$.
+(b) Với $d=1$, $N=1$ (một nguyên tử $a$), giải tường minh ODE $\dot x=a+\frac{t\rho^2-\eps}{s_t^2}(x-ta)$
+và kiểm tra rằng $x_1-a$ có luật $\N(0,\rho^2)$ khi $x_0\sim\N(0,1)$.
+(c) Với $N$ nguyên tử cách nhau ít nhất $\Delta$ và $\rho\ll\Delta$, ước lượng xác suất nguyên tử gần
+nhất của một mẫu từ \eqref{ch01:eq-tgtendpoint} không phải nguyên tử nguồn.\\
+\emph{Gợi ý:} (b) đặt $z_t=(x_t-ta)/s_t$; chứng minh $\dot z_t=0$. (c) Cận đuôi Gauss
+$\Pr(|\rho\upsilon|\ge\Delta/2)$.
+\end{exercise}
+
+% =====================================================================
+\subsection{Tóm tắt chương}
+
+\begin{itemize}[leftmargin=1.5em]
+\item Cực tiểu của hàm mục tiêu flow matching là kỳ vọng có điều kiện; trên tập huấn luyện hữu hạn
+  nó là trung bình các mũi tên $(a_i-x)/\eps$ với trọng số hậu nghiệm $q_i$
+  (Sự kiện~\ref{ch01:fact-exact}).
+\item Trọng số hậu nghiệm là softmax của $\beta b_i$ cộng log tiên nghiệm, với $\beta=t/\eps^2$; trong
+  thời gian $\tau=-\log\eps$ mọi trường như vậy đọc là $\dot x=m-x$.
+\item Điều kiện cứng: mất mát $0$, quỹ đạo thẳng, sao chép đúng một ví dụ. Không điều kiện: luật
+  điểm cuối $\rhohat_X$. Nhiễu nhãn: luật điểm cuối $\sum_ip_i^{(h)}(y)\delta_{a_i}$, với sàn $W_2$
+  không phụ thuộc $h$ (Định lý~\ref{ch01:thm-endpoint}).
+\item Ba bổ đề (đổi biến, đặt đúng, coupling hỗn hợp) cho phép đọc luật điểm cuối của flow từ một
+  coupling mà không cần giải ODE.
+\item Nhiễu ở điểm cuối là cách duy nhất ở đây để có đầu ra liên tục tuyệt đối:
+  $\sum_ip_i^{(h)}(y)\N(a_i,\rho^2I_d)$ (Mệnh đề~\ref{ch01:prop-tgtnoise}).
+\end{itemize}
+Chương sau bắt đầu các can thiệp: trộn các trường chính xác, guidance và composition, và hỏi liệu
+chúng có thể đưa đầu ra ra khỏi các nguyên tử hay không.

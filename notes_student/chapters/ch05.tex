@@ -1,0 +1,768 @@
+% =====================================================================
+% Chương 05 -- Bài A (5): trường học được cần gì để tới điểm trộn; giới hạn và kết luận
+% Nguồn: paper_theory/main.tex, mục sec:regular-learned (dòng ~1790--1854), phụ lục app:regular
+% (dòng ~5552--5705), sec:limitations, sec:conclusion, các tuyên bố cuối bài (dòng ~2101--2388).
+% =====================================================================
+\section{Bài A (5): trường học được cần gì để tới điểm trộn; giới hạn và kết luận}
+\label{ch:05}
+
+Các chương trước của Phần~I (từ Chương~\ref{ch:01}) nghiên cứu \emph{trường chính xác}
+(exact field): nghiệm tối ưu của bài toán hồi quy flow matching trên một tập train cố định, cùng
+các ``can thiệp'' (intervention) như trung bình nhãn, dẫn hướng (guidance), ghép điều kiện. Kết luận
+trung tâm là một \emph{lưỡng phân} (dichotomy): với prior dương, đa số can thiệp chỉ đổi trọng số các
+ví dụ train (điểm cuối vẫn là một nguyên tử), còn một số tổ hợp có dấu của ba trường trở lên có thể
+đưa một khối lượng dương tới một \emph{điểm trộn} (blend), tức một điểm ngoài tập train, ví dụ trung
+điểm của hai ví dụ trong Định lý \lbl{thm:composition} khi $w>w_c$.
+
+Nhưng một sampler thật không dùng trường chính xác mà dùng một mạng nơ-ron $v_\theta$ đã được huấn
+luyện để xấp xỉ nó. Chương này trả lời câu hỏi: \emph{trường học được (learned field) phải có độ
+chính quy (regularity) như thế nào thì mới có thể kết thúc trên một nguyên tử, dù là một ví dụ train
+hay một điểm trộn?} Câu trả lời của bài gồm hai phần: (a) một trường ``quá trơn'' gần $t=1$ thì
+không có nguyên tử nào cả; (b) trong một chiều, một bộ dự đoán dữ liệu bị chặn và trơn có các điểm
+hút được xác định bởi một quy tắc đạo hàm đơn giản, và có thể tái tạo đúng ngưỡng $w_c$. Sau đó
+chương trình bày phần \emph{Giới hạn}, \emph{Kết luận} và các tuyên bố cuối bài.
+
+\paragraph{Nhắc lại ký hiệu.} Thời gian $t\in[0,1]$, thời gian còn lại $\eps=1-t$. Nguồn
+$X_0\sim\pi_0=\N(0,I_d)$; flow là nghiệm của $\dot X_t=v(X_t,t)$, và điểm cuối là
+$X_1=\lim_{t\uparrow1}X_t$ nếu giới hạn tồn tại. Trường chính xác hướng về một nguyên tử $a$ là
+$(a-x)/\eps$. Với hai nguyên tử $\pm1$ trên đường thẳng, trường ghép của
+Định lý~\lbl{thm:composition} có dạng $(F(\zeta)-x)/\eps$ với biến ``phóng to''
+$\zeta=tx/\eps^2$ \paperref{A, (eq:composition-general)}. Đại lượng
+\[
+\hat x_1(x,t)\quad\text{trong}\quad v=\frac{\hat x_1-x}{\eps}
+\]
+gọi là \emph{bộ dự đoán dữ liệu} (data predictor): nó là ``đoán điểm cuối $X_1$'' khi đang ở
+$(x,t)$. Một trường vận tốc bất kỳ trên $[t_0,1)$ đều viết được dưới dạng này với
+$\hat x_1=x+\eps v$.
+
+% ---------------------------------------------------------------------
+\subsection{Động cơ: sai số hồi quy nhỏ có đủ không?}
+\label{ch05:motivation}
+
+Một hướng tự nhiên là nói: nếu mạng có loss hồi quy nhỏ thì flow của nó gần flow chính xác, nên điểm
+cuối cũng gần. Kết quả đã biết theo hướng này \paperref{A, mục sec:regular-learned, trích
+Benton et al.\ 2024, Theorem~1} cho thấy loss nhỏ kiểm soát được điểm cuối \emph{nếu} trường học được
+thỏa một cận Lipschitz; đó là một \emph{điều kiện đủ}. Bài A hỏi theo chiều ngược lại: một trường học
+được giữ độ chính quy nào ở gần $t=1$ mà vẫn có thể kết thúc trên một nguyên tử, dù đó là một ví dụ
+train hay tâm ngoại tiếp (circumcentre) của Định lý~\lbl{thm:composition}?
+
+\begin{intuition}
+Trường chính xác hướng về một nguyên tử, $(a-x)/\eps$, có hằng số Lipschitz theo không gian
+$L(t)=1/\eps$, và $\int_0^1 dt/\eps=\infty$. Chính sự ``nổ'' không khả tích này làm mọi quỹ đạo bị
+ép về đúng một điểm: khoảng cách giữa hai quỹ đạo co lại theo hệ số $\exp(-\int L)=0$.
+
+Nếu ngược lại $\int_0^1L<\infty$, flow chỉ co hoặc giãn khoảng cách một hệ số hữu hạn $e^{\pm\int L}$.
+Một tập nguồn có thể tích dương không thể bị ép thành một điểm; vì vậy phân phối điểm cuối có mật độ,
+không có nguyên tử nào. Đó là phần (a).
+
+Phần (b) xét trường hợp ở giữa: vận tốc vẫn nổ như $1/\eps$, nhưng bộ dự đoán $\hat x_1$ trơn và bị
+chặn. Khi đó với thời gian $s=-\log\eps$, phương trình gần như $\frac{dx}{ds}=g(x)-x$ với
+$g=\hat x_1(\cdot,1)$: các điểm bất động $z$ của $g$ là các điểm cuối khả dĩ; $z$ hút một khoảng mở
+khi $g'(z)<1$ và chỉ hút đúng một điểm khi $g'(z)>1$. Đây chính là quy tắc dấu của các chương trước
+($F'<0$ thì hút, $F'>0$ thì đẩy), nay phát biểu cho một bộ dự đoán trơn.
+\end{intuition}
+
+% ---------------------------------------------------------------------
+\subsection{Phát biểu: trường học được chính quy}
+\label{ch05:statement}
+
+\begin{proposition}[Trường học được chính quy (regular learned fields)]
+\label{ch05:prop-regular}
+\paperref{A, Mệnh đề~\textup{(prop:regular)}, chứng minh ở phụ lục \textup{app:regular}}
+Cho $v_\theta$ liên tục và Lipschitz địa phương theo $x$ trên $\R^d\times[0,1)$.
+\begin{enumerate}[label=(\alph*),leftmargin=2em]
+\item Nếu hằng số Lipschitz không gian $L(t)$ của nó và $|v_\theta(0,t)|$ khả tích trên $[0,1)$, thì
+  ánh xạ điểm cuối $x_0\mapsto X_1$ là một đồng phôi song-Lipschitz (bi-Lipschitz homeomorphism)
+  của $\R^d$; dưới mọi phân phối nguồn liên tục tuyệt đối, phân phối điểm cuối liên tục tuyệt đối và
+  không có nguyên tử.
+\item Cho $d=1$ và $v_\theta=(\hat x_1-x)/\eps$ trên $[t_0,1)$, trong đó $\hat x_1$ bị chặn và liên
+  tục, $\partial_x\hat x_1$ liên tục trên $\R\times[t_0,1]$, và giả sử $g=\hat x_1(\cdot,1)$ có hữu
+  hạn điểm bất động. Khi đó mọi quỹ đạo xuất phát từ thời điểm $t_0$ hội tụ về một điểm bất động
+  của $g$; một điểm bất động $z$ với $g'(z)>1$ là giới hạn của nhiều nhất một trạng thái tại thời điểm
+  $t_0$, còn một điểm bất động với $g'(z)<1$ là giới hạn của một khoảng mở khác rỗng các trạng thái
+  như vậy. Nếu $|v_\theta(x,t)|\le C(1+|x|)$ trên $\R\times[0,t_0]$, các khẳng định trên cũng đúng
+  cho các điểm ban đầu tại $t=0$.
+\end{enumerate}
+\end{proposition}
+
+\paragraph{Từng giả thiết dùng để làm gì.}
+\begin{itemize}[leftmargin=1.5em]
+\item \emph{Liên tục và Lipschitz địa phương theo $x$.} Đây là điều kiện để định lý tồn tại và duy
+  nhất nghiệm (Picard--Lindelöf), phụ thuộc liên tục vào điều kiện đầu và định lý kéo dài nghiệm áp
+  dụng được trên mọi $[0,T]$ với $T<1$. Nó \emph{không} nói gì về hành vi khi $t\to1$.
+\item \emph{$L(t)$ khả tích (phần a).} Đây là giả thiết cốt lõi: nó làm cho flow chỉ biến dạng khoảng
+  cách một hệ số bị chặn $e^{\pm\Lambda}$, $\Lambda=\int_0^1L$. Bỏ nó đi thì kết luận sai: trường
+  chính xác $(a-x)/\eps$ có $L(t)=1/\eps$ không khả tích, và mọi quỹ đạo kết thúc tại $a$ (bài nêu
+  ví dụ này ở cuối phụ lục; xem Mục~\ref{ch05:necessary}).
+\item \emph{$|v_\theta(0,t)|$ khả tích (phần a).} Kết hợp với $L$ khả tích, nó cho
+  $|v_\theta(x,t)|\le|v_\theta(0,t)|+L(t)|x|$ khả tích dọc mỗi quỹ đạo bị chặn, nên quỹ đạo có giới
+  hạn khi $t\uparrow1$ (tiêu chuẩn Cauchy).
+\item \emph{$\hat x_1$ bị chặn (phần b).} Cho cận $|X_t|\le|X_{t_0}|+M$: không quỹ đạo nào chạy ra vô
+  cùng.
+\item \emph{$\partial_x\hat x_1$ liên tục tới tận $t=1$ (phần b).} Đây là giả thiết ``chính quy'' thật
+  sự: nó buộc đạo hàm của bộ dự đoán ở gần $(z,1)$ xấp xỉ $g'(z)$. Mục~\ref{ch05:necessary} trình bày
+  phản ví dụ của bài cho thấy nếu bỏ giả thiết này (bộ dự đoán dùng một đầu vào ở thang $x/\eps$)
+  thì quy tắc $g'(z)\gtrless1$ sai.
+\item \emph{$g$ có hữu hạn điểm bất động (phần b).} Dùng ở Bước~2 của chứng minh: giữa $\liminf$ và
+  $\limsup$ của một quỹ đạo dao động luôn có một điểm $c$ không phải điểm bất động.
+\item \emph{Tăng trưởng tuyến tính trên $[0,t_0]$.} Chỉ để chuyển kết luận từ trạng thái tại $t_0$ về
+  điểm ban đầu tại $t=0$: khi đó ánh xạ $x_0\mapsto X_{t_0}$ là một đồng phôi tăng của $\R$.
+\end{itemize}
+
+\paragraph{Bài bình luận gì về phát biểu.}
+\begin{itemize}[leftmargin=1.5em]
+\item Phần (a) là một tính chất chuẩn của flow có cận Lipschitz khả tích \paperref{A, trích Hartman
+  2002, Ch.~V}, được ghi lại cho đầy đủ; phần mới là (b).
+\item Một MLP vận tốc với hàm kích hoạt Lipschitz và một nhúng thời gian (time embedding) trơn trên
+  $[0,1]$ thỏa (a): với nguồn liên tục tuyệt đối, phân phối điểm cuối của nó có mật độ, \emph{kể cả khi
+  nhiều mẫu nằm gần cùng một nguyên tử tại một thời điểm cắt hữu hạn}.
+\item Phần (b) áp dụng cho một bộ dự đoán dữ liệu một chiều bị chặn, hoặc một tổ hợp có dẫn hướng
+  của các bộ dự đoán. Xét $g_w=(1+w)\bar g_\varphi-wg_{\mathrm{unc}}$ với $g_w(0)=0$. Trung điểm có
+  lưu vực mở khi $g_w'(0)<1$ và hút nhiều nhất một điểm ban đầu khi $g_w'(0)>1$; một bộ dự đoán có đạo
+  hàm bị chặn có thể tái tạo ngưỡng $w_c$ (Mục~\ref{ch05:threshold}).
+\end{itemize}
+
+\begin{remark}
+Trong (b), điểm ban đầu được cho tại $t_0$. Bài lưu ý rằng kết luận cũng đúng cho nguồn tại thời điểm
+$0$ nếu flow trước đó ánh xạ $\R$ đồng phôi lên $\R$ tại $t_0$; điều kiện tăng trưởng tuyến tính là
+một điều kiện đủ cho việc đó (Bước~5 bên dưới) \paperref{A, phụ lục app:regular}.
+\end{remark}
+
+% ---------------------------------------------------------------------
+\subsection{Công cụ chuẩn dùng trong chứng minh}
+\label{ch05:tools}
+
+\paragraph{Mở rộng về thời gian âm.} Để các định lý ODE chuẩn áp dụng được tại $t=0$ (một điểm biên),
+bài mở rộng $v_\theta$ sang thời gian âm bằng $v_\theta(x,t)=v_\theta(x,0)$ với $t<0$ (trong (b): bằng
+$v_\theta(x,t)=v_\theta(x,t_0)$ với $t<t_0$). Trường mở rộng liên tục và Lipschitz địa phương trên tập
+mở $\R^d\times(-\infty,1)$, nên áp dụng được:
+\begin{itemize}[leftmargin=1.5em]
+\item \emph{tồn tại và duy nhất} (Picard--Lindelöf): qua mỗi điểm $(x,s)$ có đúng một nghiệm cực đại;
+\item \emph{phụ thuộc liên tục}: nghiệm tại thời điểm $t$ phụ thuộc liên tục vào trạng thái tại $s$;
+\item \emph{kéo dài nghiệm}: nếu nghiệm cực đại xác định trên $(T_-,T^*)$ và $T^*<1$, thì $(X_t,t)$ rời
+  khỏi mọi tập compact của miền khi $t\uparrow T^*$; nói riêng, một nghiệm \emph{bị chặn} trên
+  $[0,T^*)$ phải có $T^*=1$. Tương tự theo chiều ngược thời gian.
+\end{itemize}
+
+\paragraph{Bất đẳng thức Grönwall với nhân khả tích, cả hai chiều thời gian.} Nếu $u\ge0$ liên tục trên
+$[\alpha,\beta]$, $A\ge0$ và $L\ge0$ khả tích, thì
+\begin{equation}
+u(s)\le A+\int_\alpha^sLu\ \Rightarrow\ u(s)\le Ae^{\int_\alpha^sL},\qquad
+u(s)\le A+\int_s^\beta Lu\ \Rightarrow\ u(s)\le Ae^{\int_s^\beta L}.
+\label{ch05:eq-gronwall}
+\end{equation}
+Bài dùng hai dạng này mà không chứng minh (đây là kết quả chuẩn).
+
+\begin{addednote}
+\emph{Chứng minh ngắn của dạng thuận.} Đặt $\Psi(s)=A+\int_\alpha^sLu$. Vì $Lu$ khả tích, $\Psi$ liên tục
+tuyệt đối và $\Psi'=Lu\le L\Psi$ hầu khắp nơi. Do đó
+$\frac{d}{ds}\big(\Psi(s)e^{-\int_\alpha^sL}\big)=(\Psi'-L\Psi)e^{-\int_\alpha^sL}\le0$ hầu khắp nơi,
+và vì hàm trong ngoặc liên tục tuyệt đối nên nó không tăng: $\Psi(s)e^{-\int_\alpha^sL}\le\Psi(\alpha)=A$.
+Vậy $u\le\Psi\le Ae^{\int_\alpha^sL}$. Dạng ngược suy ra bằng đổi biến $s\mapsto\alpha+\beta-s$.
+\end{addednote}
+
+\paragraph{Tính đo được của $L$.} $L(t)=\sup_{x\ne y}|v_\theta(x,t)-v_\theta(y,t)|/|x-y|$ là supremum
+của các hàm liên tục theo $t$, nên nửa liên tục dưới, do đó đo được; vì thế $\int L$ có nghĩa.
+
+\paragraph{Ánh xạ Lipschitz bảo toàn tập null.} Nếu $\Psi:\R^d\to\R^d$ là $K$-Lipschitz và $N$ có độ
+đo Lebesgue $0$, thì $\Psi(N)$ có độ đo $0$: phủ $N$ bằng các hình cầu có tổng thể tích $<\delta$, ảnh
+của mỗi hình cầu bán kính $r$ nằm trong một hình cầu bán kính $Kr$, nên ảnh được phủ bởi các hình cầu
+có tổng thể tích $<K^d\delta$, với $\delta$ tùy ý.
+
+% ---------------------------------------------------------------------
+\subsection{Chứng minh phần (a)}
+\label{ch05:proof-a}
+
+\begin{proof}[Chứng minh (a)]
+\pfstep{Thiết lập.} Gọi $\Phi$ là ánh xạ điểm cuối $x_0\mapsto X_1$ và đặt
+\[
+\Lambda=\int_0^1L,\qquad V_0=\int_0^1|v_\theta(0,t)|\,dt .
+\]
+Theo định nghĩa của hằng số Lipschitz, $|v_\theta(x,t)-v_\theta(0,t)|\le L(t)|x|$, nên theo bất đẳng
+thức tam giác
+\begin{equation}
+|v_\theta(x,t)|\le|v_\theta(0,t)|+L(t)|x| .
+\label{ch05:eq-lingrowth}
+\end{equation}
+
+\pfstep{Bước 1 (nghiệm tồn tại trên $[0,1)$, bị chặn bởi $R$, và $X_1$ tồn tại).} Trên khoảng cực đại
+$[0,T^*)$ của một nghiệm, dạng tích phân $X_t=x_0+\int_0^tv_\theta(X_r,r)\,dr$ và
+\eqref{ch05:eq-lingrowth} cho
+\[
+|X_t|\le|x_0|+\int_0^t\big(|v_\theta(0,r)|+L(r)|X_r|\big)dr
+\le\underbrace{|x_0|+V_0}_{=A}+\int_0^tL(r)|X_r|\,dr .
+\]
+Grönwall thuận \eqref{ch05:eq-gronwall} với $u=|X_\cdot|$ cho
+\[
+|X_t|\le R:=(|x_0|+V_0)e^\Lambda .
+\]
+Nghiệm bị chặn nên theo định lý kéo dài, $T^*=1$. Với $r<t<1$,
+\[
+|X_t-X_r|\le\int_r^t|v_\theta(X_s,s)|\,ds\le\int_r^t\big(|v_\theta(0,s)|+L(s)R\big)ds\longrightarrow0
+\quad\text{khi }r\uparrow1,
+\]
+vì đây là phần đuôi của một tích phân hội tụ. Theo tiêu chuẩn Cauchy, $X_1=\lim_{t\uparrow1}X_t$ tồn
+tại.
+
+\pfstep{Bước 2 ($e^{-\Lambda}|x_0-y_0|\le|\Phi(x_0)-\Phi(y_0)|\le e^\Lambda|x_0-y_0|$).} Cho hai nghiệm
+$X,Y$ và $d(t)=|X_t-Y_t|$. Trừ hai dạng tích phân và dùng tính Lipschitz:
+\[
+d(t)\le d(0)+\int_0^tL\,d,\qquad\text{và với }r\le t:\quad
+X_r-Y_r=X_t-Y_t-\int_r^t\big(v_\theta(X_s,s)-v_\theta(Y_s,s)\big)ds,
+\]
+nên $d(r)\le d(t)+\int_r^tL\,d$. Grönwall thuận cho $d(t)\le d(0)e^{\int_0^tL}\le e^\Lambda d(0)$.
+Grönwall ngược trên $[0,t]$ với $A=d(t)$ cho $d(r)\le d(t)e^{\int_r^tL}$; lấy $r=0$:
+$d(0)\le e^\Lambda d(t)$. Vậy $e^{-\Lambda}d(0)\le d(t)\le e^\Lambda d(0)$ với mọi $t<1$; cho
+$t\uparrow1$ (giới hạn tồn tại theo Bước~1 và hàm chuẩn liên tục).
+
+\pfstep{Bước 3 ($\Phi$ là toàn ánh).} Cố định $z\in\R^d$ và một dãy $t_n\uparrow1$; gọi $Y^n$ là
+nghiệm với $Y^n_{t_n}=z$.
+\begin{itemize}[leftmargin=1.5em]
+\item \emph{Đi ngược về $0$.} Trên khoảng ngược của nó, $|Y^n_r|\le|z|+\int_r^{t_n}(|v_\theta(0,\cdot)|+L|Y^n|)
+  \le(|z|+V_0)+\int_r^{t_n}L|Y^n|$, nên Grönwall ngược cho $|Y^n_r|\le a:=(|z|+V_0)e^\Lambda$. Nghiệm bị
+  chặn nên (định lý kéo dài theo chiều ngược) $Y^n$ tới được thời điểm $0$. Đặt $x_n=Y^n_0$; $|x_n|\le a$.
+\item \emph{Đi xuôi tới $1$, đều theo $n$.} Theo Bước~1 áp dụng cho $x_n$:
+  $|Y^n_t|\le(|x_n|+V_0)e^\Lambda\le R':=(a+V_0)e^\Lambda$ với mọi $n$ và $t$. Đặt
+  \[
+  \eta_n=\int_{t_n}^1\big(|v_\theta(0,\cdot)|+LR'\big)\longrightarrow0 .
+  \]
+\item \emph{$(x_n)$ là dãy Cauchy.} Với $m>n$, $Y^n$ và $Y^m$ là hai nghiệm xuất phát từ $x_n$, $x_m$.
+  Bất đẳng thức dưới của Bước~2 (áp dụng trên $[0,t_m]$) và $Y^m_{t_m}=z=Y^n_{t_n}$ cho
+  \[
+  |x_n-x_m|\le e^\Lambda|Y^n_{t_m}-Y^m_{t_m}|=e^\Lambda|Y^n_{t_m}-Y^n_{t_n}|\le e^\Lambda\eta_n,
+  \]
+  trong đó bước cuối là $|Y^n_{t_m}-Y^n_{t_n}|\le\int_{t_n}^{t_m}|v_\theta(Y^n,\cdot)|\le\eta_n$
+  theo \eqref{ch05:eq-lingrowth}. Vậy $x_n\to x^\ast$.
+\item \emph{Ảnh của giới hạn.} $|\Phi(x_n)-z|=|Y^n_1-Y^n_{t_n}|\le\eta_n\to0$, và $\Phi$ liên tục
+  (thậm chí $e^\Lambda$-Lipschitz theo Bước~2), nên $\Phi(x^\ast)=\lim\Phi(x_n)=z$.
+\end{itemize}
+
+\pfstep{Bước 4 (phân phối điểm cuối không có nguyên tử).} $X_1=\Phi(X_0)$. Theo Bước~2--3, $\Phi$ là
+song ánh và $\Phi^{-1}$ là $e^\Lambda$-Lipschitz (từ bất đẳng thức dưới). Nếu $N$ là một tập Borel có
+độ đo Lebesgue $0$, thì $\Phi^{-1}(N)$ là Borel (vì $\Phi$ liên tục) và, là ảnh của $N$ qua ánh xạ
+$e^\Lambda$-Lipschitz $\Phi^{-1}$, có độ đo $0$ (Mục~\ref{ch05:tools}). Do đó
+\[
+\Pr(X_1\in N)=\Pr\big(X_0\in\Phi^{-1}(N)\big)=0
+\]
+với mọi $X_0$ liên tục tuyệt đối. Điểm là tập null, nên không có nguyên tử.
+
+\pfstep{Kết luận.} Theo Bước~2 và~3, $\Phi$ là một song ánh song-Lipschitz (nên là đồng phôi), và theo
+Bước~4 phân phối điểm cuối liên tục tuyệt đối và không có nguyên tử.
+\end{proof}
+
+\begin{example}[Trường chính xác ``được làm trơn'']
+\label{ch05:ex-delta}
+Một trường đơn giản minh họa cả hai mặt của phần (a).
+\begin{addednote}
+Ví dụ này không có trong bài. Lấy một nguyên tử $a\in\R$ và một tham số $\delta>0$, đặt
+$v_\delta(x,t)=(a-x)/(\eps+\delta)$. Đây là trường chính xác $(a-x)/\eps$ với mẫu số bị ``chặn
+dưới'' bởi $\delta$, giống một mạng không thể tạo ra hệ số $1/\eps$ tùy ý lớn. Ta có
+$L(t)=1/(1-t+\delta)$, $\Lambda=\int_0^1L=\log\frac{1+\delta}{\delta}<\infty$, và $|v_\delta(0,t)|$ khả
+tích, nên Mệnh đề~\ref{ch05:prop-regular}(a) áp dụng.
+
+Tính trực tiếp: với $Y=X-a$, $\dot Y=-Y/(1+\delta-t)$, nên $Y_t=Y_0\,(1+\delta-t)/(1+\delta)$ và
+\[
+X_1-a=\frac{\delta}{1+\delta}\,(X_0-a)=e^{-\Lambda}(X_0-a).
+\]
+Vậy $\Phi$ là phép co tỉ số đúng bằng $e^{-\Lambda}$: cận dưới của Bước~2 là chặt. Với $a=0$,
+$X_0\sim\N(0,1)$, điểm cuối có luật $\N\big(0,(\delta/(1+\delta))^2\big)$: có mật độ, không có nguyên
+tử. Nhưng khối lượng trong bán kính $0.05$ quanh $a$ là $2\Phi_{\N}(0.05(1+\delta)/\delta)-1$, bằng
+$0.418$ khi $\delta=10^{-1}$ và lớn hơn $0.999999$ khi $\delta=10^{-2}$ (kiểm bằng Python). Đây là minh họa
+cho nhận xét của bài: \emph{một luật không nguyên tử vẫn có thể đặt gần như toàn bộ khối lượng trong
+bán kính $\delta$ quanh các nguyên tử} (Mục~\ref{ch05:consequences}).
+\end{addednote}
+\end{example}
+
+% ---------------------------------------------------------------------
+\subsection{Chứng minh phần (b)}
+\label{ch05:proof-b}
+
+\begin{proof}[Chứng minh (b)]
+\pfstep{Thiết lập.} Viết $m=\hat x_1$, $M=\sup|m|$ và $h=g-\mathrm{id}$ (vậy điểm bất động của $g$ là
+nghiệm của $h=0$). Phương trình là
+\[
+\dot X_t=\frac{m(X_t,t)-X_t}{\eps},\qquad\eps=1-t .
+\]
+
+\pfstep{Bước 1 (nghiệm duy nhất, bảo toàn thứ tự, toàn cục trên $[t_0,1)$ và bị chặn).} Trên các tập
+compact của $\R\times[t_0,1)$, $\partial_xm$ bị chặn (liên tục trên compact) và $\eps$ bị chặn dưới
+bởi một số dương. Do đó $v_\theta$ Lipschitz địa phương, nghiệm duy nhất. Hai nghiệm có thứ tự tại $t_0$
+giữ thứ tự \emph{chặt}: nếu chúng gặp nhau tại một thời điểm thì theo tính duy nhất chúng trùng nhau
+mãi mãi, kể cả tại $t_0$; và theo định lý giá trị trung gian, chúng không thể đổi thứ tự mà không gặp
+nhau. Tiếp theo, vì $\frac{d}{dt}\frac1\eps=\frac1{\eps^2}$,
+\[
+\frac{d}{dt}\frac{X_t}{\eps}=\frac{\dot X_t}{\eps}+\frac{X_t}{\eps^2}
+=\frac{m(X_t,t)-X_t}{\eps^2}+\frac{X_t}{\eps^2}=\frac{m(X_t,t)}{\eps^2}.
+\]
+Tích phân từ $t_0$ tới $t$ và nhân với $\eps=1-t$:
+\begin{equation}
+X_t=\frac{\eps}{1-t_0}X_{t_0}+\eps\int_{t_0}^t\frac{m(X_r,r)}{(1-r)^2}\,dr,
+\qquad |X_t|\le|X_{t_0}|+M,
+\label{ch05:eq-pd-regb}
+\end{equation}
+trong đó cận suy ra từ $\eps/(1-t_0)\le1$ và
+$\eps\int_{t_0}^tM(1-r)^{-2}dr=\eps M\big(\frac1\eps-\frac1{1-t_0}\big)\le M$. Nghiệm bị chặn nên
+(định lý kéo dài) mọi nghiệm tồn tại trên $[t_0,1)$.
+
+\pfstep{Bước 2 (mọi nghiệm hội tụ về một điểm bất động của $g$).} Đặt $a=\liminf_{t\uparrow1}X_t$,
+$b=\limsup_{t\uparrow1}X_t$ (hữu hạn theo Bước~1) và giả sử phản chứng $a<b$.
+\begin{itemize}[leftmargin=1.5em]
+\item Vì $g$ chỉ có hữu hạn điểm bất động, khoảng $(a,b)$ chứa một $c$ với $h(c)\ne0$; giả sử
+  $h(c)>0$, tức $m(c,1)=g(c)>c$.
+\item Theo tính liên tục của $m(c,\cdot)$ tại $t=1$, có $t_1<1$ với $m(c,t)>c$ trên $[t_1,1]$.
+\item Vì $X$ dao động giữa gần $a$ và gần $b$ vô số lần, có $t_1\le t_2<t_3$ với $X_{t_2}>c>X_{t_3}$.
+  Đặt
+  \[
+  \tau=\sup\{r\in[t_2,t_3]:X_r\ge c\}.
+  \]
+  Vì $X$ liên tục, $X_\tau=c$ và $X<c$ trên $(\tau,t_3]$. Do đó đạo hàm phải tại $\tau$ thỏa
+  $\dot X_\tau=\lim_{s\downarrow0}(X_{\tau+s}-c)/s\le0$.
+\item Nhưng phương trình cho $\dot X_\tau=(m(c,\tau)-c)/(1-\tau)>0$. Mâu thuẫn.
+\end{itemize}
+Trường hợp $h(c)<0$ đối xứng (xét một lần cắt đi lên). Vậy $X_t\to\ell$. Nếu $h(\ell)=2\eta>0$, thì
+$m(\ell,1)-\ell=2\eta$, và do tính liên tục đồng thời của $m$ tại $(\ell,1)$ cùng $X_t\to\ell$, ta có
+$m(X_t,t)-X_t\ge\eta$ khi $t$ gần $1$; tức $\dot X_t\ge\eta/\eps$. Vì $\int^1dt/\eps=\infty$, $X_t\to\infty$,
+mâu thuẫn. Tương tự nếu $h(\ell)<0$. Vậy $g(\ell)=\ell$.
+
+\pfstep{Bước 3 ($g'(z)>1\Rightarrow$ nhiều nhất một trạng thái tại $t_0$ hội tụ về $z$).} Giả sử hai
+nghiệm $X<Y$ cùng hội tụ về $z$. Hiệu $D=Y-X>0$ (Bước~1) thỏa, theo định lý giá trị trung bình,
+\[
+\dot D=\frac{\big(m(Y_t,t)-m(X_t,t)\big)-(Y_t-X_t)}{\eps}
+=D\,\frac{\partial_xm(\xi_t,t)-1}{\eps},\qquad\xi_t\ \text{nằm giữa}\ X_t\ \text{và}\ Y_t .
+\]
+Đặt $c_g=(g'(z)-1)/2>0$. Vì $\partial_xm$ liên tục trên $\R\times[t_0,1]$ và $m(\cdot,1)=g$, ta có
+$\partial_xm(z,1)=g'(z)=1+2c_g$, nên $\partial_xm>1+c_g$ trong một lân cận của $(z,1)$. Vì
+$\xi_t\to z$, khi $t$ gần $1$ thì $(\xi_t,t)$ nằm trong lân cận đó và
+\[
+\frac{d}{dt}\log D\ge\frac{c_g}{\eps}.
+\]
+Tích phân, $\log D_t\to+\infty$, tức $D_t\to\infty$; nhưng $D_t\to z-z=0$. Mâu thuẫn.
+
+\pfstep{Bước 4 ($g'(z)<1\Rightarrow$ một khoảng mở khác rỗng các trạng thái tại $t_0$ hội tụ về $z$).}
+Vì $h'(z)=g'(z)-1<0$ và các điểm bất động cô lập, chọn $\delta>0$ với
+$h(z-\delta)>0>h(z+\delta)$ và không có điểm bất động nào khác trong $[z-\delta,z+\delta]$; rồi chọn
+$t_1<1$ với
+\[
+m(z-\delta,t)>z-\delta,\qquad m(z+\delta,t)<z+\delta\qquad\text{trên }[t_1,1]
+\]
+(liên tục theo $t$ tại $t=1$ của $m(z\pm\delta,\cdot)$).
+\begin{itemize}[leftmargin=1.5em]
+\item \emph{Khoảng $[z-\delta,z+\delta]$ bất biến sau $t_1$.} Nếu một nghiệm nằm trong khoảng tại $t_1$
+  rồi thoát ra phía trên, tại thời điểm cuối cùng $\tau$ trước khi thoát mà $X_\tau=z+\delta$ ta có
+  $\dot X_\tau\ge0$, trong khi phương trình cho $\dot X_\tau=(m(z+\delta,\tau)-z-\delta)/\eps<0$.
+  Đối xứng tại $z-\delta$. Theo Bước~2, nghiệm hội tụ về một điểm bất động trong
+  $[z-\delta,z+\delta]$, tức là về $z$.
+\item \emph{Ánh xạ $F:X_{t_0}\mapsto X_{t_1}$ là toàn ánh.} $F$ liên tục (phụ thuộc liên tục), và
+  theo \eqref{ch05:eq-pd-regb} tại $t=t_1$, vì $\eps_{t_1}\int m/(1-r)^2\ge-M$,
+  \[
+  F(x)\ge\frac{1-t_1}{1-t_0}\,x-M\to\infty\quad(x\to\infty),\qquad F(x)\to-\infty\quad(x\to-\infty)
+  \]
+  (bất đẳng thức đối xứng). Theo định lý giá trị trung gian, $F$ lên toàn $\R$.
+\item \emph{Kết luận của bước.} $F^{-1}((z-\delta,z+\delta))$ mở (vì $F$ liên tục), khác rỗng (vì
+  $F$ toàn ánh), và mọi trạng thái trong nó hội tụ về $z$. Vì $F$ bảo toàn thứ tự (Bước~1, nên
+  tăng chặt), tập này là một khoảng.
+\end{itemize}
+
+\pfstep{Bước 5 (từ $t_0$ về $0$, dưới tăng trưởng tuyến tính).} Giả sử $|v_\theta(x,t)|\le C(1+|x|)$ trên
+$\R\times[0,t_0]$. Grönwall theo cả hai chiều thời gian chặn mọi nghiệm trên $[0,t_0]$: nghiệm từ mọi
+$x_0$ tới được $t_0$, và mọi trạng thái tại $t_0$ đều đạt được từ một $x_0$ nào đó (đi ngược). Cùng với
+tính duy nhất, ánh xạ $x_0\mapsto X_{t_0}$ là một song ánh liên tục, tăng chặt của $\R$, nên là đồng
+phôi. Tạo ảnh của một điểm là một điểm, tạo ảnh của một khoảng mở là một khoảng mở.
+
+\pfstep{Kết luận.} Bước~2--4 cho các khẳng định của (b) với trạng thái tại $t_0$. Dưới điều kiện tăng
+trưởng tuyến tính, Bước~5 chuyển chúng về điểm ban đầu tại $t=0$.
+\end{proof}
+
+\begin{addednote}
+\emph{Vì sao ngưỡng là $g'(z)=1$: đổi thời gian.} Khi $m(x,t)=g(x)$ không phụ thuộc thời gian, đặt
+$s=-\log\eps$ (nên $ds/dt=1/\eps$). Phương trình trở thành phương trình \emph{tự trị}
+$\frac{dx}{ds}=g(x)-x=h(x)$ trên $s\in[s_0,\infty)$. Tuyến tính hóa tại điểm bất động $z$:
+$\frac{d}{ds}(x-z)\approx(g'(z)-1)(x-z)$. Vậy $z$ là điểm hút (sink) khi $g'(z)<1$ và điểm đẩy (source)
+khi $g'(z)>1$; đây là hình ảnh mà Bước~3--4 chứng minh chặt chẽ khi $m$ còn phụ thuộc $t$ (khi đó
+$m(\cdot,t)\to g$ cùng với đạo hàm, nhờ tính liên tục tới $t=1$).
+\end{addednote}
+
+% ---------------------------------------------------------------------
+\subsection{Các giả thiết là cần thiết}
+\label{ch05:necessary}
+
+Bài chỉ ra hai ví dụ cho thấy các giả thiết của Mệnh đề~\ref{ch05:prop-regular} không thể bỏ
+\paperref{A, cuối phụ lục app:regular}.
+
+\paragraph{Cho (a): trường chính xác.} Trường hướng về một nguyên tử, $(a-x)/\eps$, có $L(t)=1/\eps$,
+không khả tích trên $[0,1)$, và mọi quỹ đạo kết thúc tại $a$ (thật vậy, $X_t-a=\eps(X_0-a)$). Vậy
+luật điểm cuối là $\delta_a$, một nguyên tử: kết luận (a) sai khi bỏ tính khả tích.
+
+\paragraph{Cho (b): một đầu vào ở thang $x/\eps$.} Cho $\chi$ trơn với $\chi=0$ trên $[-1,1]$ và
+$\chi=1$ ngoài $[-2,2]$; cho $g$ bị chặn, $g(x)=2x$ trên $[-1,1]$, có hữu hạn điểm bất động; và đặt
+\[
+m(x,t)=g(x)\,\chi(x/\eps)\quad(t<1),\qquad m(\cdot,1)=g .
+\]
+Khi đó $m$ bị chặn và liên tục trên $\R\times[t_0,1]$, nhưng $\partial_xm(0,t)=0\ne g'(0)$: đạo hàm
+không liên tục tại $(0,1)$. Mọi $x_0$ với $|x_0|\le1-t_0$ đi theo
+\[
+X_t=\frac{x_0\,\eps}{1-t_0}\longrightarrow0,
+\]
+mặc dù $g'(0)=2>1$: một đầu vào ở thang $x/\eps$ phá vỡ (b). Bài lưu ý rằng đầu vào
+$\operatorname{asinh}(tx/\eps^2)$ dùng trong phần thí nghiệm \paperref{A, mục sec:intervention-tests}
+tác động ở thang của điểm hòa theo cùng cách.
+
+\begin{addednote}
+\emph{Kiểm các chi tiết của ví dụ (b).}
+(i) \emph{Liên tục tại $(0,1)$}: $|m(x,t)-g(x)|\le|g(x)|\,|1-\chi(x/\eps)|\le|g(x)|$ (giả sử
+$0\le\chi\le1$), và $g(x)\to g(0)=0$ khi $x\to0$; tại $(x,1)$ với $x\ne0$, khi $(x',t)$ gần đó thì
+$|x'/\eps|>2$ nên $m=g$.
+(ii) \emph{Quỹ đạo}: khi $|X_t|\le\eps$ thì $\chi(X_t/\eps)=0$, $m=0$, nên $\dot X=-X/\eps$, nghiệm là
+$X_t=X_{t_0}\eps/(1-t_0)$; với $|x_0|\le1-t_0$ thì $|X_t|/\eps=|x_0|/(1-t_0)\le1$ mãi mãi, nên quỹ
+đạo không bao giờ rời vùng $\chi=0$.
+(iii) \emph{Giả thiết nào hỏng}: $\partial_xm(x,t)=g'(x)\chi(x/\eps)+g(x)\chi'(x/\eps)/\eps$; tại
+$x=0$ nó bằng $0$ với mọi $t<1$ nhưng $\partial_xm(0,1)=g'(0)=2$. Như vậy một bộ dự đoán ``nhìn thấy''
+$x/\eps$ có thể có lưu vực mở ở một điểm mà quy tắc $g'$ dự đoán là đẩy.
+\end{addednote}
+
+% ---------------------------------------------------------------------
+\subsection{Một bộ dự đoán có đúng ngưỡng $w_c$}
+\label{ch05:threshold}
+
+Phần (b) cho phép hỏi: một bộ dự đoán \emph{có đạo hàm bị chặn} có thể tái tạo ngưỡng $w_c=1/\sinh^2B$
+của Định lý~\lbl{thm:composition} không? Bài trả lời là có \paperref{A, đoạn ``A predictor with the exact
+threshold'', phụ lục app:regular}.
+
+\paragraph{Xây dựng.} Đặt $H(x)=\tanh x+2\tanh^3x$, và với $a,b>0$, $a/b=w_c$, lấy
+\[
+\bar g_\varphi=H+a\tanh,\qquad g_{\mathrm{unc}}=H+(a+b)\tanh .
+\]
+Tổ hợp có dẫn hướng là
+\[
+g_w=(1+w)\bar g_\varphi-wg_{\mathrm{unc}}=H+\big((1+w)a-w(a+b)\big)\tanh=H+(a-bw)\tanh,
+\]
+nên $g_w(0)=0$ và, vì $H'(0)=1$, $\tanh'(0)=1$,
+\[
+g_w'(0)=1+a-bw .
+\]
+Do đó $g_w'(0)<1\iff w>a/b=w_c$. Theo Mệnh đề~\ref{ch05:prop-regular}(b), với các bộ dự đoán không phụ
+thuộc thời gian này, trung điểm $0$ \emph{hút} (có lưu vực mở) khi $w>w_c$ và \emph{đẩy} (hút nhiều
+nhất một điểm) khi $w<w_c$. Tại $w=w_c$, $g_w=H$ và
+\[
+g_w(x)-x=\tanh x-x+2\tanh^3x=\big(-\tfrac{x^3}{3}\big)+2x^3+O(x^5)=\tfrac53x^3+O(x^5),
+\]
+nên trung điểm cũng đẩy (trong thời gian $s=-\log\eps$, $dx/ds\approx\frac53x^3$ đẩy mọi $x\ne0$ ra xa).
+Như vậy ngưỡng hút của trung điểm là đúng $w_c$, như ở trường chính xác.
+
+\begin{addednote}
+\emph{Kiểm các giả thiết của (b) cho $g_w$.} $g_w$ bị chặn ($|\tanh|\le1$) và $g_w'$ bị chặn. Hàm
+$g_w-\mathrm{id}$ giải tích thực, không đồng nhất bằng $0$, và tiến tới $\mp\infty$ khi $x\to\pm\infty$,
+nên các không điểm của nó nằm trong một đoạn compact và hữu hạn: $g_w$ có hữu hạn điểm bất động.
+
+\emph{Ví dụ số ($B=1$, kiểm bằng Python).} $w_c=1/\sinh^21=0.7241$. Lấy $b=1$, $a=w_c$.
+\begin{itemize}[leftmargin=1.5em,nosep]
+\item $w=w_c/2$: $g_w'(0)=1.362>1$; điểm bất động dương duy nhất là $x\approx3.344$ (hút,
+  $g'\approx0.036$). Trung điểm đẩy.
+\item $w=2w_c$: $g_w=(1-w_c)\tanh+2\tanh^3$, $g_w'(0)=0.276<1$. Các điểm bất động dương là $0.8488$
+  ($g'\approx1.64$, đẩy) và $2.0934$ ($g'\approx0.35$, hút); theo tính lẻ còn có các điểm đối xứng.
+  Với $t_0=0$, lưu vực của $0$ là $(-0.8488,0.8488)$, có xác suất $2\Phi_{\N}(0.8488)-1=0.604$ dưới
+  $\N(0,1)$.
+\end{itemize}
+Xác suất $0.604$ này \emph{khác} xác suất của trường chính xác ở $B=1$, $w=2w_c$ (bài ghi $0.406$ trong
+Bảng \lbl{tab:learned-main}). Bộ dự đoán này tái tạo \emph{ngưỡng}, không tái tạo khối lượng lưu vực;
+bài không khẳng định gì hơn.
+\end{addednote}
+
+\begin{figure}[htb]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.72\linewidth,height=6.2cm,xmin=-3,xmax=3,ymin=-3.2,ymax=3.2,
+  axis lines=middle,xlabel={$x$},ylabel={},samples=161,domain=-3:3,
+  legend style={at={(0.02,0.98)},anchor=north west,font=\small,draw=none,fill=white,fill opacity=0.8}]
+\addplot[gray,dashed,thick] {x};
+\addlegendentry{$y=x$}
+\addplot[exact,thick] {(1-0.72406)*tanh(x)+2*tanh(x)^3};
+\addlegendentry{$g_w$, $w=2w_c$}
+\addplot[net,thick] {(1+0.36203)*tanh(x)+2*tanh(x)^3};
+\addlegendentry{$g_w$, $w=w_c/2$}
+\addplot[only marks,mark=*,mark size=1.8pt,blend] coordinates {(0,0)};
+\addplot[only marks,mark=o,mark size=2pt,exact] coordinates {(0.8488,0.8488) (-0.8488,-0.8488)};
+\addplot[only marks,mark=*,mark size=1.8pt,exact] coordinates {(2.0934,2.0934) (-2.0934,-2.0934)};
+\end{axis}
+\end{tikzpicture}
+\caption{Bộ dự đoán $g_w=H+(a-bw)\tanh$ với $B=1$, $b=1$, $a=w_c=0.7241$ (hình do người soạn vẽ).
+Điểm bất động là giao với đường $y=x$. Với $w=2w_c$ (xanh), độ dốc tại $0$ nhỏ hơn $1$: trung điểm hút;
+các điểm $\pm0.8488$ (tròn rỗng) đẩy và là biên lưu vực. Với $w=w_c/2$ (cam), độ dốc tại $0$ lớn hơn $1$:
+trung điểm đẩy.}
+\label{ch05:fig-gw}
+\end{figure}
+
+% ---------------------------------------------------------------------
+\subsection{Hệ quả: lưỡng phân nguyên tử--điểm trộn không sống sót qua xấp xỉ chính quy}
+\label{ch05:consequences}
+
+\paragraph{Trường chính xác cần độ dốc cỡ $\eps^{-2}$.} Bài viết \paperref{A, cuối mục
+sec:regular-learned}: để khớp trường chính xác tại một điểm hòa, bộ dự đoán dữ liệu cần hằng số
+Lipschitz không gian ít nhất cỡ $\eps^{-2}$, và vận tốc cần cỡ $\eps^{-3}$, vì trung bình hai nguyên tử
+chính xác thay đổi một lượng cố định qua một lớp có bề rộng $O(\eps^2)$. Đầu vào
+$\operatorname{asinh}(tx/\eps^2)$ phân giải được thang này.
+
+\begin{addednote}
+\emph{Tính cụ thể.} Bộ dự đoán của trường ghép là $\hat x_1(x,t)=F(tx/\eps^2)$, và $F$ đi từ $-1$
+(khi $\zeta\to-\infty$) tới $1$ (khi $\zeta\to+\infty$): một biến thiên cố định cỡ $2$ xảy ra khi
+$\zeta$ chạy qua một khoảng cỡ vài lần $B$, tức khi $x$ chạy qua một khoảng bề rộng
+$O(\eps^2)$. Theo định lý giá trị trung bình, hằng số Lipschitz của $\hat x_1$ ít nhất bằng biến thiên
+chia bề rộng, tức cỡ $\eps^{-2}$; vận tốc $(\hat x_1-x)/\eps$ thêm một thừa số $1/\eps$.
+
+Ví dụ $B=1$, $w=2w_c$: từ công thức đóng của $F_w$ \paperref{A, (eq:composition-mean)},
+$F_w'(0)=(1-w\sinh^2B)/\cosh^2B=-1/\cosh^21\approx-0.420$. Vậy
+$\partial_x\hat x_1(0,t)=tF_w'(0)/\eps^2\approx-4.2\times10^{5}$ tại $\eps=10^{-3}$, và đạo hàm của vận
+tốc cỡ $4.2\times10^{8}$ (kiểm bằng Python). Một MLP có trọng số cỡ thông thường không tạo ra những độ
+dốc như vậy; một đầu vào $\operatorname{asinh}(tx/\eps^2)$ có sẵn biến phóng to thì làm được.
+Điều này cũng cho thấy vì sao trường chính xác \emph{không} thỏa giả thiết của
+Mệnh đề~\ref{ch05:prop-regular}(b): $\partial_x\hat x_1$ không bị chặn khi $t\to1$.
+\end{addednote}
+
+\paragraph{Ba hệ quả mà bài rút ra.}
+\begin{enumerate}[leftmargin=1.5em]
+\item \emph{Lưỡng phân không sống sót qua xấp xỉ chính quy.} Lưỡng phân nguyên tử--điểm trộn của mục
+  \lbl{sec:intervention-atomicity} là tính chất của trường chính xác; một trường chính quy theo nghĩa (a)
+  không có nguyên tử nào, còn theo (b) thì điểm hút được quyết định bởi $g'$, không bởi cấu trúc
+  posterior. Với trường chính xác, lưỡng phân là một giới hạn $t\to1$ ở $h$ cố định, không đều theo $h$
+  tại một thời điểm cắt dương (Mục~\ref{ch05:limits}).
+\item \emph{Không có cận.} Bài không đưa ra cận nào, ở thời điểm cắt hữu hạn hay cho trường gần trường
+  chính xác, về khối lượng mà một trường học được đặt gần một điểm hòa.
+\item \emph{Không nguyên tử $\ne$ không sao chép.} Một luật không nguyên tử không phải bằng chứng chống
+  lại sự sao chép (replication): nó có thể đặt gần như toàn bộ khối lượng trong khoảng cách $\delta$
+  bất kỳ của các nguyên tử (xem Ví dụ~\ref{ch05:ex-delta}), và các tiêu chí sao chép đo đúng khối lượng
+  trong quả cầu bán kính $\delta$ đó, như Bảng \lbl{tab:learned-main} của bài làm (tỉ lệ nguồn nằm
+  trong $0.05$ của đích tại $\eps=10^{-5}$).
+\end{enumerate}
+
+\begin{remark}[Liên hệ với thí nghiệm]
+Bảng \lbl{tab:learned-main} của bài cho thấy điều Mệnh đề dự báo: mạng vận tốc chuẩn bỏ lỡ điểm trộn
+(ví dụ hai nguyên tử, $B=1$, $w=5w_c$: chính xác $0.878$, mạng vận tốc $0.000\pm0.000$), còn mạng được
+cho thêm đầu vào ``oracle'' $\operatorname{asinh}(tx/\eps^2)$ đặt tâm tại điểm hòa thì tái tạo được
+($0.881\pm0.003$ với mạng vận tốc, $0.878\pm0.001$ với mạng dự đoán dữ liệu); số liệu là trung bình
+$\pm$ độ lệch chuẩn tổng thể qua năm seed. Bài nhấn mạnh các cột ``oracle'' là đối chứng dương, không
+phải biến thể mô hình, vì vị trí điểm hòa được biết trước.
+\end{remark}
+
+\begin{exercise}
+Kiểm khai triển $H(x)-x=\frac53x^3+O(x^5)$ với $H=\tanh+2\tanh^3$, rồi chứng minh rằng với
+$dx/ds=H(x)-x$, mọi $x(0)\ne0$ đủ nhỏ rời khỏi lân cận của $0$.
+\emph{Gợi ý:} $\tanh x=x-x^3/3+O(x^5)$; xét dấu của $x\,dx/ds$.
+\end{exercise}
+
+\begin{exercise}
+Với $v_\delta=(a-x)/(\eps+\delta)$ trong $\R^d$, tính $\Lambda$ và ánh xạ điểm cuối $\Phi$, và chứng tỏ
+cả hai cận ở Bước~2 của chứng minh (a) đều chặt: cận dưới đạt bởi $v_\delta$, cận trên đạt bởi
+$\tilde v_\delta=(x-a)/(\eps+\delta)$. \emph{Gợi ý:} với $\tilde v_\delta$, $Y=X-a$ thỏa
+$\dot Y=Y/(1+\delta-t)$, nên khoảng cách giãn đúng hệ số $e^\Lambda$.
+\end{exercise}
+
+\begin{exercise}
+Trong xây dựng $g_w$ của Mục~\ref{ch05:threshold}, lấy $B=2$. Tính $w_c$, chọn $a=w_c$, $b=1$ và
+chứng tỏ rằng tập các $w$ mà $g_w$ không còn điểm bất động dương nào là một nửa đường thẳng; ước lượng
+đầu mút của nó bằng số. \emph{Gợi ý:} với $x>0$, $g_w(x)$ giảm khi $w$ tăng; vẽ $g_w(x)-x$.
+\end{exercise}
+
+% ---------------------------------------------------------------------
+\subsection{Giới hạn mà bài tự nêu}
+\label{ch05:limits}
+
+Phần \emph{Limitations} của bài \paperref{A, mục sec:limitations} chia làm ba nhóm. Dưới đây mỗi mục
+được trình bày lại kèm giải thích ý nghĩa.
+
+\subsubsection{Phạm vi lý thuyết}
+\begin{enumerate}[leftmargin=1.5em]
+\item \emph{Mọi kết quả mô tả trường chính xác.} Một trường học được chính quy không có nguyên tử điểm
+  cuối (Mệnh đề~\ref{ch05:prop-regular}), và bài không cho cận nào ở thời điểm cắt hữu hạn hay cho trường
+  gần trường chính xác. \emph{Ý nghĩa:} các định lý nói về \emph{mục tiêu hồi quy}, không phải về
+  output của một mạng cụ thể.
+\item \emph{Chỉ ODE dòng xác suất (probability-flow ODE) tất định.} Sampler ngẫu nhiên (stochastic),
+  thêm nhiễu ở mỗi bước, không được bao hàm; bài không biết nhiễu đó có đẩy nguồn ra khỏi lưu vực của
+  một điểm trộn hay không. \emph{Ý nghĩa:} lưu vực mở của điểm trộn là một khái niệm cho flow tất định;
+  với nhiễu, một quỹ đạo có thể bị đá ra khỏi lưu vực ở gần cuối.
+\item \emph{Các kết quả với bề rộng nhãn $h>0$ cần prior dương chặt trên một support chung}, như khi
+  có nhiễu nhãn trên nhãn định danh. Dưới điều kiện cứng (hard conditioning, $h=0$), chế độ của
+  classifier-free guidance chuẩn, trung bình của hai trường đã trộn
+  \paperref{A, mục sec:posmix, (eq:hard-average)}: $\sum_i\lambda_iv_{e_i}=(z-x)/\eps$ với
+  $z=\sum_i\lambda_ia_i$ đưa mọi nguồn về $z$. Phép conjunction dưới điều kiện cứng được phân tích cho
+  nhãn định danh (Định lý \lbl{thm:hardconj}); với nhãn chung cho nhiều ví dụ, bài chỉ chứng minh được
+  rằng các điểm hòa và một số điểm ngoài support hút các tập mở (Định lý \lbl{thm:hardconj-class}),
+  chứ không chỉ ra mọi nguồn kết thúc ở đâu.
+\item \emph{Không bao hàm:} hỗn hợp có support khác nhau; và, với prior dương, các lịch $w(t)$ không bị
+  chặn, có biến phân không bị chặn gần $t=1$, hoặc nhận giá trị trong $(-1,0)$ gần $t=1$ tùy ý mà không
+  là hằng ở đó. Trọng số điểm cuối của các trường trung bình chưa được xác định.
+\item \emph{``Chỉ đổi trọng số'' là phát biểu về giới hạn $t\uparrow1$.} Tại một thời điểm cắt dương,
+  vẫn có nguồn nằm gần một điểm hòa, nhiều hơn khi $h$ nhỏ. Với trung bình nhãn tại $w=0$ trên hai
+  nguyên tử của Định lý \lbl{thm:composition}, tỉ lệ nguồn nằm trong $0.05$ của trung điểm là $0.32$,
+  $0.033$, $0.0033$ tại $\eps=10^{-3},10^{-4},10^{-5}$ khi $h=0.05$, gần với $2\Phi(u_0\ell\eps/h^2)-1$,
+  và $0.017$, $0.0015$, $0.00013$ khi $h=0.2$ \paperref{A, phụ lục apx:finite-cutoff}. Ở $\eps$ cố định,
+  khối lượng này tăng khi $h$ giảm, tiến tới khối lượng của trung bình cứng, vốn kết thúc tại trung
+  điểm; nên không cận nào đều theo $h$ có thể nhỏ. Quy tắc dấu phân loại các \emph{giới hạn}, không
+  phân loại khối lượng gần điểm hòa ở một thời điểm cắt.
+\item \emph{Phân loại phổ bỏ qua các profile không hyperbolic}, trừ conjunction tại $w_c$
+  (Định lý \lbl{thm:wc}), và các mặt (face) có bao affine chứa ứng viên chiếu. Với hệ số cố định và một
+  prior dương thay đổi tự do có hệ số khác không, profile không hyperbolic là ngoại lệ
+  (Nhận xét \lbl{rem:generic}), và mặt đi qua ứng viên không xuất hiện trong các cấu hình của bài; nhưng
+  không trường hợp nào được chứng minh là vô hại.
+\item \emph{Mệnh đề \lbl{prop:twoatom} chỉ cho điều kiện cần, cho điểm hòa hai nguyên tử.} Với điểm hòa
+  ba nguyên tử trở lên, và cho điều kiện đủ, tiêu chuẩn phổ phải được kiểm từng trường hợp.
+\end{enumerate}
+
+\begin{table}[htb]
+\centering\small
+\caption{Tỉ lệ nguồn $\N(0,1)$ nằm trong $0.05$ của trung điểm tại thời điểm cắt $\eps$, dưới trung
+bình nhãn ($w=0$) trên hai nguyên tử của Định lý \lbl{thm:composition}, $u_0=\ell=1$, $B=1/h^2$;
+$x_\star$ là nguồn ngưỡng, cột cuối là ước lượng $2\Phi(B\eps)-1$. Chép nguyên từ
+\paperref{A, Bảng \textup{tab:finite-cutoff}}.}
+\label{ch05:tab-finite-cutoff}
+\begin{tabular}{@{}rrrrrr@{}}
+\toprule
+$h$ & $B$ & $\eps$ & $x_\star$ & tỉ lệ & $2\Phi(B\eps)-1$\\
+\midrule
+$0.05$ & $400$ & $10^{-3}$ & $0.4172$ & $0.3235$ & $0.3108$\\
+ & & $10^{-4}$ & $0.04146$ & $0.03307$ & $0.03191$\\
+ & & $10^{-5}$ & $0.004121$ & $0.003288$ & $0.003192$\\
+$0.2$ & $25$ & $10^{-3}$ & $0.02069$ & $0.01651$ & $0.01995$\\
+ & & $10^{-4}$ & $0.001818$ & $0.001451$ & $0.001995$\\
+ & & $10^{-5}$ & $0.0001568$ & $0.0001251$ & $0.0001995$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{intuition}[: vì sao khối lượng gần điểm hòa tăng khi $h$ giảm]
+Ở gần điểm hòa, profile $F(\zeta)=\tfrac12[\tanh(\zeta+B)+\tanh(\zeta-B)]$ gần như bằng $0$ khi
+$|\zeta|<B$ (vì $0\le F(\zeta)<e^{-2(B-\zeta)}$ với $0\le\zeta<B$), nên quỹ đạo gần như đi theo
+$\dot x\approx-x$, tức co về trung điểm như dưới trung bình cứng, cho tới khi $\zeta=tx/\eps^2$ tới gần
+$B$. Khi $h$ nhỏ, $B=1/h^2$ lớn, nên vùng ``trung bình cứng'' rộng và nhiều nguồn chưa kịp tách về một
+nguyên tử trước thời điểm cắt. Phụ lục của bài đưa ra heuristic
+$x_\star\approx(B-\log\frac1\eps+\frac12\log B)\,\eps/0.95$, khớp mọi giá trị tính được trong $1.4\%$;
+và chỉ ra rằng khi $h\to0$ ở $\eps$ cố định, tỉ lệ tiến tới $2\Phi(0.05/\eps)-1$, về cơ bản bằng một.
+Đây là các tính toán thời gian hữu hạn, không phải cận.
+\end{intuition}
+
+\begin{addednote}
+Kiểm một ô: $h=0.05$, $B=400$, $\eps=10^{-3}$ cho $B\eps=0.4$ và $2\Phi_{\N}(0.4)-1=0.3108$, đúng cột
+cuối (kiểm bằng Python). Tỉ lệ thật $0.3235$ hơi lớn hơn vì $x_\star=0.4172>B\eps$.
+\end{addednote}
+
+\subsubsection{Tính toán số}
+\begin{enumerate}[leftmargin=1.5em]
+\item \emph{Tính toán trường chính xác là đánh giá số thời gian hữu hạn, không phải số học khoảng
+  (interval arithmetic).} Chỉ các lưu vực một chiều dùng quy tắc dừng mà chứng minh làm cho bất biến
+  thuận (forward invariant); các cấu hình phổ và các tổ hợp học được dùng proxy thời gian hữu hạn,
+  và các cặp CIFAR-10 dùng một phép quy về cặp. Với các sink phổ, số học khoảng chứng nhận cận dưới dương
+  cho xác suất lưu vực, và cận sau thời điểm bàn giao (post-handoff bound) của phép quy CIFAR-10 được
+  tính bằng dấu phẩy động trên các quỹ đạo đã lưu; không cái nào là tích phân quỹ đạo được kiểm bằng số
+  học khoảng. \emph{Ý nghĩa:} các con số minh họa và nhất quán với định lý, không phải chứng minh.
+\item \emph{Sơ đồ bước cố định của stress test không phát hiện được một điểm hòa hút.} Trong đối chứng
+  dương (positive control) của bài, việc nó có vẻ phát hiện là do làm tròn, và tịnh tiến đối chứng thì
+  nó bỏ lỡ điểm hòa. Vì vậy stress test chỉ kiểm các cấu hình mà định lý đã loại trừ.
+\end{enumerate}
+
+\subsubsection{Mạng đã học}
+\begin{enumerate}[leftmargin=1.5em]
+\item \emph{Các định lý nói về trường chính xác của một tập train cố định}, không nói rằng một mạng đã
+  train hiện thực hóa nó. Trung bình nhãn học được không nhất thiết đi theo trung bình nhãn chính xác.
+\item \emph{Việc mạng có tái tạo lưu vực trộn hay không thay đổi theo cách tham số hóa và seed.} Trên tam
+  giác, các bộ dự đoán dữ liệu được cho tọa độ đặt tâm tại tâm tam giác để trống các trung điểm cạnh
+  trong các lần chạy của bài. \emph{Ý nghĩa:} đúng như Mục~\ref{ch05:consequences}: đầu vào ở thang
+  $\eps^2$ chỉ giúp tại điểm hòa mà nó được đặt tâm.
+\item \emph{Thí nghiệm ghép học được dùng ba đến năm seed và $d\le2$}; độ phân tán là độ lệch chuẩn
+  tổng thể, không phải khoảng tin cậy. Ở $d=8$ và $d=32$ chỉ $10$ trong $27$ lần chạy hoàn thành, và
+  không lần nào ở $d=128$, nên lưới đó được coi là giai thoại. Kiểm tra ghép ở quy mô ảnh dùng trường
+  chính xác trên các cặp CIFAR-10, không phải mạng đã train. Các sampler ghép đã train trên ảnh, nơi
+  điều kiện là câu lệnh văn bản (text prompt) thay vì nhãn, chưa được kiểm.
+\item \emph{So sánh nhiễu nhãn dùng một bài toán tổng hợp nhỏ và một cấu hình ảnh} với ba lần rút tập
+  train. Ở quy mô ảnh, phương sai sinh ra không đi theo tham chiếu, và bài không xác định được vì sao;
+  các thất bại của phép kiểm tỉ số (ratio test) trên CIFAR-10 được đo ở thời điểm cắt hữu hạn và không
+  xác định một support giới hạn.
+\end{enumerate}
+
+% ---------------------------------------------------------------------
+\subsection{Kết luận của bài}
+\label{ch05:conclusion}
+
+Phần \emph{Conclusion} \paperref{A, mục sec:conclusion} tóm tắt như sau.
+
+\paragraph{Về lý thuyết.} Với prior dương, trong các tổ hợp của các trường chính xác của dữ liệu không
+sửa đổi, với hệ số hằng và không thêm nhiễu, muốn rời khỏi tập train thì cần \emph{ba trường trở lên,
+có một trường bị trừ}, như conjunction của các điều kiện và negative prompt trên một nền vô điều kiện
+trong một khoảng bị chặn của thang âm; dưới điều kiện cứng, trung bình của hai trường đã trộn. Với các
+trường có prior dương trên một support hữu hạn chung: hỗn hợp dương, mọi tổ hợp affine cố định của hai
+trường, và dẫn hướng với lịch không âm bị chặn có biến phân bị chặn đều kết thúc trên ví dụ train với
+hầu hết (theo Lebesgue) điểm ban đầu, và mọi quỹ đạo hội tụ; nhiễu nhãn cho xác suất tường minh của các
+ví dụ train. Trong conjunction hai nguyên tử đối xứng, một trường thứ ba cho trung điểm khối lượng dương
+đúng khi $w>w_c$. Tổng quát hơn, trừ đi một prior trung gian là điều kiện cần tại điểm hòa hai nguyên
+tử. Tại một profile hyperbolic, ma trận hiệp phương sai posterior có dấu xác định âm trên không gian
+điểm hòa cho lưu vực mở, và một trị riêng dương cho lưu vực profile null. Khi mọi profile hyperbolic và
+điều kiện mặt thực sự (proper-face) thỏa, các khả năng này quyết định ứng viên có khối lượng điểm cuối
+Gauss dương hay không.
+
+\paragraph{Về thực tiễn.} Không núm vặn nào trong số này bảo đảm, dưới trường chính xác, rằng dữ liệu
+train không bị trả lại; và với prior dương, chỉ các tổ hợp có dấu của ba trường trở lên, như ghép các
+điều kiện, mới có thể trả về điểm trộn. Đây là các phát biểu về trường chính xác, tức mục tiêu hồi quy,
+và chúng không tự động chuyển sang mạng: một trường học được chính quy không có nguyên tử điểm cuối
+(Mệnh đề~\ref{ch05:prop-regular}), và bài không cho cận nào cho trường gần trường chính xác. Các mạng ảnh
+của bài không đạt tới trường chính xác, và các thất bại ratio test của chúng không được lý thuyết giải
+thích. Trung bình hai nguyên tử chính xác thay đổi qua một lớp bề rộng $O(\eps^2)$ tại điểm hòa; các
+mạng vận tốc chuẩn không phân giải được nó trong các lần chạy, còn mạng được cho một tọa độ ở thang đó
+làm được trong $d\le2$ tại một điểm hòa mà vị trí được cung cấp. Vì vậy câu hỏi sampler ghép đã train có
+tạo ra điểm trộn như thế hay không là câu hỏi về thiên kiến quy nạp (inductive bias) của nó, mà trường
+chính xác không trả lời; một cuộc kiểm toán (audit) sampler đã train phải đo nó.
+
+\paragraph{Câu hỏi mở mà bài nêu.}
+\begin{enumerate}[leftmargin=1.5em,nosep]
+\item Profile không hyperbolic và các mặt suy biến.
+\item Điều kiện đủ cho điểm trộn ngoài conjunction, và điều kiện cần tại điểm hòa ba nguyên tử trở lên.
+\item Trọng số điểm cuối của trường trung bình phụ thuộc thang trung bình thế nào.
+\item Lưu vực co giãn thế nào khi có nhiều nguyên tử gần một ứng viên.
+\item Vì sao mạng ảnh đã train với nhiễu nhãn lệch khỏi tham chiếu nhiễu nhãn.
+\item Ghép học được vượt quá $d\le32$, đặc biệt cho sampler ảnh điều kiện văn bản.
+\end{enumerate}
+
+% ---------------------------------------------------------------------
+\subsection{Các tuyên bố cuối bài}
+\label{ch05:statements}
+
+\paragraph{Tuyên bố tác động (broader impact).} Tóm tắt nội dung chính \paperref{A, mục Broader impact
+statement}:
+\begin{itemize}[leftmargin=1.5em]
+\item Bài nghiên cứu khi nào trường chính xác trả lại ví dụ train; một bản ghi bị rò rỉ khi sampler trả
+  về nó, một bản sao, hoặc một điểm từ đó tái tạo được nó. Kết quả không phải tấn công cũng không phải
+  phòng thủ, và câu trả lời cho dữ liệu nhạy cảm là \emph{tiêu cực}: dưới trường chính xác, nhiễu nhãn,
+  trung bình nhãn, dẫn hướng với $w\in[-1,0)$ và lịch dẫn hướng không âm bị chặn có biến phân bị chặn
+  không bảo đảm chống sao chép, vì chúng chỉ đổi trọng số khi $t\to1$ (với một ít khối lượng gần điểm
+  hòa ở thời điểm cắt dương). ``Sao chép'' ở đây là tỉ lệ output trùng một bản ghi nào đó, mà các can
+  thiệp này để nguyên bằng một trong giới hạn; còn tần suất một bản ghi \emph{cụ thể} được trả về do
+  trọng số điểm cuối quyết định, và các can thiệp có thay đổi nó.
+\item Với nhiễu nhãn, bản ghi nào được trả về và với xác suất $p_i^{(h)}(y)$ bao nhiêu được suy ra từ
+  truy vấn, bề rộng và nhãn train, nên ai có nhãn đều xếp hạng được các bản ghi. Với kẻ tấn công nắm nửa
+  một ảnh train CIFAR-10 (theo Carlini et al.\ 2023, mục 5.3), trường chính xác trả về ảnh đó trong một
+  truy vấn với xác suất trung vị $0.93$ tại $h=4$ và $0.15$ tại $h=6$ trên $48$ điều kiện của bài; bài
+  chưa chứng tỏ điều này đúng cho mô hình ảnh đã train.
+\item Điểm trộn thêm một tác hại mà output nguyên văn không có: phép kiểm tỉ số láng giềng gần nhất
+  không xếp một trung điểm là bản sao, nhưng trung điểm đó trao cả hai bản ghi cho kẻ tấn công đã nắm
+  một trong hai; và các trung điểm dọc một chu trình lẻ các cặp trao mọi bản ghi trên chu trình cho kẻ
+  tấn công không nắm bản ghi nào. Rủi ro này
+  chưa được chứng tỏ cho sampler triển khai thực tế: trong thí nghiệm của bài, mạng vận tốc chuẩn bỏ lỡ
+  các điểm trộn. Lấy mẫu bước cố định không phải là biện pháp giảm thiểu đáng tin cậy. Muốn dời support
+  cần một thay đổi như nhiễu điểm cuối, vốn không tự che bản ghi nguồn và bị trung bình hóa bởi truy vấn
+  lặp; bảo đảm hình thức đến từ huấn luyện riêng tư (private training), mà bài không phân tích. Mọi thí
+  nghiệm dùng dữ liệu tổng hợp và CIFAR-10 công khai.
+\end{itemize}
+
+\paragraph{Tuyên bố sử dụng AI.} Bài có một mục \emph{AI use statement} theo yêu cầu của hội nghị;
+ghi chú này không trình bày lại nội dung của mục đó.
+
+\paragraph{Tuyên bố khả năng tái lập (reproducibility).} Tóm tắt \paperref{A, mục Reproducibility
+statement}: mọi con số được sinh bởi mã trong tài liệu bổ sung (ẩn danh khi phản biện), mỗi hình và
+bảng có các script tương ứng (ví dụ \texttt{composition\_counterexample.py} cho phép ghép,
+\texttt{spectral\_criterion\_check.py} cho tiêu chuẩn phổ, \texttt{finite\_cutoff\_midpoint.py} cho
+Bảng~\ref{ch05:tab-finite-cutoff}, \texttt{learned\_composition.py} và các biến thể cho ghép học
+được). Hai script phân tích của các vòng trước không được giữ lại và đã được dựng lại; chúng chỉ đọc
+các file được lưu cùng mã (mẫu CIFAR-10 đã lưu, tóm tắt và trạng thái cuối của các lần chạy lưu trữ);
+trọng số của lưới $d=8$, $d=32$ không được giữ. Về tính toán: mỗi mô hình ghép học được train trong
+$11$ đến $63$ phút trên một GPU (NVIDIA A30 khi lần chạy ghi lại thiết bị), với Python~3.12 và PyTorch
+2.11/CUDA~12.8, hoặc PyTorch~2.13/CUDA~12.9 cho các ablation; đánh giá CIFAR-10 ghi PyTorch~2.13 với
+CUDA~13.0. Các tính toán một chiều mới chạy trên CPU với NumPy và SciPy. Seed của mọi lần chạy được lưu
+cùng kết quả; kho lưu trữ có \texttt{pyproject.toml} và file khóa \texttt{uv.lock} của môi trường CPU.
+Mọi giả thiết được nêu tại chỗ dùng, và mọi kết quả được chứng minh trong phụ lục.

@@ -1,0 +1,1822 @@
+% Chương 09: Bài B (3) -- thí nghiệm.
+% Nguồn: paper_mechanism/main.tex, các mục Experiments (sec:exp1, sec:edm, sec:swap, sec:contraction),
+% Limitations, Conclusion, broader impact, reproducibility, các phụ lục app:relerr-exp, app:swap-rep,
+% app:expdetails.
+\providecommand{\chNineEqL}{\mbox{$=$L}}
+\providecommand{\chNineEqE}{\mbox{$=$E}}
+\providecommand{\chNineNE}{net$\to$exact}
+\providecommand{\chNineEN}{exact$\to$net}
+
+\section{Bài B (3): thí nghiệm --- chọn sớm, hạ cánh muộn}
+\label{ch:09}
+
+Hai chương trước đã dựng phần lý thuyết của Bài B: trường chính xác (exact field) ở điều kiện cứng
+(hard conditioning) chỉ thẳng vào nguyên tử huấn luyện, và một quỹ đạo học được hạ cánh (lands) lên một
+ví dụ huấn luyện khi sai số của trường giữ được một tỉ lệ cố định dưới khoảng cách tới ví dụ đó
+(Định lý về sai số tương đối, \lbl{thm:relerr}), cùng các phiên bản trong tọa độ EDM
+(\lbl{prop:trap}) và cho bộ lấy mẫu Heun (\lbl{prop:heun}). Chương này trình bày toàn bộ phần thực
+nghiệm của bài. Tiêu đề chương tóm tắt kết luận lớn nhất: trên các mô hình ghi nhớ, \emph{việc chọn}
+ảnh huấn luyện nào đã diễn ra rất sớm (ở mức nhiễu cao), còn \emph{việc hạ cánh} chính xác lên ảnh đó
+do trường muộn (mức nhiễu thấp) quyết định; và chỉ có phép so sánh với ảnh chưa thấy (held-out) mới cho
+biết phần nào của những hiện tượng này thực sự gắn với tập huấn luyện.
+
+\begin{intuition}[: bản đồ chương]
+Bài đặt hai câu hỏi.
+\begin{enumerate}[leftmargin=1.5em,itemsep=1pt]
+\item Khi mục tiêu là trường kỳ dị ở điều kiện cứng, mạng huấn luyện thật có tiến về điểm cuối chính
+  xác (tức là sao chép ví dụ huấn luyện) không? (Mục~\ref{ch09:sec-collapse}.)
+\item Trên các mô hình ảnh có và không sao chép, phần nào của ``bộ lấy mẫu đáp xuống đâu'', và ở mức
+  nhiễu nào, là \emph{riêng của ảnh huấn luyện}? (Mục~\ref{ch09:sec-edm}--\ref{ch09:sec-heldout}.)
+\end{enumerate}
+Sau đó Mục~\ref{ch09:sec-relerr} đo đại lượng của lý thuyết, sai số tương đối $\varrho$, dọc chính
+quỹ đạo của bộ lấy mẫu, và Mục~\ref{ch09:sec-limits} tóm tắt giới hạn, kết luận và các tuyên bố đi
+kèm. Mục~\ref{ch09:sec-stats} đứng trước tất cả: nó giải thích các công cụ thống kê mà chương dùng.
+\end{intuition}
+
+\paragraph{Một nguyên tắc đọc chương này.} Bài phân biệt rất cẩn thận giữa (i) điều được
+\emph{tuyên bố trước khi chạy} (pre-stated) và (ii) điều được \emph{chọn sau khi đã xem kết quả đầu
+tiên} (exploratory, khám phá). Bài cũng phân biệt điều là \emph{phát hiện} với điều đúng \emph{theo
+cách dựng} (by construction, ``ghi sổ'' --- bookkeeping). Chúng ta sẽ giữ nguyên các phân biệt đó;
+chúng là phần quan trọng nhất của cách đọc đúng các bảng số.
+
+% ======================================================================
+\subsection{Từ vựng thống kê dùng trong chương}
+\label{ch09:sec-stats}
+
+Mục này nhắc lại những khái niệm thống kê chuẩn mà bài dùng. Đây là kiến thức nền (như khi ta nhắc lại
+bất đẳng thức Grönwall), không phải nội dung của bài; các phép kiểm số liệu cụ thể mà người soạn tự làm
+được đặt trong hộp ``Giải thích thêm''.
+
+\subsubsection{Trung bình qua seed và khoảng Student-$t$}
+
+Trong thí nghiệm tổng hợp EXP-1, mỗi \emph{seed} (hạt giống ngẫu nhiên) cố định \emph{cả} bài toán
+(ma trận $A$, tập huấn luyện) \emph{lẫn} tính ngẫu nhiên của quá trình huấn luyện. Với $n=5$ seed ta
+có $5$ giá trị $X_1,\dots,X_5$ của một đại lượng (chẳng hạn vết hiệp phương sai sinh ra).
+
+\begin{definition}[Khoảng tin cậy Student-$t$ cho trung bình]
+\label{ch09:def-t}
+Với $\bar X=\frac1n\sum X_i$ và độ lệch chuẩn mẫu $S=\big(\frac1{n-1}\sum(X_i-\bar X)^2\big)^{1/2}$,
+khoảng tin cậy $95\%$ cho trung bình là $\bar X\pm t_{0.975,\,n-1}\,S/\sqrt n$, với $t_{0.975,n-1}$
+là phân vị $97.5\%$ của phân phối Student với $n-1$ bậc tự do. Nó đúng mức $95\%$ nếu các $X_i$ độc
+lập, cùng phân phối chuẩn.
+\end{definition}
+
+Bài viết ``$0.396$ $[0.220,0.573]$'' nghĩa là trung bình $0.396$, khoảng Student-$t$ $95\%$ là
+$[0.220,0.573]$ với bốn bậc tự do. Ngược lại, ký hiệu ``$\pm$'' trong bài là \emph{độ lệch chuẩn quần
+thể} (population standard deviation), chia cho $n$ chứ không phải $n-1$
+\paperref{B, phụ lục \lbl{app:expdetails}}.
+
+\begin{addednote}[: kiểm tra hai con số trong bài]
+Bài nói khoảng $95\%$ Student-$t$ với $5$ seed có nửa độ rộng bằng $1.39$ lần độ lệch chuẩn quần thể,
+và độ lệch chuẩn mẫu lớn hơn độ lệch chuẩn quần thể khoảng $12\%$. Kiểm: gọi $\sigma_{\rm pop}$ là
+độ lệch chuẩn quần thể; khi đó $S=\sigma_{\rm pop}\sqrt{n/(n-1)}=\sigma_{\rm pop}\sqrt{5/4}
+\approx1.118\,\sigma_{\rm pop}$ (đúng là lớn hơn $\approx12\%$), và nửa độ rộng là
+\[
+t_{0.975,4}\,\frac{S}{\sqrt5}=2.776\cdot\frac{\sqrt{5/4}}{\sqrt5}\,\sigma_{\rm pop}
+=\frac{2.776}{2}\,\sigma_{\rm pop}\approx1.388\,\sigma_{\rm pop}.
+\]
+(Đã kiểm bằng \texttt{scipy.stats.t.ppf(0.975,4)}$=2.7764$.)
+\end{addednote}
+
+\subsubsection{Tỉ lệ và khoảng Wilson}
+
+Nhiều đại lượng trong chương là \emph{tỉ lệ}: trong $500$ mẫu, bao nhiêu phần trăm kết thúc
+off-atom. Nếu $k$ trong $n$ mẫu có tính chất đó, $\hat p=k/n$.
+
+\begin{definition}[Khoảng Wilson]
+Khoảng Wilson $95\%$ cho một tỉ lệ là tập các $p$ mà kiểm định $z$ với sai số chuẩn tính tại chính $p$
+không bác bỏ, tức là nghiệm của $|\hat p-p|\le z\sqrt{p(1-p)/n}$ với $z=1.96$. Dạng đóng:
+\[
+\frac{\hat p+\frac{z^2}{2n}\pm z\sqrt{\frac{\hat p(1-\hat p)}{n}+\frac{z^2}{4n^2}}}{1+\frac{z^2}{n}}.
+\]
+\end{definition}
+Khác với khoảng ``Wald'' $\hat p\pm z\sqrt{\hat p(1-\hat p)/n}$, khoảng Wilson không suy biến khi
+$\hat p=0$ hoặc $1$, và không tràn ra ngoài $[0,1]$; vì thế nó thích hợp cho các tỉ lệ gần $0$ hoặc $1$ như nhiều tỉ lệ trong bài.
+
+\begin{addednote}[: kiểm một khoảng Wilson của bài]
+Trong bảng cửa sổ của bài (cửa sổ $(0.1,0.5]$ trên mô hình công khai), tỉ lệ off-atom là $0.214$
+trên $500$ mẫu, tức $k=107$, với khoảng $[0.180,0.252]$. Công thức trên cho $[0.1803,0.2521]$. Với
+$k=12$ ($0.024$) ta được $[0.0138,0.0415]$, với $k=2$ ($0.004$) được $[0.0011,0.0145]$; cả hai khớp
+các khoảng $[0.014,0.041]$ và $[0.001,0.014]$ của bài. (Đã kiểm bằng Python.)
+\end{addednote}
+
+\subsubsection{Bootstrap và bootstrap ghép cặp}
+
+\begin{definition}[Bootstrap phân vị]
+Cho dữ liệu $W_1,\dots,W_n$ và một thống kê $T(W_1,\dots,W_n)$. Lặp $B$ lần (bài dùng $B=4000$ hoặc
+$1000$): rút $n$ chỉ số có hoàn lại từ $\{1,\dots,n\}$, tính lại $T$ trên mẫu rút được. Khoảng
+bootstrap $95\%$ là khoảng giữa phân vị $2.5\%$ và $97.5\%$ của $B$ giá trị $T$ thu được.
+\end{definition}
+
+Điểm mấu chốt của kiểm định held-out (Mục~\ref{ch09:sec-heldout}) là \emph{ghép cặp} (pairing). Mỗi
+latent $j=1,\dots,500$ cho \emph{hai} kết quả: $U_j\in\{0,1\}$ với tập tham chiếu ``đã thấy'' (seen) và
+$V_j\in\{0,1\}$ với tập ``chưa thấy'' (unseen). Hai nhánh dùng chung mạng, chung latent và chung
+quỹ đạo học được phía trên mức chuyển, nên $U_j$ và $V_j$ tương quan mạnh. Hiệu cần ước lượng là
+$\Delta=\frac1n\sum_j(U_j-V_j)$. Bootstrap ghép cặp rút lại \emph{cả cặp} $(U_j,V_j)$ cùng một chỉ
+số $j$, nên giữ được tương quan đó; phương sai của hiệu nhỏ hơn nhiều so với khi coi hai nhánh độc
+lập.
+
+\begin{intuition}[: vì sao ghép cặp mạnh hơn]
+Nếu $90\%$ latent cho cùng kết quả ở cả hai nhánh, thì chỉ $10\%$ còn lại đóng góp vào $\Delta$. Phương
+sai của $\Delta$ là $\Var(U-V)/n=(\Var U+\Var V-2\Cov(U,V))/n$: hiệp phương sai dương lớn làm nó nhỏ
+đi. So sánh không ghép cặp bỏ mất số hạng $-2\Cov$.
+\end{intuition}
+
+Bài cũng dùng bootstrap \emph{phân tầng theo lớp} (stratified by class): rút lại riêng trong từng lớp
+CIFAR-10, để mỗi mẫu bootstrap vẫn có đúng số latent mỗi lớp.
+
+\subsubsection{Nội suy theo $\log s$: ``mức nửa hạ cánh''}
+
+Swap được chạy ở tám mức $s\in\{5,2,1,0.5,0.2,0.1,0.05,0.02\}$. Để tóm tắt một đường cong
+$s\mapsto f(s)$ (ví dụ tỉ lệ hạ cánh), bài báo cáo \emph{mức $s$ tại đó $f$ đạt $1/2$} (hay $90\%$),
+tìm bằng nội suy tuyến tính theo $\log s$ giữa hai mức swap kề nhau: nếu $f(s_1)<1/2\le f(s_2)$ thì
+\[
+\log s_{1/2}=\log s_1+\frac{1/2-f(s_1)}{f(s_2)-f(s_1)}\,(\log s_2-\log s_1).
+\]
+Nếu $f$ đã vượt ngưỡng ngay ở mức lớn nhất $s=5$, bài ghi ``$\ge5$'' (mọi mức swap): khi đó chỉ có
+cận dưới.
+
+\begin{addednote}[: tính lại ba mức của bài bằng tay]
+Trên mô hình công khai, theo bảng swap của bài, tỉ lệ \chNineEN{} \emph{hạ cánh} (bằng $1-$ off) là
+$0.044$ ở $s=1$ và $0.508$ ở $s=0.5$. Công thức trên cho
+$s_{1/2}=0.5^{(0.5-0.044)/(0.508-0.044)}=0.5^{0.983}\approx0.506$, đúng giá trị $0.506$ (làm tròn
+$0.51$) của bài. Tương tự, \chNineEqL{} là $0.306$ ở $s=5$ và $0.560$ ở $s=2$, cho mức nửa
+$5\cdot0.4^{0.764}\approx2.48$; và \chNineEqL{} là $0.896$ ở $s=1$, $0.956$ ở $s=0.5$, cho mức
+$90\%$ là $0.5^{0.067}\approx0.955$; bài in $2.48$ và $0.95$. (Đã kiểm bằng Python.)
+\end{addednote}
+
+\subsubsection{AUC}
+
+\begin{definition}[AUC]
+Cho một điểm số (score) $S$ và hai nhóm mẫu (off-atom và on-atom). AUC (diện tích dưới đường ROC) là
+xác suất để một mẫu off-atom chọn ngẫu nhiên có điểm số lớn hơn một mẫu on-atom chọn ngẫu nhiên (hòa
+tính một nửa). AUC $=1$: tách hoàn hảo; AUC $=0.5$: không tách được gì.
+\end{definition}
+Bài dùng AUC để hỏi: một đại lượng đo được dọc quỹ đạo (sai số tương đối, khoảng cách\dots) có
+\emph{phân biệt} được mẫu sao chép với mẫu mới không. Khi đại lượng ``càng nhỏ càng off-atom'' (như
+độ co $C$) bài dùng $-C$ làm điểm số.
+
+\subsubsection{Tuyên bố trước, khám phá, null, biên tương đương}
+
+\begin{itemize}[leftmargin=1.5em]
+\item \emph{So sánh tuyên bố trước (pre-stated).} Trước khi chạy, tác giả viết ra phép so sánh và các
+  cách đọc kết quả. Chỉ những so sánh này mới có giá trị như một kiểm định; mọi thứ được chọn sau khi
+  thấy dữ liệu là \emph{khám phá} (exploratory) và cần một lần chạy mới để khẳng định.
+\item \emph{Null.} ``Giả thuyết không'' ở đây là: kết quả đọc (readout) như nhau với ảnh đã thấy và ảnh
+  chưa thấy. Một \emph{null dự kiến} (expected null) là khi lý thuyết sẵn có dự đoán không có khác biệt.
+\item \emph{Không bác bỏ $\ne$ chứng minh bằng không.} Một khoảng tin cậy chứa $0$ chỉ nói rằng hiệu
+  nhỏ hơn \emph{độ phân giải} của phép so sánh. Muốn nói ``hiệu nhỏ hơn $m$'' thì cần một
+  \emph{kiểm định tương đương} (equivalence test): cố định \emph{trước} một biên $m$, rồi kiểm xem cả
+  khoảng tin cậy có nằm trong $[-m,m]$ không.
+\item \emph{Đa so sánh (multiplicity).} Với $40$ khoảng $95\%$ độc lập khi null đúng, kỳ vọng có
+  $40\times0.05=2$ khoảng loại trừ $0$ chỉ do may rủi. Bài không hiệu chỉnh đa so sánh, nhưng nói rõ
+  điều này.
+\item \emph{Lặp lại (replicate).} Chạy lại cùng thí nghiệm với latent seed khác, mô hình khác cùng
+  công thức huấn luyện, hay phần cứng khác. Độ lệch giữa các lần lặp cho biết những hiệu nhỏ cỡ bao
+  nhiêu là ``trong biến thiên giữa các lần chạy''.
+\end{itemize}
+
+\begin{exercise}
+Với $n=500$ cặp $(U_j,V_j)\in\{0,1\}^2$, giả sử có $a$ cặp $(1,0)$ và $b$ cặp $(0,1)$. Chứng tỏ
+$\Delta=(a-b)/n$ và $\Var(U_j-V_j)=(a+b)/n-((a-b)/n)^2$. Từ đó giải thích vì sao khoảng ghép cặp
+chỉ phụ thuộc vào các latent \emph{bất đồng} giữa hai nhánh.
+
+\emph{Gợi ý:} $U_j-V_j\in\{-1,0,1\}$.
+\end{exercise}
+
+\begin{exercise}
+Dùng công thức Wilson, tính khoảng $95\%$ cho $\hat p=0$ với $n=500$. So sánh với khoảng Wald.
+
+\emph{Gợi ý:} cận trên Wilson là $z^2/(n+z^2)\approx0.0076$; khoảng Wald suy biến thành $\{0\}$.
+\end{exercise}
+
+% ======================================================================
+\subsection{Thí nghiệm thứ nhất: sụp đổ (collapse) trong mạng huấn luyện}
+\label{ch09:sec-collapse}
+
+\paragraph{Câu hỏi.} Lý thuyết (\lbl{prop:collapse}) nói: ở điều kiện cứng $h=0$, với một nhãn huấn
+luyện $y^i$, trường chính xác là $v_0^\star(x,t,y^i)=(a_i-x)/\eps$, ký hiệu $(\star)$, dòng chảy của
+nó là $x_t=\eps_tx_0+ta_i$, và luật điểm cuối là $\delta_{a_i}$ với hiệp phương sai $0$. Một mạng
+huấn luyện thật có đi theo hướng này không, tức là phương sai sinh ra có tụt về $0$ và trung bình sinh
+ra có tiến về nguyên tử $a_i$ không?
+
+\begin{intuition}
+Trong bài toán tuyến tính--Gauss, ``đáp án đúng về thống kê'' là hậu nghiệm (posterior) Gauss với
+vết hiệp phương sai $\tr\Sigmapost$. Nhưng hàm mất mát flow matching với một tập huấn luyện cố định
+lại được cực tiểu hóa bởi trường $(\star)$, trường này sao chép $a_i$. Nếu mạng học tốt hàm mất mát,
+nó phải \emph{rời} hậu nghiệm để đi về $a_i$: phương sai tụt, trung bình dời từ $\mu_{\rm post}$ sang
+$a_i$. Mô hình không điều kiện (không nhãn) thì ngược lại: trường chính xác của nó kết thúc ở toàn bộ
+luật thực nghiệm $\rhohat_X$, nên phương sai phải giữ ở $\tr\Xhat$.
+\end{intuition}
+
+\paragraph{``Sụp đổ'' nghĩa là gì ở đây.} Bài nói rõ: sụp đổ của một mạng huấn luyện là \emph{sụp đổ
+ở ngưỡng cắt hữu hạn} (finite-cutoff collapse): phương sai tiến về $0$ tại thời điểm cắt
+$t=1-10^{-3}$. Đó \emph{không} phải là một nguyên tử ở điểm cuối, vì một MLP vận tốc (có hằng số
+Lipschitz khả tích tới $t=1$) có ánh xạ dòng song Lipschitz, nên đẩy nguồn Gauss thành một luật liên
+tục tuyệt đối, không có nguyên tử \paperref{B, mục \lbl{sec:transfer}, bổ đề \lbl{lem:no-atom}}.
+
+\subsubsection{Thiết lập EXP-1}
+\label{ch09:exp1-setup}
+
+\paperref{B, \lbl{sec:exp1}, phụ lục \lbl{app:exp}}
+\begin{itemize}[leftmargin=1.5em,itemsep=1pt]
+\item Tiên nghiệm $x\sim\N(0,I_2)$ ($d=2$), quan sát $y=Ax+\eta$ với $A$ là ma trận ngẫu nhiên cỡ
+  $1\times2$ ($k=1$), $\eta\sim\N(0,0.1^2)$ ($\sigma_{\rm obs}=0.1$); $N=200$ cặp huấn luyện. Hậu
+  nghiệm là Gauss và tính được giải tích.
+\item Mạng vận tốc: MLP 4 lớp, độ rộng 128, kích hoạt SiLU, nhúng thời gian 64 chiều; Adam (tốc độ
+  học $10^{-3}$, batch $256$), $2\times10^5$ vòng lặp, \emph{không dừng sớm} (no early stopping).
+  Một lần chạy riêng dùng lịch cosine ($10^{-3}\to10^{-6}$) tới $10^6$ vòng.
+\item Lấy mẫu: $100$ bước RK4 tới $t=1-10^{-3}$, $M=1000$ mẫu mỗi điều kiện, ở $20$ điều kiện huấn
+  luyện và $8$ điều kiện giữ lại (held-out).
+\item Năm seed; mỗi seed cố định cả bài toán lẫn tính ngẫu nhiên khi huấn luyện.
+\item Kiểm tra trước khi đo: hậu nghiệm giải tích thỏa phương trình chuẩn tắc tới sai số
+  $1.8\times10^{-15}$, và tích phân dạng đóng của $(\star)$ đưa mọi $x_0$ về đúng nguyên tử của nó.
+\end{itemize}
+
+\subsubsection{Giao thức đo, từng bước}
+\begin{enumerate}[leftmargin=1.8em,itemsep=1pt]
+\item Huấn luyện mạng điều kiện ở $h=0$ và một mạng không điều kiện cùng cấu hình.
+\item Ở các vòng lặp $10^2,10^4,10^5,2\times10^5$ (và $10^6$ cho lần chạy cosine), lấy $M=1000$ mẫu
+  cho mỗi điều kiện bằng RK4.
+\item Tính: vết hiệp phương sai sinh ra $\tr\Cov$; sai số tương đối của vận tốc so với $(\star)$; khoảng
+  cách từ trung bình sinh ra tới nguyên tử $a_i$ và tới trung bình hậu nghiệm $\mu_{\rm post}$; với mạng
+  không điều kiện, $\tr\Cov$ để so với $\tr\Xhat$.
+\item Tính thêm \emph{tỉ lệ ghi nhớ} (memorisation ratio) của Yoon và cộng sự: tỉ lệ mẫu có điểm huấn
+  luyện gần nhất cách không quá $\tfrac13$ khoảng cách tới điểm gần nhì. Tỉ lệ này xuất phát từ mức
+  chung $\approx0.11$.
+\item Trung bình qua $5$ seed, báo cáo khoảng Student-$t$ $95\%$ (Mục~\ref{ch09:sec-stats}).
+\end{enumerate}
+
+\subsubsection{Kết quả}
+
+Bảng~\ref{ch09:tab-exp1} chép lại bảng \lbl{tab:exp1} của bài.
+
+\begin{table}[htb]
+\centering\footnotesize\setlength{\tabcolsep}{3.5pt}
+\caption{EXP-1 ở $h=0$, năm seed: trung bình và khoảng Student-$t$ $95\%$ (bốn bậc tự do). Cột $10^6$
+là lần chạy với lịch cosine và không có bản không điều kiện tương ứng. Giá trị tham chiếu:
+$\tr\Sigmapost=1.018$ $[0.996,1.040]$, $\tr\Xhat=1.931$ $[1.706,2.157]$. \paperref{B, bảng
+\lbl{tab:exp1}}}
+\label{ch09:tab-exp1}
+\resizebox{\linewidth}{!}{\begin{tabular}{lccccc}
+\toprule
+đại lượng \textbackslash{} vòng lặp & $10^2$ & $10^4$ & $10^5$ & $2\times10^5$ & $10^6$\\
+\midrule
+$\tr\Cov$ có điều kiện & $1.08$\,[$1.04$,$1.11$] & $1.03$\,[$0.88$,$1.18$] & $0.58$\,[$0.33$,$0.83$] & $0.396$\,[$0.220$,$0.573$] & $0.120$\,[$0.046$,$0.195$]\\
+sai số tương đối vận tốc so với $(\star)$ & $0.78$\,[$0.73$,$0.83$] & $0.75$\,[$0.65$,$0.85$] & $0.50$\,[$0.44$,$0.55$] & $0.40$\,[$0.33$,$0.47$] & $0.168$\,[$0.095$,$0.241$]\\
+$\|\text{mean}-a_i\|$ & $0.90$\,[$0.68$,$1.12$] & $0.87$\,[$0.59$,$1.16$] & $0.58$\,[$0.40$,$0.76$] & $0.38$\,[$0.24$,$0.52$] & $0.137$\,[$0.047$,$0.227$]\\
+$\|\text{mean}-\mu_{\rm post}\|$ & $0.15$\,[$0.06$,$0.24$] & $0.25$\,[$0.15$,$0.35$] & $0.52$\,[$0.38$,$0.66$] & $0.66$\,[$0.41$,$0.90$] & $0.816$\,[$0.577$,$1.055$]\\
+$\tr\Cov$ không điều kiện & $1.85$\,[$1.09$,$2.61$] & $1.93$\,[$1.72$,$2.15$] & $1.91$\,[$1.67$,$2.15$] & $1.926$\,[$1.690$,$2.163$] & ---\\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\paragraph{Cách đọc bảng.} Đọc theo hàng.
+\begin{itemize}[leftmargin=1.5em,itemsep=1pt]
+\item Hàng 1: phương sai có điều kiện bám theo hậu nghiệm ($\tr\Sigmapost=1.018$) tới khoảng $10^4$ vòng,
+  rồi sụp: $0.396$ $[0.220,0.573]$ ở $2\times10^5$ và $0.120$ $[0.046,0.195]$ ở $10^6$ với lịch cosine.
+\item Hàng 2: cùng lúc đó vận tốc học được tiến lại gần $(\star)$.
+\item Hàng 3--4: trung bình sinh ra rời $\mu_{\rm post}$ và tiến về $a_i$. Tính trung bình, hai khoảng
+  cách này cắt nhau giữa $10^5$ và $2\times10^5$ vòng. Hiệu ghép cặp (theo seed) của chúng là $-0.28$
+  $[-0.57,0.01]$ ở $2\times10^5$ (một seed trong năm chưa cắt) và $-0.68$ $[-0.94,-0.42]$ ở $10^6$.
+\item Hàng 5: mô hình không điều kiện giữ $\tr\Cov=1.926$ $[1.690,2.163]$ so với $\tr\Xhat=1.931$
+  (tỉ số ghép cặp $0.997$ $[0.971,1.024]$), như trường chính xác không điều kiện dự đoán.
+\end{itemize}
+Ghi chú của bảng còn cho: ghép cặp theo seed, $\tr\Cov/\tr\Sigmapost=0.389$ $[0.217,0.560]$ ở
+$2\times10^5$; lần chạy cosine ở $10^6$ thấp hơn lần chạy tốc độ hằng ở $2\times10^5$ một lượng
+$0.276$ $[0.160,0.393]$ --- bài lưu ý đó là thay đổi \emph{đồng thời} lịch học và độ dài huấn luyện.
+Tỉ lệ ghi nhớ đạt $0.650$ $[0.604,0.696]$ có điều kiện và $0.389$ $[0.345,0.433]$ không điều kiện.
+
+\begin{addednote}[: kiểm hiệu ghép cặp từ bảng]
+Từ trung bình ở $2\times10^5$: $0.38-0.66=-0.28$; ở $10^6$: $0.137-0.816=-0.679\approx-0.68$. Trung
+bình của hiệu bằng hiệu của các trung bình, nên các điểm giữa khớp. Các \emph{khoảng} thì không suy ra
+được từ bảng, vì chúng dùng phương sai của hiệu theo từng seed.
+\end{addednote}
+
+\paragraph{EXP-2, EXP-3: cùng hiện tượng.} EXP-2 thay tiên nghiệm Gauss bằng một hỗn hợp hai mode:
+độ phủ mode (mode coverage) bằng $1.0$ tới khoảng $10^4$ vòng rồi tụt xuống $0.72$, trong khi tỉ lệ
+mẫu gần mode chứa $a_i$ nhất tăng từ $\approx0.5$ lên $1.000$. EXP-3 là bài toán điền ảnh (inpainting)
+MNIST với $N=500$ và một U-Net nhỏ, ba seed: phương sai vùng được điền tụt từ $0.137\pm0.021$ xuống
+$(1.17\pm0.12)\times10^{-3}$ sau $15000$ vòng, và khoảng cách tới ảnh huấn luyện gần nhất còn
+$(0.77\pm0.26)\times10^{-3}$ \paperref{B, phụ lục \lbl{app:exp}}.
+
+\paragraph{Kiến trúc và bộ tối ưu.} Bảng~\ref{ch09:tab-ablation} (bảng \lbl{tab:ablation} của bài)
+thay độ rộng, độ sâu của MLP và thay Adam bằng SGD (momentum $0.9$, tốc độ học $0.01$), mỗi cấu hình
+hai seed, cùng ngân sách $2\times10^5$ vòng.
+
+\begin{table}[htb]
+\centering\small
+\caption{EXP-1 ở $h=0$, biến thể kiến trúc và bộ tối ưu, hai seed mỗi cấu hình trừ khi ghi khác (độ
+lệch chuẩn quần thể). Mất mát huấn luyện cuối là $0.586$ cho cấu hình gốc và $0.460$ cho mạng rộng
+$256$, nhưng phương sai của hai mạng như nhau. \paperref{B, bảng \lbl{tab:ablation}}}
+\label{ch09:tab-ablation}
+\begin{tabular}{lcccc}
+\toprule
+cấu hình & rộng & sâu & bộ tối ưu & $\tr\Cov$ ở $2\times10^5$\\
+\midrule
+gốc (5 seed) & 128 & 4 & Adam & $0.396\pm0.127$\\
+hẹp & 32 & 4 & Adam & $0.657\pm0.041$\\
+ & 64 & 4 & Adam & $0.526\pm0.041$\\
+rộng & 256 & 4 & Adam & $0.403\pm0.056$\\
+nông & 128 & 2 & Adam & $0.860\pm0.110$\\
+sâu & 128 & 6 & Adam & $0.407\pm0.090$\\
+SGD & 128 & 4 & SGD & $0.711\pm0.136$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Mọi cấu hình đều xuống dưới $\tr\Sigmapost=1.018$ rõ rệt: dung lượng và bộ tối ưu đổi \emph{tốc độ}
+sụp đổ, không đổi \emph{hướng}. Vượt quá cấu hình gốc, dung lượng thêm làm giảm mất mát huấn luyện mà
+không sụp sâu hơn ở ngân sách này. Bài giải thích: \lbl{prop:collapse} ràng buộc \emph{điểm cực tiểu},
+không ràng buộc \emph{mô hình}, nên đây là mẫu hình được trông đợi.
+
+\paragraph{Bài toán hay quá trình huấn luyện?} Vì một seed cố định cả bài toán lẫn lần huấn luyện,
+bài chạy thêm hai loạt mười lần ở $2\times10^5$ vòng để tách chúng: cố định bài toán, đổi seed huấn
+luyện thì $\tr\Cov=0.338\pm0.064$; cố định seed huấn luyện, đổi bài toán thì $0.404\pm0.121$ (độ lệch
+chuẩn quần thể). Bài toán chiếm khoảng $78\%$ phương sai gộp. Mọi lần chạy đều sụp, với giá trị từ
+$0.18$ đến $0.57$; hai loạt dùng chung lần chạy có cả hai seed bằng $0$.
+
+\begin{addednote}[: con số $78\%$]
+Lấy hai phương sai: $0.121^2\approx0.01464$ và $0.064^2\approx0.00410$. Tỉ lệ
+$0.01464/(0.01464+0.00410)\approx0.781$, khớp ``khoảng $78\%$''. Đây là cách đọc của người soạn về
+cách bài tính con số; bài không ghi công thức. (Đã kiểm bằng Python.)
+\end{addednote}
+
+\subsubsection{Ở dung lượng thực tế: U-Net CIFAR-10}
+\label{ch09:cifar-ddpm}
+
+\paragraph{Thiết lập.} \paperref{B, \lbl{sec:cifarddpm}, phụ lục \lbl{app:exp4}} U-Net DDPM chuẩn
+(độ rộng gốc 128, hệ số kênh $(1,2,2,2)$, hai khối dư mỗi mức, attention ở độ phân giải 16;
+$35.75$M tham số), Adam (tốc độ học $2\times10^{-4}$, batch 128, độ chính xác hỗn hợp), $60000$ vòng,
+trên bài toán điền nửa dưới ảnh CIFAR-10: điều kiện là nửa trên ($k=1536$), sinh nửa dưới; $N=2000$,
+$d=3072$. Băng thông $h\in\{0,4,5,6\}$, so với khoảng cách nhãn láng giềng gần nhất trung vị khoảng
+$12.6$. Mỗi băng thông lặp trên ba thể hiện (instance) vẽ lại độc lập, thay đổi đồng thời tập con
+huấn luyện và tính ngẫu nhiên khi huấn luyện.
+
+\paragraph{Hai bộ ước lượng vết.} Quỹ đạo $h=0$ trong bài chính dùng \emph{bộ ước lượng lúc huấn
+luyện} ($8$ điều kiện, $M=16$). Các checkpoint cuối của thể hiện thứ nhất được đo lại với $48$ điều
+kiện và $M=256$.
+
+\paragraph{Kết quả.} Ở $h=0$ mạng sụp: vết có điều kiện tụt từ $179.1$ ở vòng $500$ xuống $0.431$ (bộ
+ước lượng lúc huấn luyện; $0.458$ khi đo lại với $M=256$), và trung bình sinh ra nhận ra đúng ảnh huấn
+luyện ở $48/48$ điều kiện, trong lần chạy này và trong các mạng huấn luyện lại trên mỗi thể hiện trong
+ba thể hiện. Ba thể hiện đi cùng một quỹ đạo, và ở các điều kiện được hiển thị, các ảnh điền trùng với
+ảnh huấn luyện từ vòng $8000$.
+
+\paragraph{Nhãn là lớp: không sụp.} Nếu dùng lớp CIFAR-10 làm nhãn thì khoảng $200$ trong $N=2000$
+ảnh chung một nhãn, nên giả thiết nhãn nhận dạng (\lbl{as:standing}(iii)) hỏng. Ở $h=0$, hậu nghiệm
+trên các nguyên tử cho một nhãn chung là phân phối đều trên các ảnh của lớp, và luật điểm cuối chính
+xác là luật thực nghiệm trong lớp, có phương sai (độ tán xạ trong lớp) bằng $717$ chứ không phải $0$.
+Hai lần chạy cùng U-Net với nhãn one-hot của lớp, ở $h=0$ và $h=0.4$, giữ phương sai này: vết của các
+ảnh điền nằm trong $0.64$--$0.83$ lần độ tán xạ trong lớp ở $h=0$ và $0.62$--$1.30$ ở $h=0.4$ qua sáu
+checkpoint, và cả hai kết thúc ở $0.76$, trong khi mất mát huấn luyện giảm từ $0.22$ xuống $0.06$. Bài
+lưu ý: có hay không việc ảnh điền nằm trên ảnh huấn luyện của lớp thì \emph{không} được đo ở đây.
+
+\subsubsection{Chuyển giao đo được (measured transfer) --- tóm tắt}
+
+Bài chính chỉ nêu hai kết quả; chi tiết nằm ở phụ lục \lbl{app:measured-transfer}, ngoài phạm vi
+chương này.
+\begin{itemize}[leftmargin=1.5em,itemsep=1pt]
+\item Trên EXP-1, sai số gặp dọc quỹ đạo học được lớn hơn sai số trên luật huấn luyện một hệ số
+  $127\pm40$ ở $\eps=0.1$ và $(2.0\pm2.2)\times10^7$ ở $\eps=10^{-4}$. Vậy mất mát hồi quy không chặn
+  được điểm cuối.
+\item Trên U-Net CIFAR-10 huấn luyện lại với nhiễu nhãn $h=4$ và $h=6$: làm mịn bộ tích phân và ngưỡng
+  cắt gần như không đổi tỉ lệ off-atom (tỉ lệ ảnh mới, không phải bản sao), trong khi trường chính xác
+  không có mẫu off-atom nào. Các mẫu off-atom là các mẫu có sai số tỉ lệ (scaled error) lớn dọc chính
+  quỹ đạo của chúng, với AUC $0.97$ và $0.95$ ở $h=4$ và $6$ khi $t\approx0.53$, và $0.99$, $0.98$
+  khi $t\approx0.63$. Cùng mạng ấy đo dọc quỹ đạo \emph{chính xác} từ cùng nguồn thì tách yếu hoặc
+  không tách (AUC tối đa $0.58$ từ $t\approx0.63$ trở đi).
+\end{itemize}
+
+\begin{remark}[Giới hạn diễn giải của Mục~\ref{ch09:sec-collapse}]
+Bài nêu trong phần giới hạn: các thí nghiệm học dùng năm seed, bài toán tổng hợp $d\le10$, và thí
+nghiệm điền ảnh dùng một mặt nạ, $N=2000$, với tính ngẫu nhiên của thể hiện và của tối ưu bị trộn lẫn.
+Hơn nữa, các định lý của bài là \emph{có điều kiện} theo sai số dọc quỹ đạo, và bài không suy ra sai số
+đó từ mất mát; trên EXP-1 nó vượt sai số trên luật huấn luyện nhiều bậc độ lớn gần $t=1$.
+\end{remark}
+
+\begin{exercise}
+Giải thích vì sao, theo \lbl{prop:collapse}, mô hình \emph{không điều kiện} phải giữ phương sai
+$\tr\Xhat$, và vì sao tỉ số ghép cặp $0.997$ $[0.971,1.024]$ là một phép kiểm tra hợp lý cho toàn bộ
+quy trình đo (một ``đối chứng dương'' cho bộ đo phương sai).
+
+\emph{Gợi ý:} không có nhãn thì trường chính xác kết thúc ở toàn bộ $\rhohat_X$; một bộ đo phương sai bị
+lỗi hệ thống sẽ làm tỉ số lệch khỏi $1$.
+\end{exercise}
+
+\begin{exercise}
+Tại sao lần chạy cosine ở $10^6$ không cho phép kết luận rằng ``huấn luyện lâu hơn làm sụp sâu hơn''?
+
+\emph{Gợi ý:} bài nhấn mạnh hiệu $0.276$ là thay đổi đồng thời của lịch học và độ dài.
+\end{exercise}
+
+% ======================================================================
+\subsection{Các mô hình EDM và giao thức đo}
+\label{ch09:sec-edm}
+
+\paragraph{Động cơ.} Thí nghiệm thứ nhất cho thấy mạng \emph{có thể} sao chép. Câu hỏi thứ hai tinh tế
+hơn: trên mô hình ảnh thật, phần nào của nơi bộ lấy mẫu đáp xuống là \emph{riêng của tập huấn luyện}, và
+ở mức nhiễu nào. Để trả lời, ta cần một mô hình mà trường chính xác tính được và có thể \emph{thay vào
+chỗ} mạng ở bất kỳ mức nhiễu nào. Các bộ khử nhiễu (denoiser) EDM có điều kiện theo lớp trên CIFAR-10
+thỏa điều đó.
+
+\subsubsection{Tọa độ EDM và trường chính xác}
+
+EDM làm việc với trạng thái $x$ và mức nhiễu $\sigma$, chạy dòng
+\[
+\frac{dx}{d\sigma}=\frac{x-D(x,\sigma)}{\sigma}
+\]
+từ $\sigma$ lớn xuống $0$, trong đó $D$ là bộ khử nhiễu (dự đoán ảnh sạch). Liên hệ với thời gian
+flow matching của các chương trước là $t=1/(1+\sigma)$ và $Z=tx$ \paperref{B, khung ``Measurement
+protocol''}. Trường chính xác là trung bình hậu nghiệm trên các ảnh huấn luyện $\{a_j\}$ của lớp $c$:
+\[
+m^\star(x,\sigma)=\sum_jq_j(x,\sigma)\,a_j,\qquad
+q_j(x,\sigma)=\frac{\exp(-|x-a_j|^2/(2\sigma^2))}{\sum_l\exp(-|x-a_l|^2/(2\sigma^2))},
+\]
+được tính bằng số thực độ chính xác kép (double precision).
+
+\begin{addednote}[: vì sao $t=1/(1+\sigma)$ và $Z=tx$]
+Ở các chương trước, $Z_t=\eps_tx_0+ta$ với $\eps_t=1-t$. Chia cho $t$: $Z_t/t=a+\frac{1-t}{t}x_0$.
+Đặt $\sigma=(1-t)/t$, tức $t=1/(1+\sigma)$, thì $x:=Z_t/t=a+\sigma x_0$: đúng dạng ``ảnh cộng nhiễu
+mức $\sigma$'' của EDM. Bảng đổi của bài: $s=5,2,1,0.5,0.2,0.1,0.05,0.02$ ứng với
+$t=0.17,0.33,0.50,0.67,0.83,0.91,0.95,0.98$ (kiểm bằng Python).
+\end{addednote}
+
+Nhãn lớp \emph{không} nhận dạng một ảnh (khoảng $50$--$5000$ ảnh chung một lớp), nên định lý chuyển giao
+ở nhãn nhận dạng (\lbl{thm:transfer}(a)) không áp dụng; điều kiện về sai số tương đối
+(\lbl{thm:relerr}) thì vẫn áp dụng \paperref{B, \lbl{sec:edm}}.
+
+\subsubsection{Các mô hình}
+\label{ch09:models}
+
+\paperref{B, \lbl{sec:edm}, phụ lục \lbl{app:relerr-exp}} Tất cả dùng cùng kiến trúc (VP, DDPM++)
+của EDM, có điều kiện theo lớp:
+\begin{itemize}[leftmargin=1.5em,itemsep=1pt]
+\item \emph{Mô hình công khai} (public): checkpoint CIFAR-10 có điều kiện của EDM, huấn luyện trên cả
+  $50000$ ảnh trong $200$\,Mimg với tăng cường dữ liệu không rò rỉ (non-leaking augmentation).
+\item \emph{Mô hình tập con} (subset), huấn luyện trong bài: batch $128$, không tăng cường,
+  $10$\,Mimg ($10^7$ ảnh huấn luyện được đưa qua), lấy ảnh chụp EMA cuối huấn luyện, trên các tập con
+  cân bằng lớp:
+  \begin{itemize}[itemsep=0pt]
+  \item hai mô hình $500$ ảnh ($50$ ảnh mỗi lớp; seed tập con và seed huấn luyện $0$ --- ``thứ nhất'',
+    và $1$ --- ``thứ hai'');
+  \item một mô hình $2000$ ảnh ($200$ ảnh mỗi lớp, seed $0$), và về sau một mô hình $2000$ ảnh thứ hai
+    (tập con và seed huấn luyện $1$);
+  \item một mô hình $1000$ ảnh ($100$ ảnh mỗi lớp, seed $0$) dừng sau $0.5$\,Mimg, mà bài coi là
+    \emph{chưa huấn luyện đủ} (undertrained);
+  \item một mô hình $50000$ ảnh huấn luyện theo \emph{công thức tập con} ($10$\,Mimg, không tăng cường,
+    seed huấn luyện $0$), để tách ảnh hưởng của kích thước tập huấn luyện khỏi độ dài huấn luyện và
+    tăng cường.
+  \end{itemize}
+\end{itemize}
+
+\paragraph{Lấy mẫu.} Bộ lấy mẫu Heun tất định $18$ bước của EDM ($\sigma\in[0.002,80]$, $\rho=7$,
+không ngẫu nhiên). Các lần chạy swap dùng $50$ latent mỗi lớp ($500$ latent) trên mọi mô hình; các lần
+chạy khác dùng $100$ latent mỗi lớp trên mô hình $500$ và $2000$ ảnh và $50$ hoặc $20$ mỗi lớp trên mô
+hình công khai.
+
+\begin{addednote}[: lịch $18$ mức và số lần gọi bộ khử nhiễu]
+Lịch EDM (theo bài báo EDM, không viết ra trong Bài B) là
+$\sigma_i=\big(\sigma_{\max}^{1/\rho}+\tfrac{i}{17}(\sigma_{\min}^{1/\rho}-\sigma_{\max}^{1/\rho})\big)^\rho$,
+$i=0,\dots,17$, với $\sigma_{\max}=80$, $\sigma_{\min}=0.002$, $\rho=7$. Tính ra (làm tròn):
+$80$, $57.6$, $40.8$, $28.4$, $19.4$, $12.9$, $8.40$, $5.32$, $3.26$, $1.92$, $1.09$, $0.585$,
+$0.296$, $0.140$, $0.060$, $0.023$, $0.0075$, $0.002$; đây đúng là các mức mà các bảng của bài dùng
+($19.4$, $12.9$, $8.4$, $5.32$, $3.26$, $1.92$, $1.09$, $0.585$, \dots). Có $17$ bước Heun (mỗi bước
+$2$ lần gọi bộ khử nhiễu) và một bước Euler cuối từ $0.002$ về $0$ (một lần gọi): tổng $35$ lần gọi,
+đúng con số ``$35$ lần đánh giá'' của bài. Tỉ số $r_k=\sigma_{k+1}/\sigma_k$ giảm từ $0.72$ xuống
+$0.266$ ở bước cuối; nó $<1/2$ ở năm bước Heun cuối (bước $12$ đến $16$). (Đã kiểm bằng Python.)
+\end{addednote}
+
+\subsubsection{Tiêu chuẩn on-atom / off-atom}
+
+\begin{definition}[On-atom, off-atom; \paperref{B, \lbl{sec:edm}}]
+Với điểm cuối $x_K$ của một mẫu thuộc lớp $c$, gọi $d_1\le d_2$ là khoảng cách (pixel) tới hai ảnh
+tham chiếu gần nhất của lớp $c$. Mẫu là \emph{on-atom} (một bản sao) nếu $d_1/d_2<1/3$, và
+\emph{off-atom} (một ảnh mới) nếu $d_1/d_2\ge1/3$.
+\end{definition}
+
+\begin{intuition}
+Tiêu chuẩn là \emph{tương đối}: một mẫu là bản sao nếu nó gần ảnh gần nhất hơn hẳn (gấp $3$ lần) so với
+ảnh gần nhì. Không cần đúng khoảng cách $0$. Đây cũng là tiêu chuẩn ``tỉ lệ ghi nhớ'' của Yoon và cộng sự
+dùng ở EXP-1. Vì vậy, khi bài nói ``hạ cánh'' trên dữ liệu ảnh, nghĩa là hạ cánh \emph{theo tiêu chuẩn
+off-atom}, không phải hạ cánh chính xác.
+\end{intuition}
+
+Số liệu nền \paperref{B, cuối \lbl{sec:edm}}: các mô hình $500$ ảnh ghi nhớ --- $41$ trong $1000$
+mẫu ($4.1\%$) là off-atom, và $4.4\%$ cho tập con thứ hai. Mô hình $2000$ ảnh ``cân bằng'', $50.1\%$
+của $1000$ mẫu là off-atom. Mô hình công khai và mô hình $1000$ ảnh chỉ có mẫu off-atom; trường chính
+xác thì không có mẫu off-atom nào.
+
+\subsubsection{Bộ lấy mẫu lai: swap}
+\label{ch09:swap-def}
+
+\begin{definition}[Swap ở mức $s$; \paperref{B, thuật toán \lbl{alg:swap}}]
+Cho một \emph{cửa sổ} $(\sigma_{\rm lo},\sigma_{\rm hi}]$. Bộ khử nhiễu lai dùng
+\[
+D(x,\sigma)=\begin{cases}m^\star(x,\sigma)&\text{nếu }\sigma_{\rm lo}<\sigma\le\sigma_{\rm hi},\\
+D_\theta(x;\sigma,c)&\text{ngược lại.}\end{cases}
+\]
+Mỗi lần đánh giá dùng quy tắc của \emph{chính mức nhiễu} của nó (kể cả lần đánh giá ở bộ dự báo Euler
+của một bước Heun). Hai trường hợp đặc biệt:
+\begin{itemize}[itemsep=0pt]
+\item \emph{\chNineNE{} ở $s$}: cửa sổ $(0,s]$ --- mạng ở các mức $>s$, trường chính xác ở các mức
+  $\le s$;
+\item \emph{\chNineEN{} ở $s$}: cửa sổ $(s,\infty)$ --- trường chính xác ở các mức $>s$, mạng ở các mức
+  $\le s$.
+\end{itemize}
+Việc chuyển xảy ra ở mức đầu tiên của lịch $\le s$.
+\end{definition}
+
+\begin{figure}[htb]
+\centering
+\begin{tikzpicture}[x=0.82cm,y=0.9cm,>=Stealth]
+  % trục sigma (log), trái = nhiễu cao
+  \draw[->] (0,0) -- (15.4,0) node[right,font=\small]{$\sigma\downarrow$};
+  \foreach \x/\l in {0/80,3/12.9,5.3/3.26,7/1.09,9/0.296,11/0.060,13.2/0.0075,14.6/0.002}
+     {\draw (\x,0.08)--(\x,-0.08) node[below,font=\scriptsize]{$\l$};}
+  \draw[dashed] (6.2,-0.6) -- (6.2,3.0) node[above,font=\small]{mức chuyển $s$};
+  % net->exact
+  \fill[net!25] (0,1.9) rectangle (6.2,2.5);
+  \fill[exact!25] (6.2,1.9) rectangle (14.6,2.5);
+  \node[font=\small] at (3.1,2.2) {mạng $D_\theta$};
+  \node[font=\small] at (10.4,2.2) {trường chính xác $m^\star$};
+  \node[anchor=east,font=\small] at (-0.1,2.2) {\chNineNE};
+  % exact->net
+  \fill[exact!25] (0,0.8) rectangle (6.2,1.4);
+  \fill[net!25] (6.2,0.8) rectangle (14.6,1.4);
+  \node[font=\small] at (3.1,1.1) {trường chính xác $m^\star$};
+  \node[font=\small] at (10.4,1.1) {mạng $D_\theta$};
+  \node[anchor=east,font=\small] at (-0.1,1.1) {\chNineEN};
+\end{tikzpicture}
+\caption{Hai hướng swap trên lịch $18$ mức (trục $\sigma$ theo thang log, nhiễu giảm từ trái sang
+phải; chỉ đánh dấu một số mức). \chNineNE: kết quả đọc là \emph{ảnh nào} đạt tới. \chNineEN: kết quả đọc
+là mạng có \emph{hạ cánh} từ trạng thái mà trường chính xác trao cho nó không. Hình do người soạn vẽ theo
+định nghĩa của bài.}
+\label{ch09:fig-swap}
+\end{figure}
+
+\paragraph{Thuật toán swap, từng bước} (thuật toán \lbl{alg:swap} của bài).
+\begin{enumerate}[leftmargin=1.8em,itemsep=1pt]
+\item Rút latent $x_0\sim\N(0,\sigma_0^2I_d)$; \emph{cùng một bộ latent} cho mọi bộ khử nhiễu.
+\item Với $k=0,\dots,K-2$ (bước Heun): $D_k=D(x_k,\sigma_k)$, $d_k=(x_k-D_k)/\sigma_k$; bộ dự báo
+  Euler $\tilde x_k=x_k+(\sigma_{k+1}-\sigma_k)d_k$; $\tilde D_k=D(\tilde x_k,\sigma_{k+1})$;
+  \[
+  x_{k+1}=x_k+\tfrac12(\sigma_{k+1}-\sigma_k)\big(d_k+(\tilde x_k-\tilde D_k)/\sigma_{k+1}\big).
+  \]
+\item Bước cuối: Euler tới $\sigma_K=0$, tức $x_K=D(x_{K-1},\sigma_{K-1})$.
+\item Tính $d_1\le d_2$ từ $x_K$ tới hai ảnh huấn luyện gần nhất của lớp $c$, chỉ số ảnh gần nhất, và
+  nhãn off-atom $[d_1/d_2\ge1/3]$.
+\end{enumerate}
+
+\paragraph{Các kết quả đọc (readouts).}
+\begin{itemize}[leftmargin=1.5em,itemsep=1pt]
+\item \chNineEqL{} (của \chNineNE): tỉ lệ điểm cuối là \emph{ảnh tham chiếu gần nhất với mẫu riêng của mạng}
+  (mẫu mạng sinh ra khi chạy một mình).
+\item \chNineEqE: tỉ lệ có ảnh gần nhất trùng với ảnh mà trường chính xác chạy một mình đạt tới.
+\item \emph{Hạ cánh} (landing, của \chNineEN): tỉ lệ điểm cuối on-atom; bài tóm tắt bằng mức $s$ từ đó
+  một nửa số mẫu hạ cánh (``half land from $s=$'').
+\end{itemize}
+
+\begin{proposition}[Đúng theo cách dựng: \chNineNE{} luôn on-atom; \paperref{B, phụ lục \lbl{app:relerr-exp}, ``Swap protocol''}]
+\label{ch09:prop-byconstr}
+Với mọi mức $s$ trong thí nghiệm, điểm cuối của \chNineNE{} là ảnh huấn luyện gần nhất của lớp với trạng
+thái $x_{K-1}$, trừ khi hai bình phương khoảng cách nhỏ nhất từ $x_{K-1}$ tới các ảnh của lớp chênh nhau
+không quá $2\sigma^2\ln3\approx8.8\times10^{-6}$ với $\sigma=0.002$.
+\end{proposition}
+
+\begin{proof}
+\pfstep{Bước 1.} Bước cuối là bước Euler từ $\sigma_{K-1}=0.002$ về $0$:
+$x_K=x_{K-1}+(0-\sigma_{K-1})\,(x_{K-1}-D_{K-1})/\sigma_{K-1}=D_{K-1}$. Với \chNineNE, $0.002\le s$
+nên $D_{K-1}=m^\star(x_{K-1},0.002)=\sum_jq_ja_j$.
+
+\pfstep{Bước 2.} Trọng số $q_j\propto\exp(-|x-a_j|^2/(2\sigma^2))$ với $2\sigma^2=8\times10^{-6}$. Gọi
+$j_1$ là chỉ số gần nhất và $\delta=|x-a_{j_2}|^2-|x-a_{j_1}|^2\ge0$ (với $j_2$ gần nhì). Khi đó
+$q_{j}/q_{j_1}\le e^{-\delta/(2\sigma^2)}$ với mọi $j\ne j_1$. Nếu $\delta$ lớn hơn nhiều so với
+$8\times10^{-6}$ thì $m^\star$ bằng $a_{j_1}$ tới độ chính xác máy.
+
+\pfstep{Bước 3.} Bài phát biểu ngưỡng: điểm cuối chỉ off-atom nếu $\delta\le2\sigma^2\ln3\approx
+8.8\times10^{-6}$. Trên các lần chạy, trung vị của $d_1$ ở điểm cuối \chNineNE{} dưới $10^{-5}$ trên cả
+ba mô hình ở mọi $s$, và giá trị lớn nhất là $7.1\times10^{-6}$.
+\end{proof}
+
+\begin{addednote}[: vì sao xuất hiện $\ln3$]
+Bước 3 chép lại ngưỡng của bài. Một cách thấy nó (của người soạn, xét riêng hai ảnh $a_1,a_2$): đặt
+$q_2/q_1=e^{-\delta/(2\sigma^2)}=:\lambda\le1$. Khi đó $m^\star-a_1=\frac{\lambda}{1+\lambda}(a_2-a_1)$
+nên $d_1=\frac{\lambda}{1+\lambda}|a_2-a_1|$, $d_2=\frac{1}{1+\lambda}|a_2-a_1|$, và
+$d_1/d_2=\lambda$. Điều kiện off-atom $d_1/d_2\ge1/3$ là $\lambda\ge1/3$, tức
+$\delta\le2\sigma^2\ln3$. Với $\sigma=0.002$: $2\cdot(0.002)^2\cdot\ln3\approx8.79\times10^{-6}$ (kiểm bằng
+Python). Khi có nhiều hơn hai ảnh, các ảnh xa khác có trọng số không đáng kể.
+\end{addednote}
+
+\begin{remark}[Hệ quả cho cách đọc]
+Chỉ cần dùng trường chính xác ở \emph{lần cuối cùng} trong $35$ lần gọi bộ khử nhiễu là mọi mẫu đã kết thúc
+trên một ảnh huấn luyện. Vì vậy tỉ lệ off-atom của \chNineNE{} \emph{không mang thông tin}; chỉ cột
+\chNineEqL{} (\emph{ảnh nào}) mang thông tin. Muốn biết về \emph{hạ cánh}, phải nhìn hướng ngược lại,
+\chNineEN, nơi mạng chạy sau cùng.
+\end{remark}
+
+\subsubsection{Đo dọc một quỹ đạo}
+\label{ch09:measure}
+
+\paragraph{Các đại lượng} (khung ``Measurement protocol'' và thuật toán \lbl{alg:measure}). Dọc trạng
+thái EDM $x$, với một ảnh huấn luyện $a$:
+\[
+n=|x-a|,\qquad e=|D_\theta-m^\star|,\qquad\varrho=e/n,
+\]
+và \emph{hằng đẳng thức xuyên tâm} (radial identity) $\sigma\,dn/d\sigma=n-\langle\hat e,D_\theta-a\rangle$
+với $\hat e=(x-a)/n$, như trong chứng minh của \lbl{prop:trap}. Đại lượng
+$\langle\hat e,D_\theta-a\rangle/n$ là \emph{tỉ số xuyên tâm} (radial ratio).
+
+\paragraph{Thuật toán đo, từng bước.} Chạy bộ lấy mẫu với mạng ở mọi mức, lưu $x_k$, $\tilde x_k$, $x_K$.
+Với mỗi $k=0,\dots,K-1$:
+\begin{enumerate}[leftmargin=1.8em,itemsep=1pt]
+\item Chọn \emph{điểm neo} (anchor) $a$: hoặc ảnh huấn luyện gần $x_K$ nhất (\emph{neo điểm cuối}),
+  hoặc ảnh huấn luyện gần $D_\theta(x_k,\sigma_k)$ nhất (\emph{neo dự báo}, predictive anchor, chỉ dùng
+  thông tin tới $\sigma_k$).
+\item $n_k=|x_k-a|$, $e_k=|D_\theta(x_k,\sigma_k)-m^\star(x_k,\sigma_k)|$, $\varrho_k=e_k/n_k$, tỉ số xuyên
+  tâm $\langle\hat e_k,D_\theta(x_k,\sigma_k)-a\rangle/n_k$.
+\item Nếu $k\le K-2$: tính $\tilde\varrho_k$ tại $(\tilde x_k,\sigma_{k+1})$ và hệ số co một bước
+  $c_k$ (xem Mục~\ref{ch09:sec-heun}) với $\varrho=\max(\varrho_k,\tilde\varrho_k)$; bước $k$ được
+  \emph{chứng nhận} nếu $c_k<1$.
+\end{enumerate}
+Cuối cùng, \emph{độ co muộn} (late contraction)
+\[
+C=\int_{0.002}^{0.585}(1-\varrho_\sigma)\,d\log(1/\sigma),
+\]
+tính bằng quy tắc hình thang trên các mức của lịch trong $[0.002,0.585]$.
+
+\begin{intuition}[: vì sao $C$]
+Theo \lbl{prop:trap}, nếu $\varrho\le\bar\varrho<1$ thì $n(\sigma)\lesssim(\sigma/\sigma_1)^{1-\bar\varrho}
+n(\sigma_1)$, nghĩa là $\log n$ giảm một lượng cỡ $(1-\bar\varrho)\log(\sigma_1/\sigma)$. Khi $\varrho$
+thay đổi theo $\sigma$, lượng ``co'' tích lũy tự nhiên là $\int(1-\varrho)\,d\log(1/\sigma)$. $C$ lớn:
+quỹ đạo bị kéo mạnh về ảnh; $C$ gần $0$: hầu như không co.
+\end{intuition}
+
+\paragraph{Một lưu ý về tọa độ.} Bài đo trong tọa độ riêng của EDM, tức là qua \lbl{prop:trap} (dạng
+mà \lbl{thm:relerr} có trong tọa độ đó). Đây \emph{không} là các đại lượng của \lbl{thm:relerr} trong
+tọa độ $t=1/(1+\sigma)$, $Z=tx$ với $n_t=|tx-a|$; bài không ghi lại các đại lượng đó.
+
+\begin{exercise}
+Kiểm rằng một bước Euler từ $\sigma_{K-1}$ về $0$ cho đúng $x_K=D(x_{K-1},\sigma_{K-1})$, rồi giải thích
+vì sao điều này làm cho ``baseline'' $\hat d$ (khoảng cách từ $D_\theta$ tới ảnh huấn luyện gần nhất) ở
+$\sigma=0.002$ trùng với $d_1$ ở điểm cuối (một sự kiện sẽ được dùng ở Mục~\ref{ch09:sec-relerr}).
+\end{exercise}
+
+% ======================================================================
+\subsection{Swap chỉ với ảnh huấn luyện: \chNineEqL{} đọc được gì}
+\label{ch09:sec-swap-train}
+
+\paragraph{Câu hỏi.} Chạy hai hướng swap với trường chính xác dựng từ ảnh huấn luyện, trên ba mô hình
+(công khai, $1000$ ảnh, $500$ ảnh thứ nhất). Ở mức nhiễu nào ảnh đích được ``chọn'', và ở mức nào mạng
+``hạ cánh''?
+
+\begin{intuition}
+Hãy hình dung mỗi ảnh huấn luyện có một \emph{lưu vực} (basin) dưới trường chính xác: trạng thái nào ở
+mức $\sigma$ nằm trong lưu vực của $a_j$ thì trường chính xác chạy tiếp sẽ đưa nó về $a_j$. \chNineNE{} ở
+$s$ hỏi: trạng thái của mạng ở mức $s$ đã nằm trong lưu vực của ảnh gần mẫu riêng của mạng chưa? Nếu rồi,
+``việc chọn'' đã xong ở mức $s$. \chNineEN{} hỏi điều khác: được trao một trạng thái đã gần một ảnh, phần
+\emph{muộn} của mạng có kéo nó về sát ảnh đó (hạ cánh) không?
+\end{intuition}
+
+\begin{table}[htb]
+\centering\footnotesize\setlength{\tabcolsep}{3pt}
+\caption{Swap ở mức $s$, $500$ mẫu mỗi mô hình. ``off'': tỉ lệ off-atom; \chNineEqL, \chNineEqE: tỉ lệ có ảnh
+huấn luyện gần nhất trùng với ảnh của điểm cuối học được, tương ứng chính xác. \chNineNE{} không off-atom
+ở mẫu nào, ở mọi $s$, trên mọi mô hình, theo cách dựng. \paperref{B, bảng \lbl{tab:swap}}}
+\label{ch09:tab-swap}
+\begin{tabular}{@{}rr ccc ccc ccc@{}}
+\toprule
+& & \multicolumn{3}{c}{công khai ($50000$)} & \multicolumn{3}{c}{$1000$ ảnh, $0.5$\,Mimg} & \multicolumn{3}{c}{$500$ ảnh}\\
+\cmidrule(lr){3-5}\cmidrule(lr){6-8}\cmidrule(l){9-11}
+& & n$\to$e & \multicolumn{2}{c}{e$\to$n} & n$\to$e & \multicolumn{2}{c}{e$\to$n} & n$\to$e & \multicolumn{2}{c}{e$\to$n}\\
+$s$ & $t$ & \chNineEqL & off & \chNineEqE & \chNineEqL & off & \chNineEqE & \chNineEqL & off & \chNineEqE\\
+\midrule
+$5$    & $0.17$ & $0.306$ & $1.000$ & $0.422$ & $0.492$ & $0.974$ & $0.784$ & $0.928$ & $0.000$ & $0.954$\\
+$2$    & $0.33$ & $0.560$ & $1.000$ & $0.832$ & $0.632$ & $0.882$ & $0.976$ & $0.982$ & $0.000$ & $0.996$\\
+$1$    & $0.50$ & $0.896$ & $0.956$ & $1.000$ & $0.880$ & $0.232$ & $1.000$ & $0.996$ & $0.000$ & $1.000$\\
+$0.5$  & $0.67$ & $0.956$ & $0.492$ & $1.000$ & $0.948$ & $0.074$ & $1.000$ & $0.998$ & $0.000$ & $1.000$\\
+$0.2$  & $0.83$ & $0.986$ & $0.070$ & $1.000$ & $0.982$ & $0.010$ & $1.000$ & $1.000$ & $0.000$ & $1.000$\\
+$0.1$  & $0.91$ & $0.996$ & $0.002$ & $1.000$ & $1.000$ & $0.000$ & $1.000$ & $1.000$ & $0.000$ & $1.000$\\
+$0.05$ & $0.95$ & $0.998$ & $0.000$ & $1.000$ & $1.000$ & $0.000$ & $1.000$ & $1.000$ & $0.000$ & $1.000$\\
+$0.02$ & $0.98$ & $1.000$ & $0.000$ & $1.000$ & $1.000$ & $0.000$ & $1.000$ & $1.000$ & $0.000$ & $1.000$\\
+\midrule
+\multicolumn{2}{@{}l}{không swap: off} & \multicolumn{3}{c}{học $1.000$, chính xác $0.000$} & \multicolumn{3}{c}{học $1.000$, chính xác $0.000$} & \multicolumn{3}{c}{học $0.038$, chính xác $0.000$}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htb]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.72\textwidth,height=5.6cm,xmode=log,x dir=reverse,
+  xlabel={mức swap $s$},ylabel={tỉ lệ},ymin=-0.03,ymax=1.03,
+  xtick={5,2,1,0.5,0.2,0.1,0.05,0.02},xticklabels={5,2,1,0.5,0.2,0.1,0.05,0.02},
+  legend style={font=\scriptsize,at={(0.5,-0.28)},anchor=north,legend columns=2},tick label style={font=\scriptsize}]
+\addplot[color=net,mark=o,thick] coordinates {(5,0.306)(2,0.560)(1,0.896)(0.5,0.956)(0.2,0.986)(0.1,0.996)(0.05,0.998)(0.02,1.000)};
+\addlegendentry{công khai: \chNineEqL{} (\chNineNE)}
+\addplot[color=exact,mark=square,thick] coordinates {(5,0.000)(2,0.000)(1,0.044)(0.5,0.508)(0.2,0.930)(0.1,0.998)(0.05,1.000)(0.02,1.000)};
+\addlegendentry{công khai: hạ cánh (\chNineEN)}
+\addplot[color=net,mark=o,dashed] coordinates {(5,0.928)(2,0.982)(1,0.996)(0.5,0.998)(0.2,1)(0.1,1)(0.05,1)(0.02,1)};
+\addlegendentry{$500$ ảnh: \chNineEqL}
+\addplot[color=exact,mark=square,dashed] coordinates {(5,1)(2,1)(1,1)(0.5,1)(0.2,1)(0.1,1)(0.05,1)(0.02,1)};
+\addlegendentry{$500$ ảnh: hạ cánh}
+\end{axis}
+\end{tikzpicture}
+\caption{Vẽ lại từ Bảng~\ref{ch09:tab-swap} (hạ cánh $=1-$off của \chNineEN). Trục $s$ đảo chiều để
+thời gian lấy mẫu chạy từ trái sang phải. Trên mô hình công khai, \chNineEqL{} vượt $1/2$ ở $s\approx2.48$ trong
+khi hạ cánh vượt $1/2$ chỉ ở $s\approx0.51$: chọn sớm, hạ cánh muộn. Mô hình $500$ ảnh hạ cánh từ mọi mức
+swap.}
+\label{ch09:fig-swap-plot}
+\end{figure}
+
+\subsubsection{Cách đọc Bảng~\ref{ch09:tab-swap}}
+
+\paragraph{Không swap.} Trên những latent này, điểm cuối học được và điểm cuối chính xác chung ảnh gần
+nhất ở $13.8\%$, $21.0\%$ và $35.4\%$ mẫu trên ba mô hình. Mô hình $500$ ảnh có $3.8\%$ off-atom trên
+các latent này.
+
+\paragraph{Cột \chNineEqL{} (ảnh nào được chọn).} Ảnh đạt tới là ảnh gần điểm cuối riêng của mạng ở
+$31$, $56$, $90$, $99$ và $100\%$ mẫu với $s=5,2,1,0.2,0.02$ trên mô hình công khai; $49$, $63$, $88$,
+$98$, $100\%$ trên mô hình $1000$ ảnh; và $92.8$, $98.2$, $99.6\%$ với $s=5,2,1$, rồi mọi mẫu từ
+$s\le0.2$ trên mô hình $500$ ảnh. Nội suy theo $\log s$, \chNineEqL{} vượt $50\%$ ở $s=2.48$ và $90\%$ ở
+$s=0.95$ trên mô hình công khai (khoảng bootstrap $95\%$: $[2.13,2.87]$ và $[0.74,1.05]$), trong dải
+nhiễu trung bình nơi Dodson và cộng sự định vị rủi ro ghi nhớ; trên mô hình $500$ ảnh nó đã là $93\%$ ở
+$\sigma=5$.
+
+\paragraph{\chNineEqL{} \emph{không} có nghĩa là mẫu của mạng gần một ảnh huấn luyện.} Trên mô hình công
+khai và mô hình $1000$ ảnh, điểm cuối học được gần như cách đều hai ảnh huấn luyện gần nhất (trung vị
+$d_1/d_2$ bằng $0.977$ và $0.949$). Vậy \chNineEqL{} có nghĩa là trạng thái của mạng tại điểm chuyển đã nằm
+trong lưu vực (dưới trường chính xác) của ảnh gần mẫu ấy nhất. Lưu vực do \emph{quỹ đạo của mạng} quyết
+định, không do latent: trong $431$ mẫu công khai mà ảnh học được và ảnh chính xác khác nhau, swap ở $s=1$
+kết thúc ở ảnh của mạng cho $379$ mẫu ($87.9\%$) và ở ảnh của trường chính xác cho $11$ mẫu ($2.6\%$).
+
+\begin{addednote}[: kiểm hai tỉ lệ]
+$379/431\approx0.8794$ và $11/431\approx0.0255$, khớp $87.9\%$ và $2.6\%$. Và $431/500=0.862=1-0.138$,
+khớp tỉ lệ $13.8\%$ mẫu công khai có hai ảnh trùng nhau.
+\end{addednote}
+
+\paragraph{Cột \chNineEqE{} (\chNineEN).} Phía bên kia đồng ý: một khi trường chính xác đã chạy tới
+$\sigma=1$, mạng không còn đổi ảnh gần nhất của điểm cuối nữa (\chNineEqE{} $=1.000$ với $s\le1$ trên cả
+ba mô hình), còn từ $s=5$ thì mạng đổi ảnh cho $58\%$ mẫu trên mô hình công khai, $22\%$ trên mô hình
+$1000$ ảnh và $5\%$ trên mô hình $500$ ảnh.
+
+\paragraph{Swap thêm được bao nhiêu so với chính trạng thái?} Ảnh gần nhất của trạng thái mạng $x_s$ ---
+chính là $\arg\max$ của trọng số hậu nghiệm chính xác ở đó --- đã trùng với ảnh của điểm cuối học được
+cho $88.6\%$ mẫu công khai ở $s=1$, và nằm trong khoảng $0.04$ của kết quả swap trên mọi mô hình với
+$s\le1$. Vậy, khi chỉ đối chiếu với ảnh huấn luyện, \chNineEqL{} đọc \emph{sự đồng ý với ảnh tham chiếu gần
+nhất}; còn sự đồng ý đó có \emph{riêng cho ảnh huấn luyện} hay không thì chỉ kiểm định held-out
+(Mục~\ref{ch09:sec-heldout}) quyết định được.
+
+\paragraph{So với ``trao đổi mô hình'' của Dodson và cộng sự.} Phép trao đổi đó thay cả dải
+$\sigma\in[0.14,8.4]$ một lúc. Dải này chứa cả đoạn \chNineEqL{} tăng lẫn đoạn hạ cánh bắt đầu, mà mức swap
+$s$ ở đây tách riêng ra được.
+
+\subsubsection{\chNineEqL{} và hậu nghiệm chính xác}
+
+\paperref{B, phụ lục \lbl{app:relerr-exp}, ``$=$L and the exact posterior''} Để hiểu vì sao \chNineEqL{}
+tăng ở đúng dải đó, bài đo trọng số hậu nghiệm $q_j(x,\sigma)$ ở $81$ mức nhiễu chia đều theo log từ $80$
+xuống $0.002$, tại $x=x_{\rm test}+\sigma\varepsilon$ cho mỗi trong $1000$ ảnh test của lớp (một lần rút
+$\varepsilon$ mỗi ảnh), và tại ảnh huấn luyện bị làm nhiễu. Với cả $5000$ ảnh huấn luyện mỗi lớp, trọng
+số lớn nhất $\ge1/2$ cho một nửa số điểm ở $\sigma=3.8$ và cho $90\%$ ở $\sigma=2.0$; $\ge0.9$ cho $90\%$
+ở $\sigma=0.78$. Trên mô hình công khai, \chNineEqL{} tăng trong dải này (một nửa ở $s=2.5$, $90\%$ ở $s=0.95$).
+Ở $s=1$ và $0.5$, tỉ lệ trên ảnh của mạng ($90$ và $96\%$) gần với tỉ lệ điểm có trọng số lớn nhất ở
+$\sigma=s$ ít nhất $0.9$ ($85$ và $96\%$). Ít ảnh huấn luyện hơn thì hậu nghiệm tập trung sớm hơn
+($\sigma=6.4$, $3.3$, $1.2$ cho ba ngưỡng trên với $100$ ảnh mỗi lớp; $7.5$, $3.8$, $1.4$ với $50$), và
+\chNineEqL{} tăng sớm hơn. Bài coi sự tập trung này là một đối ứng vận hành (operational counterpart) cho
+``collapse'' của Biroli và cộng sự.
+
+\begin{remark}[Quy ước vị trí chuyển]
+Các mức $s$ ở trên là danh nghĩa. Nếu thay mỗi $s$ bằng trung bình nhân $\bar s$ của hai mức lịch mà việc
+chuyển xảy ra giữa chúng (ví dụ $s=5\mapsto\bar s=4.161$, $s=1\mapsto0.798$), hai mức $2.5$ và $0.95$ trở
+thành $2.8$ và $0.76$. Bảng độ bền \lbl{tab:robust-choice} của bài cho \chNineEqL{} tại $\sigma=1$ khoảng
+$0.83$ trên trục trung bình nhân thay vì $\ge0.880$ trên trục danh nghĩa; trên các mẫu mà điểm cuối riêng
+không gần hòa ($d_1/d_2<0.9$) thì nó $\ge0.97$ trên cả hai trục.
+\end{remark}
+
+\begin{addednote}[: kiểm $\bar s$]
+Với $s=5$, mức đầu tiên $\le5$ là $\sigma_8=3.2568$ và mức trước là $\sigma_7=5.3152$;
+$\sqrt{5.3152\cdot3.2568}\approx4.161$. Với $s=0.5$: $\sqrt{0.5853\cdot0.2964}\approx0.4165$, khớp
+$\bar s=0.417$ của bài. (Kiểm bằng Python.)
+\end{addednote}
+
+\subsubsection{Swap ngược và swap cửa sổ}
+\label{ch09:window}
+
+\paragraph{Câu hỏi.} Trường chính xác kết thúc trên một ảnh từ \emph{bất kỳ} trạng thái nào được trao,
+nên bằng chứng về hạ cánh phải đến từ \chNineEN, nơi mạng chạy cuối. Từ mức nào mạng hạ cánh? Và hạ cánh
+phụ thuộc vào trường muộn hay vào trạng thái được trao?
+
+\begin{table}[htb]
+\centering\footnotesize\setlength{\tabcolsep}{3.2pt}
+\caption{Swap ngược và swap cửa sổ, $500$ latent mỗi mô hình. Trường chính xác chạy ở các mức
+$\sigma\in(\sigma_{\rm lo},\sigma_{\rm hi}]$, mạng ở các mức khác; $\sigma_{\rm hi}=\infty$ là \chNineEN{}
+ở $s=\sigma_{\rm lo}$. Median $d_1$: trung vị khoảng cách tới ảnh huấn luyện gần nhất (trường chính xác
+một mình cho $0$). Cửa sổ chỉ chạy trên mô hình công khai. \paperref{B, bảng \lbl{tab:window-main}}}
+\label{ch09:tab-window}
+\begin{tabular}{@{}lcc rrrr rr rr@{}}
+\toprule
+& & & \multicolumn{4}{c}{công khai} & \multicolumn{2}{c}{$1000$ ảnh} & \multicolumn{2}{c}{$500$ ảnh}\\
+\cmidrule(lr){4-7}\cmidrule(lr){8-9}\cmidrule(l){10-11}
+& $\sigma_{\rm lo}$ & $\sigma_{\rm hi}$ & off (\%) & med.\ $d_1$ & $d_1/\sigma_{\rm lo}$ & \chNineEqL & off (\%) & med.\ $d_1$ & off (\%) & med.\ $d_1$\\
+\midrule
+e$\to$n & $5$    & $\infty$ & $100$  & $18.85$ & --     & --      & $97.4$ & $14.49$ & $0$ & $1.67$\\
+ & $2$    & $\infty$ & $100$  & $16.20$ & --     & --      & $88.2$ & $10.73$ & $0$ & $1.63$\\
+ & $1$    & $\infty$ & $95.6$ & $9.21$  & $9.2$  & $0.138$ & $23.2$ & $6.61$  & $0$ & $1.49$\\
+ & $0.5$  & $\infty$ & $49.2$ & $6.45$  & $12.9$ & $0.138$ & $7.4$  & $5.25$  & $0$ & $1.32$\\
+ & $0.2$  & $\infty$ & $7.0$  & $4.22$  & $21.1$ & $0.138$ & $1.0$  & $3.94$  & $0$ & $1.13$\\
+ & $0.1$  & $\infty$ & $0.2$  & $2.57$  & $25.7$ & $0.138$ & $0$    & $2.63$  & $0$ & $0.93$\\
+ & $0.05$ & $\infty$ & $0$    & $1.37$  & $27.5$ & $0.138$ & $0$    & $1.47$  & $0$ & $0.69$\\
+ & $0.02$ & $\infty$ & $0$    & $0.61$  & $30.3$ & $0.138$ & $0$    & $0.68$  & $0$ & $0.45$\\
+\midrule
+cửa sổ & $0.02$ & $0.5$ & $0$    & $0.78$ & & $0.956$ & & & &\\
+ & $0.05$ & $0.5$ & $0$    & $1.93$ & & $0.956$ & & & &\\
+ & $0.05$ & $2$   & $0$    & $1.33$ & & $0.560$ & & & &\\
+ & $0.05$ & $5$   & $0$    & $1.33$ & & $0.306$ & & & &\\
+ & $0.1$  & $0.5$ & $21$ $[18,25]$ & $4.16$ & & $0.956$ & & & &\\
+ & $0.1$  & $1$   & $2.4$  & $3.04$ & & $0.896$ & & & &\\
+ & $0.1$  & $2$   & $0.4$  & $2.48$ & & $0.560$ & & & &\\
+\midrule
+\multicolumn{3}{@{}l}{nửa hạ cánh từ $s=$} & \multicolumn{4}{c}{$0.51$ $[0.47,0.54]$} & \multicolumn{2}{c}{$1.33$ $[1.29,1.37]$} & \multicolumn{2}{c}{mọi $s$}\\
+\multicolumn{3}{@{}l}{nửa ``đã chọn'' từ $s=$} & \multicolumn{4}{c}{$2.48$} & \multicolumn{2}{c}{$4.74$} & \multicolumn{2}{c}{$93\%$ ở $s=5$}\\
+\multicolumn{3}{@{}l}{$90\%$ hạ cánh / đã chọn} & \multicolumn{4}{c}{$0.21$ / $0.95$} & \multicolumn{2}{c}{$0.56$ / $0.82$} & \multicolumn{2}{c}{}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Kết luận 1: chọn trước, hạ cánh sau.} Với trường chính xác dựng từ ảnh huấn luyện, chỉ mô hình
+$500$ ảnh hạ cánh từ mọi mức swap; mô hình công khai và mô hình $1000$ ảnh hạ cánh một nửa số mẫu chỉ từ
+$s=0.51$ và $s=1.33$, thấp hơn các mức tại đó \chNineEqL{} của chúng vượt một nửa ($s=2.48$ và $4.74$).
+Thứ tự này đúng \emph{từng mẫu}: định nghĩa ``mức \chNineEqL'' của một mẫu là mức swap lớn nhất mà từ đó
+\chNineNE{} kết thúc ở ảnh của điểm cuối học được, ở mức đó và mọi mức nhỏ hơn; ``mức hạ cánh'' định nghĩa
+tương tự cho \chNineEN{} kết thúc on-atom. Trên mô hình công khai, $90.8\%$ mẫu có mức \chNineEqL{} cao hơn
+mức hạ cánh, và $85.6\%$ đạt \chNineEqL{} ở $s=1$ mà không hạ cánh từ đó.
+
+\paragraph{Kết luận 2: mô hình không ghi nhớ co yếu ở cuối.} Với \chNineEN, mô hình công khai kết thúc
+off-atom $100\%$ mẫu ở $s\ge2$, $95.6\%$ ở $s=1$, $49.2\%$ ở $s=0.5$, $7.0\%$ ở $s=0.2$ và $0.2\%$ ở
+$s=0.1$. Với $s\le1$, các mẫu off-atom vẫn có ảnh gần nhất là ảnh mà trạng thái của trường chính xác đã
+cố định: chúng \emph{trượt} ảnh ấy, không đổi sang ảnh khác. Từ $s=0.1$ tới $0.02$, trung vị $d_1$ giảm
+xấp xỉ tỉ lệ với $s$: $2.57$, $1.37$, $0.61$ (độ dốc log--log $0.90$ trên mô hình công khai, $0.84$ trên
+mô hình $1000$ ảnh, so với $0.47$ từ $s=5$ tới $0.5$). Trường chính xác sẽ kết thúc ở khoảng cách $0$; mạng
+có co, nhưng yếu.
+
+\paragraph{Ước lượng sai số tương đối hiệu dụng.} Bài làm một phép ước lượng có điều kiện: \emph{giả sử}
+trạng thái ở mức cuối $\sigma$ của trường chính xác cách ảnh một khoảng $\sigma\sqrt d$ (khoảng cách trao
+tay không được ghi lại). Khi đó các bước còn lại rút ngắn khoảng cách đó khoảng $2$ đến $3$ lần (hay $1.4$
+đến $2.2$ lần nếu tính cho trường chính xác nửa phần của bước Heun hỗn hợp lúc trao tay). Trên $2.4$ đến
+$3.4$ đơn vị $\log(1/\sigma)$ mà các bước này trải qua, nếu $n$ tỉ lệ với $\sigma^{1-\varrho}$ thì hệ số
+đó ứng với sai số tương đối hiệu dụng khoảng $0.55$ đến $0.9$, dưới $1$: một sự co yếu bị lịch hữu hạn
+cắt ngang, chứ không phải trường hợp biên của \lbl{thm:relerr}(d). Điều này phù hợp với sai số tương đối
+dọc quỹ đạo riêng của mô hình công khai, $0.925$ ở $\sigma=0.14$ và $0.997$ ở $\sigma=0.023$.
+
+\begin{addednote}[: tái dựng phép ước lượng]
+Nếu $n\propto\sigma^{1-\varrho}$ thì trên một đoạn dài $L$ đơn vị $\log(1/\sigma)$, $n$ giảm một hệ số
+$F=e^{(1-\varrho)L}$, tức $\varrho=1-\ln F/L$. Bốn góc: $F=3,L=2.4$ cho $\varrho\approx0.54$; $F=1.4,
+L=3.4$ cho $\varrho\approx0.90$. Đó là cách người soạn hiểu dải ``khoảng $0.55$ đến $0.9$''; bài không ghi
+rõ ghép $F$ nào với $L$ nào. Hai hệ số $2$--$3$ và $1.4$--$2.2$ không kiểm lại được từ bảng, vì bài nói
+khoảng cách trao tay không được ghi lại; chúng dựa trên giả định $\sigma\sqrt d$.
+\end{addednote}
+
+\paragraph{Mô hình $500$ ảnh: ngược lại.} Được trao trạng thái chính xác ở bất kỳ $s$ nào, trường muộn
+của nó kết thúc on-atom cho mọi mẫu, ở ảnh của trường chính xác (\chNineEqE{} $\ge0.954$) chứ không phải ảnh
+riêng của nó (\chNineEqL{} giữa $0.354$ và $0.374$, đúng mức đồng ý khi không swap). Trường muộn của nó co về
+\emph{bất kỳ} ảnh huấn luyện nào trạng thái đang ở gần. Trung vị $d_1$ giảm từ $1.67$ ở $s=5$ xuống $0.45$
+ở $s=0.02$: on-atom theo tiêu chuẩn tương đối nhưng không ở khoảng cách $0$. Đặc biệt, $19$ mẫu mà mô
+hình này để off-atom khi chạy một mình đều hạ cánh dưới \chNineEN{} ở mọi mức swap, kể cả $s=5$: việc
+chúng không hạ cánh do trạng thái mà mạng đạt tới \emph{trên} $\sigma=5$ quyết định.
+
+\paragraph{Kết luận 3: hai dự đoán cho swap cửa sổ.} Trước khi chạy (nhưng không có dấu thời gian kiểm
+chứng được), tác giả ghi hai kỳ vọng:
+\begin{enumerate}[leftmargin=1.8em,itemsep=1pt]
+\item Với trường chính xác chạy tới $\sigma_{\rm lo}$, trung vị $d_1=k\sigma_{\rm lo}$ với
+  $k\in[20,35]$. Dự đoán này chỉ \emph{nhắc lại} các lần chạy \chNineEN{} (cửa sổ $(\sigma_{\rm lo},\infty)$
+  tái tạo chúng từng mẫu), nên không phải kiểm định độc lập. Tỉ số nằm trong khoảng với
+  $\sigma_{\rm lo}\le0.2$ ($30.3$, $27.5$, $25.7$, $21.1$) nhưng không ở $0.5$ và $1$ ($12.9$ và $9.2$):
+  theo chính tiêu chuẩn của nó, dự đoán thất bại.
+\item Kiểm định \emph{mới duy nhất}: với $\sigma_{\rm hi}\ge0.5$, trung vị $d_1$ chỉ phụ thuộc
+  $\sigma_{\rm lo}$ (chỗ mạng nhận lại). \emph{Bị bác bỏ}: với $\sigma_{\rm lo}=0.1$, trung vị là $4.16$
+  cho cửa sổ $(0.1,0.5]$ và $2.48$ cho $(0.1,2]$, tỉ số $0.60$ ($[0.58,0.61]$), và $(0.1,0.5]$ để $21\%$ mẫu
+  off-atom ($[18,25]\%$), so với $0.2\%$ khi trường chính xác chạy từ đầu tới $0.1$.
+\end{enumerate}
+Ảnh đạt tới do \emph{đầu trên} của cửa sổ quyết định: tỉ lệ trên ảnh riêng của mạng bằng \chNineEqL{} của
+\chNineNE{} ở $s=\sigma_{\rm hi}$ ($0.956$, $0.896$, $0.560$, $0.306$ cho $\sigma_{\rm hi}=0.5,1,2,5$), và
+bản thân ảnh trùng cho ít nhất $99.6\%$ mẫu. Chỉ các cửa sổ bắt đầu ở $\sigma_{\rm hi}\ge2$ mới cho khoảng
+cách cuối chỉ phụ thuộc $\sigma_{\rm lo}$ ($1.33$, $1.33$, $1.37$ cho $(0.05,2]$, $(0.05,5]$,
+$(0.05,\infty)$). Bài đọc kết quả: hạ cánh phụ thuộc vào trạng thái mà mạng được trao, như trông đợi ở
+một trường muộn co yếu, còn ảnh đạt tới do đầu trên của cửa sổ quyết định.
+
+\begin{intuition}[{: vì sao cửa sổ $(0.1,0.5]$ tệ hơn $(0.1,\infty)$}]
+Trong $(0.1,\infty)$, trường chính xác chạy suốt từ đầu, nên ở $\sigma=0.1$ trạng thái đã rất gần một ảnh.
+Trong $(0.1,0.5]$, mạng chạy tới $0.5$ và trao cho trường chính xác một trạng thái còn ``lơ lửng'' giữa
+các ảnh (mô hình công khai gần như cách đều hai ảnh); trường chính xác chỉ có vài bước để kéo nó lại gần,
+nên ở $0.1$ trạng thái còn xa hơn. Một trường muộn co yếu không bù được khoảng cách này.
+\end{intuition}
+
+\begin{exercise}
+Dùng Bảng~\ref{ch09:tab-swap}, tính mức ``nửa đã chọn'' $4.74$ của mô hình $1000$ ảnh bằng nội suy log
+(Mục~\ref{ch09:sec-stats}).
+
+\emph{Gợi ý:} \chNineEqL{} là $0.492$ ở $s=5$ và $0.632$ ở $s=2$; đáp số $5\cdot0.4^{0.057}\approx4.74$.
+\end{exercise}
+
+\begin{exercise}
+Giải thích bằng lời vì sao cột ``off'' của \chNineNE{} luôn bằng $0$ nhưng điều đó \emph{không} chứng tỏ
+mạng ``chọn'' ảnh huấn luyện, trong khi cột \chNineEqL{} thì có mang thông tin.
+\end{exercise}
+
+% ======================================================================
+\subsection{Kiểm định held-out trên các kết quả swap}
+\label{ch09:sec-heldout}
+
+\paragraph{Động cơ.} Mục trước kết thúc bằng một nghi ngờ: \chNineEqL{} có thể chỉ phản ánh \emph{hình học của
+ảnh gần nhất} --- bất kỳ bộ khử nhiễu nào, đặt gần \emph{bất kỳ} tập ảnh dày đặc nào, cũng sẽ cho cùng một
+đường cong. Một kết quả đọc chỉ tính với ảnh huấn luyện thì không phân biệt được ``mạng nhớ ảnh này'' với
+``đây là chuyện của trường chính xác gần một tập ảnh dày''. Đây là đóng góp phương pháp chính của Bài B.
+
+\begin{definition}[Kiểm định held-out trên swap; \paperref{B, \lbl{sec:swap}, hình \lbl{fig:test}}]
+\label{ch09:def-heldout}
+Chạy cùng swap hai lần, từ cùng latent: một lần với trường chính xác $m^\star_R$ dựng từ tập tham chiếu
+$R=$ ảnh huấn luyện của mô hình (\emph{seen}), một lần với $R=$ \emph{cùng số lượng} ảnh mà mô hình chưa
+từng thấy (\emph{unseen}). Một kết quả đọc mà như nhau ở hai nhánh, tới độ phân giải của phép so sánh, thì
+không bộc lộ sự phụ thuộc vào tập huấn luyện; chỉ hiệu \emph{seen trừ unseen} mới là phần riêng của tập
+huấn luyện.
+\end{definition}
+
+\begin{intuition}
+Đây là ý tưởng nhóm đối chứng quen thuộc. Ảnh unseen được rút từ \emph{cùng phân phối} với ảnh huấn luyện,
+nên mọi hiệu ứng ``hình học'' (mật độ ảnh, khoảng cách điển hình) như nhau ở hai nhánh. Mạng, latent và
+quỹ đạo học được phía trên $s$ là chung, nên khác biệt duy nhất là \emph{mạng đã thấy} các ảnh của nhánh
+seen. Nếu mạng có ``nhớ'' gì về các ảnh đó, nó phải lộ ra ở hiệu.
+\end{intuition}
+
+\paragraph{Thiết lập.}
+\begin{itemize}[leftmargin=1.5em,itemsep=1pt]
+\item Tám mức $s\in\{5,2,1,0.5,0.2,0.1,0.05,0.02\}$ ($t=1/(1+s)$ từ $0.17$ tới $0.98$).
+\item Unseen: ảnh huấn luyện CIFAR-10 nằm \emph{ngoài} tập con, cùng số lượng ($500$, $1000$ hay $2000$),
+  cho các mô hình tập con; với mô hình công khai, $10000$ ảnh test so với $1000$ ảnh huấn luyện mỗi lớp
+  (để hai tập cùng cỡ).
+\item Latent seed $0$, $500$ mẫu. Khoảng tin cậy: bootstrap ghép cặp trên $500$ latent, $4000$ lần rút
+  lại.
+\end{itemize}
+
+\paragraph{So sánh được tuyên bố trước.} Trước khi chạy, tác giả nêu \emph{một} so sánh: \chNineEqL{} ở
+$s=1$ và $0.5$, với hai cách đọc:
+\begin{enumerate}[label=(\Alph*),leftmargin=2em,itemsep=1pt]
+\item giảm dưới $5$ điểm trên mọi mô hình (\chNineEqL{} chỉ phản ánh hình học ảnh gần nhất);
+\item giảm $10$ điểm trở lên trên các mô hình $500$ ảnh và không giảm trên mô hình công khai (kết quả đọc
+  riêng cho ảnh huấn luyện);
+\end{enumerate}
+và mọi kết quả khác sẽ được báo cáo mà không kèm khẳng định. \emph{Không cách đọc nào đúng như đã viết}:
+mô hình công khai không giảm, còn các mô hình $500$ ảnh giảm $9.8$ và $13.6$ điểm ở $s=1$, $5.0$ và $5.8$
+ở $s=0.5$ (Bảng~\ref{ch09:tab-unseen}). Mọi thứ khác dưới đây, kể cả \chNineEqL{} ở $s=5$ và so sánh hạ cánh,
+được chọn sau các lần chạy đầu và là \emph{khám phá}.
+
+\begin{table}[htb]
+\centering\small
+\caption{\chNineNE{} \chNineEqL{} với trường chính xác dựng từ ảnh seen và unseen, cùng latent (seed $0$),
+$500$ mẫu mỗi mô hình; khoảng Wilson $95\%$; ``giảm'' tính bằng điểm phần trăm. \paperref{B, bảng
+\lbl{tab:unseen}}}
+\label{ch09:tab-unseen}
+\begin{tabular}{@{}l ccc ccc@{}}
+\toprule
+& \multicolumn{3}{c}{$s=1$} & \multicolumn{3}{c}{$s=0.5$}\\
+\cmidrule(lr){2-4}\cmidrule(l){5-7}
+mô hình & seen & unseen & giảm & seen & unseen & giảm\\
+\midrule
+công khai & $0.900$ & $0.896$ $[0.866,0.920]$ & $0.4$ & $0.950$ & $0.956$ $[0.934,0.971]$ & $-0.6$\\
+$1000$, $0.5$\,Mimg & $0.880$ & $0.914$ $[0.886,0.936]$ & $-3.4$ & $0.948$ & $0.972$ $[0.954,0.983]$ & $-2.4$\\
+$2000$ & $0.934$ & $0.808$ $[0.771,0.840]$ & $12.6$ & $0.972$ & $0.914$ $[0.886,0.936]$ & $5.8$\\
+$500$, thứ nhất & $0.996$ & $0.898$ $[0.868,0.922]$ & $9.8$ & $0.998$ & $0.948$ $[0.925,0.964]$ & $5.0$\\
+$500$, thứ hai & $0.996$ & $0.860$ $[0.827,0.888]$ & $13.6$ & $1.000$ & $0.942$ $[0.918,0.959]$ & $5.8$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Đọc Bảng~\ref{ch09:tab-unseen}.} Mô hình $2000$ ảnh giảm $12.6$ và $5.8$; mô hình $1000$ ảnh chưa
+huấn luyện đủ thì \emph{tăng}. Với ảnh unseen, cả năm mô hình đạt tỉ lệ gần như nhau ($0.808$ tới $0.914$ ở
+$s=1$), gần với tỉ lệ của mô hình công khai trên chính tập huấn luyện của nó.
+
+\begin{table}[htb]
+\centering\footnotesize\setlength{\tabcolsep}{2.4pt}
+\caption{Ảnh huấn luyện (seen) so với ảnh chưa thấy (unseen). Hai nhánh chung mạng, latent (seed $0$,
+$500$ mẫu) và quỹ đạo học được. $\Delta$: seen trừ unseen, khoảng bootstrap ghép cặp $95\%$ ($4000$ lần).
+``Nửa hạ cánh'': mức $s$ (nội suy log) từ đó một nửa mẫu \chNineEN{} kết thúc on-atom; ``$\ge5$'': từ mọi
+mức. ``Mới'': tỉ lệ mẫu riêng của mạng nằm ngoài tập huấn luyện. \chNineEqL{} ở $s=1$ được tuyên bố trước;
+$^\dagger$: cột khám phá. Hai hàng dưới: mô hình $2000$ ảnh thứ hai và mô hình $50000$ ảnh theo công thức tập
+con, với tập seen/unseen của mô hình công khai. \paperref{B, bảng \lbl{tab:seen-unseen}}}
+\label{ch09:tab-seen-unseen}
+\resizebox{\linewidth}{!}{\begin{tabular}{@{}lc ccc ccc cc@{}}
+\toprule
+& & \multicolumn{3}{c}{\chNineEqL{} ở $s=1$} & \multicolumn{3}{c}{\chNineEqL{} ở $s=5^\dagger$} & \multicolumn{2}{c}{nửa hạ cánh từ $s=^\dagger$}\\
+\cmidrule(lr){3-5}\cmidrule(lr){6-8}\cmidrule(l){9-10}
+ảnh huấn luyện & mới & seen & unseen & $\Delta$ $[95\%]$ & seen & unseen & $\Delta$ $[95\%]$ & seen & unseen\\
+\midrule
+$500$, thứ nhất   & $0.038$ & $0.996$ & $0.898$ & $+0.098$ $[0.074,0.126]$ & $0.926$ & $0.446$ & $+0.480$ $[0.430,0.528]$ & $\ge5$ & $0.15$\\
+$500$, thứ hai  & $0.042$ & $0.996$ & $0.860$ & $+0.136$ $[0.104,0.168]$ & $0.936$ & $0.444$ & $+0.492$ $[0.448,0.536]$ & $\ge5$ & $0.14$\\
+$2000$         & $0.472$ & $0.934$ & $0.808$ & $+0.126$ $[0.084,0.166]$ & $0.558$ & $0.294$ & $+0.264$ $[0.206,0.320]$ & $\ge5$ & $0.23$\\
+$1000$, $0.5$\,Mimg & $1.000$ & $0.880$ & $0.914$ & $-0.034$ $[-0.070,0.000]$ & $0.492$ & $0.510$ & $-0.018$ $[-0.078,0.038]$ & $1.33$ & $0.39$\\
+công khai & $1.000$ & $0.900$ & $0.896$ & $+0.004$ $[-0.034,0.042]$ & $0.384$ & $0.396$ & $-0.012$ $[-0.072,0.046]$ & $0.56$ & $0.56$\\
+\midrule
+$2000$, lần hai & $0.468$ & $0.906$ & $0.844$ & $+0.062$ $[0.022,0.102]$ & $0.584$ & $0.318$ & $+0.266$ $[0.208,0.324]$ & $\ge5$ & $0.22$\\
+$50000$, công thức tập con & $1.000$ & $0.904$ & $0.918$ & $-0.014$ $[-0.048,0.022]$ & $0.406$ & $0.382$ & $+0.024$ $[-0.034,0.084]$ & $0.53$ & $0.54$\\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{remark}[Hai con số có vẻ ``lệch'' nhưng không mâu thuẫn]
+(i) Mô hình $500$ ảnh thứ nhất có \chNineEqL{} seen ở $s=5$ là $0.926$ ở đây nhưng $0.928$ ở
+Bảng~\ref{ch09:tab-swap}: bài giải thích rằng lần chạy lại seed $0$ trên phần cứng khác tái tạo mọi ô tới
+ba chữ số thập phân, trừ \emph{một} mẫu trong $500$ ở $s=5$ đạt tới ảnh khác \paperref{B, phụ lục
+\lbl{app:swap-rep}, ``Replicates''}. (ii) Mô hình công khai có nửa hạ cánh $0.56$ ở đây nhưng $0.51$ ở
+Bảng~\ref{ch09:tab-window}: ở đây tập seen là $1000$ ảnh mỗi lớp (để cùng cỡ với tập test), còn ở đó là cả
+$5000$ ảnh mỗi lớp; hàng 5 của Bảng~\ref{ch09:tab-checks} xác nhận $0.51$ với $5000$ ảnh mỗi lớp.
+\end{remark}
+
+\subsubsection{Nơi tập huấn luyện có tác dụng: các mô hình tập con}
+
+\paragraph{Mô hình $500$ ảnh.} Chúng đạt tới ảnh huấn luyện từ swap ở $s=5$ cho $93\%$ mẫu so với $45\%$ cho
+ảnh unseen ($\Delta=+0.48$ và $+0.49$), và hạ cánh lên ảnh huấn luyện từ mọi mức swap nhưng lên ảnh unseen
+chỉ từ $s\approx0.15$.
+
+\paragraph{Mô hình $2000$ ảnh.} Cùng công thức huấn luyện, với $47\%$ mẫu riêng là ảnh mới, nó hạ cánh lên
+ảnh huấn luyện từ mọi mức swap và lên ảnh unseen từ $s=0.23$; khoảng cách \chNineEqL{} nhỏ hơn ($+0.26$ ở
+$s=5$). Ở $s=2$ và $0.5$ các hiệu \chNineEqL{} ghép cặp là $+0.34$ và $+0.05$ trên mô hình $500$ ảnh thứ nhất,
+$+0.25$ và $+0.06$ trên mô hình $2000$ ảnh, mọi khoảng đều nằm trên $0$. Kết luận của bài: \emph{tính riêng
+của tập huấn luyện trong hạ cánh không cần sao chép hàng loạt}.
+
+\paragraph{Lặp lại với mô hình $2000$ ảnh thứ hai.} Huấn luyện trên tập con khác với seed khác, nó tái tạo
+mô hình thứ nhất: $46.8\%$ mẫu là mới, khoảng cách \chNineEqL{} ở $s=5$ là $+0.266$ ($[0.208,0.324]$) so với
+$+0.264$, và hạ cánh lên ảnh huấn luyện từ mọi mức swap, lên ảnh unseen từ $s=0.22$.
+
+\paragraph{Mô hình $1000$ ảnh chưa đủ huấn luyện.} Không có khoảng cách \chNineEqL{}, nhưng hạ cánh lên ảnh huấn
+luyện từ $s=1.33$ so với $0.39$ cho ảnh unseen. Bài \emph{không} dùng nó làm bằng chứng về mô hình đã huấn
+luyện đầy đủ.
+
+\paragraph{Kích thước tập hay công thức huấn luyện?} Mô hình tập con và mô hình công khai còn khác nhau về độ
+dài huấn luyện và tăng cường. Mô hình $50000$ ảnh theo công thức tập con ($10$\,Mimg, không tăng cường) loại
+bỏ khác biệt đó, và nó cư xử như mô hình công khai: mọi mẫu là mới, mọi hiệu \chNineEqL{} ghép cặp chứa $0$
+($+0.024$, $[-0.034,0.084]$ ở $s=5$), và một nửa mẫu hạ cánh từ $s=0.53$ với ảnh huấn luyện, $0.54$ với
+ảnh unseen (khoảng của log tỉ số $[-0.09,0.05]$). Trên các mô hình này, khoảng cách theo \emph{kích thước
+tập huấn luyện}, không theo độ dài huấn luyện hay tăng cường. Bài nhấn mạnh: đây là quan sát trên năm mô
+hình tập con và một mô hình mỗi công thức ở $50000$ ảnh, \emph{không phải một định luật tỉ lệ} (scaling
+law).
+
+\subsubsection{Mô hình công khai: một null được dự kiến}
+
+\paragraph{Kết quả.} Trên mô hình công khai, mọi hiệu \chNineEqL{} ghép cặp nằm trong $[-0.08,+0.07]$ ở cả tám
+mức swap, và mức nửa hạ cánh là $0.56$ cho cả hai tập (tỉ số $1.00$, khoảng $95\%$ $[0.94,1.07]$). Đây là
+kết quả mà tính \emph{không nhạy} của các mô hình tổng quát hóa đối với việc chúng đã thấy ảnh nào
+(Kadkhodaie và cộng sự; Zhang và cộng sự) dự đoán --- vì thế gọi là null ``được dự kiến''.
+
+\begin{table}[htb]
+\centering\small\setlength{\tabcolsep}{4pt}
+\caption{Kiểm tra null của mô hình công khai. Hàng 1--2: hai nhánh của Bảng~\ref{ch09:tab-seen-unseen}.
+Hàng 3: nhánh seen trên năm tập rời nhau, mỗi tập $1000$ ảnh huấn luyện mỗi lớp (khoảng biến thiên qua các
+tập). Hàng 4: nhánh unseen sau khi bỏ $407$ ảnh test gần tập huấn luyện nhất trong không gian pixel.
+Hàng 5: nhánh seen với cả $5000$ ảnh huấn luyện mỗi lớp. Hàng 6--7: đọc trong không gian đặc trưng SSCD
+(on-atom nếu cosine $>0.5$), nên chỉ cột hạ cánh có nghĩa; tỉ số ghép cặp của hàng 6 và 7 là $1.10$
+$[1.05,1.15]$. Latent seed $0$, $500$ mẫu. \paperref{B, bảng \lbl{tab:public-checks}}}
+\label{ch09:tab-checks}
+\begin{tabular}{@{}llccc@{}}
+\toprule
+& tập tham chiếu & \chNineEqL{} ở $s=1$ & \chNineEqL{} ở $s=5$ & nửa hạ cánh từ $s=$\\
+\midrule
+1 & seen, $1000$ mỗi lớp (tập $0$) & $0.900$ & $0.384$ & $0.56$\\
+2 & unseen, tập test CIFAR-10 & $0.896$ & $0.396$ & $0.56$\\
+3 & seen, năm tập rời nhau (khoảng) & $0.862$--$0.922$ & $0.364$--$0.402$ & $0.56$--$0.60$\\
+4 & unseen, test đã khử trùng lặp ($9593$) & $0.902$ & $0.402$ & $0.57$\\
+5 & seen, cả $5000$ mỗi lớp & $0.896$ & $0.306$ & $0.51$\\
+\midrule
+6 & seen, tập $0$, không gian SSCD & -- & -- & $1.44$\\
+7 & unseen, tập test, không gian SSCD & -- & -- & $1.31$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Đọc Bảng~\ref{ch09:tab-checks}, từng hàng.}
+\begin{itemize}[leftmargin=1.5em,itemsep=1pt]
+\item \emph{Hàng 3 (năm tập seen).} Giá trị unseen của \chNineEqL{} nằm trong khoảng biến thiên của năm tập seen
+  rời nhau, và mức nửa hạ cánh unseen nằm ở mép dưới khoảng đó. Qua năm tập, \chNineEqL{} ở $s=1,5,0.5$ dao
+  động trong $0.862$--$0.922$, $0.364$--$0.402$, $0.948$--$0.976$; giá trị unseen $0.896$, $0.396$,
+  $0.956$ và $0.56$ nằm trong hoặc ở mép các khoảng này. Nghĩa là: chênh lệch seen--unseen không lớn hơn
+  chênh lệch giữa hai tập seen khác nhau.
+\item \emph{Hàng 4 (khử trùng lặp).} Bỏ $407$ ảnh test có ảnh huấn luyện gần nhất gần hơn phân vị $3.3\%$ của
+  khoảng cách đó, hoặc gần hơn $0.7$ lần khoảng cách tới ảnh huấn luyện gần nhì --- một xấp xỉ trong không
+  gian pixel cho việc khử trùng lặp của Barz và Denzler (bài không dùng tệp của họ). Không kết quả đọc
+  nào đổi quá $0.02$.
+\item \emph{Hàng 5 (mật độ).} Với cả $5000$ ảnh mỗi lớp, \chNineEqL{} ở $s=5$ là $0.306$ thay vì $0.384$:
+  \emph{mật độ tham chiếu quan trọng hơn việc ảnh đã được thấy hay chưa}. Vì thế bài chỉ so hai nhánh ở cùng
+  mật độ.
+\item \emph{Hàng 6--7 (không gian đặc trưng SSCD).} Trong không gian của bộ phát hiện sao chép SSCD vẫn còn
+  một khác biệt nhỏ: điểm cuối \chNineEN{} là bản sao trong không gian đặc trưng ở $s=1$ cho $0.808$ mẫu với
+  ảnh seen so với $0.708$ với ảnh unseen ($+0.100$, $[0.052,0.148]$), và mức nửa hạ cánh là $1.44$ và $1.31$
+  (tỉ số $1.10$, $[1.05,1.15]$), so với $+0.93$ và tỉ số ít nhất $17$ trên mô hình $2000$ ảnh. $11.4\%$ và
+  $9.2\%$ mẫu riêng của mạng là bản sao đặc trưng của một ảnh seen hay unseen, so với $82\%$ và $3.8\%$
+  trên mô hình $2000$ ảnh.
+\end{itemize}
+
+\paragraph{Về SSCD.} \paperref{B, phụ lục \lbl{app:swap-rep}} Ảnh $32\times32$ được phóng lên $224$; một mẫu
+là bản sao đặc trưng khi cosine với ảnh tham chiếu gần nhất trong lớp vượt $0.5$ (ngưỡng sao chép của
+Somepalli và cộng sự). Vì điểm cuối \chNineNE{} là một ảnh tham chiếu được chọn trong không gian pixel,
+\chNineEqL{} trong không gian đặc trưng không có nghĩa và không được báo cáo. SSCD được huấn luyện trên ảnh
+tự nhiên độ phân giải cao hơn, nên đây là kiểm tra \emph{chiều hướng}, không phải một bộ phát hiện sao chép
+đã hiệu chuẩn cho CIFAR-10.
+
+\paragraph{Độ bền theo tiêu chuẩn.} Dưới bốn tiêu chuẩn on-atom ($d_1/d_2<0.2$, $<1/3$, $<0.5$, và tiêu chuẩn
+tuyệt đối $d_1<3.396$) và hai quy ước vị trí chuyển, mức nửa hạ cánh seen và unseen của mô hình công khai chênh
+nhau tối đa $7\%$ ($0.19$ và $0.18$, $0.56$ và $0.56$, $1.22$ và $1.17$, $0.148$ và $0.148$), trong khi các
+mô hình $500$ ảnh hạ cánh lên ảnh huấn luyện từ mọi mức swap dưới cả bốn tiêu chuẩn và mô hình $2000$ ảnh dưới
+ba tiêu chuẩn. Mọi swap dùng một bộ dữ liệu, một bộ lấy mẫu tất định và lịch $18$ bước.
+
+\subsubsection{Hạ cánh và trạng thái trao tay}
+
+\paragraph{Câu hỏi.} \chNineEN{} trao cho mạng một trạng thái mà trường chính xác đã đưa về gần một ảnh. Vậy một
+mức hạ cánh có thể phản ánh \emph{trạng thái trao tay} (hand-over) chứ không phải trường muộn. Tính riêng của
+tập huấn luyện nằm ở đâu?
+
+\paragraph{Quan sát.} Bài ghi lại trạng thái trao tay (ở mức lịch đầu tiên $\le s$). Trường chính xác trao gần
+như cùng một trạng thái cho hai tập: ở $s=1$, trung vị $d_1/d_2$ của trạng thái trao là $0.862$ và $0.865$
+trên mô hình công khai, và $0.80$ tới $0.82$ so với $0.84$ tới $0.87$ trên các mô hình tập con. So trong từng
+\emph{ngăn} (bin) của tỉ số này:
+\begin{itemize}[leftmargin=1.5em,itemsep=1pt]
+\item mô hình $500$ và $2000$ ảnh hạ cánh từ mọi ngăn lên ảnh huấn luyện và gần như không từ ngăn nào lên
+  ảnh unseen (ở $s=1$: $1.00$ so với tối đa $0.01$ trong mọi ngăn), nên tính riêng của tập huấn luyện nằm
+  ở \emph{trường muộn}, không ở trạng thái trao;
+\item mô hình công khai hạ cánh với cùng tỉ lệ trên hai tập từ các trạng thái trao như nhau ($0.76$ và $0.76$
+  với $d_1/d_2\in[0.5,0.7)$ ở $s=0.5$; giá trị điểm, không có khoảng), và việc hạ cánh của nó phụ thuộc mạnh
+  vào trạng thái trao ($0.76$, rồi $0.16$ tới $0.26$, rồi $0.05$ tới $0.07$ khi tỉ số tăng). Hạ cánh muộn của
+  nó là điều trường muộn làm từ một khoảng cách cho trước, với \emph{bất kỳ} ảnh tham chiếu nào.
+\end{itemize}
+
+\paragraph{Can thiệp: trạng thái trao cố định.} Để xác nhận bằng can thiệp, giữ trạng thái trao cố định và
+chỉ đổi trường muộn: trường chính xác của một tập tham chiếu chạy từ latent tới mức lịch đầu tiên $\le s$, rồi
+mạng công khai \emph{và} mạng $2000$ ảnh chạy tiếp từ \emph{cùng} trạng thái đó. Kết quả (hạ cánh so với
+cùng tập):
+
+\begin{center}\small
+\begin{tabular}{@{}lccc ccc@{}}
+\toprule
+& \multicolumn{3}{c}{tập con huấn luyện của mô hình $2000$ ảnh} & \multicolumn{3}{c}{tập test (không mô hình nào thấy)}\\
+\cmidrule(lr){2-4}\cmidrule(l){5-7}
+mạng chạy tiếp & $s=1$ & $0.5$ & $0.2$ & $s=1$ & $0.5$ & $0.2$\\
+\midrule
+công khai & $0.476$ & $0.920$ & $1.000$ & $0.328$ & $0.874$ & $0.996$\\
+$2000$ ảnh & $1.000$ & $1.000$ & $1.000$ & $0.006$ & $0.156$ & $0.862$\\
+\bottomrule
+\end{tabular}
+\end{center}
+Hai tập khác mật độ ($200$ so với $1000$ ảnh mỗi lớp), nên chỉ so sánh \emph{giữa hai mạng trên cùng một tập}
+là có kiểm soát. Kết luận của bài: trường muộn của mô hình $2000$ ảnh kéo về ảnh huấn luyện \emph{của nó}, chứ
+không kéo về ảnh khác.
+
+\begin{intuition}[: đọc bảng can thiệp]
+Cột trái: cả hai mạng nhận cùng trạng thái gần một ảnh mà mạng $2000$ ảnh \emph{đã thấy}; mạng $2000$ ảnh hạ
+cánh $100\%$, mạng công khai chỉ $47.6\%$ ở $s=1$. Cột phải: cùng thí nghiệm nhưng ảnh đích là ảnh lạ; mạng
+$2000$ ảnh gần như không bao giờ hạ cánh ($0.6\%$), trong khi mạng công khai vẫn hạ cánh $32.8\%$. Mạng
+$2000$ ảnh như có ``nam châm'' gắn với chính ảnh huấn luyện của nó.
+\end{intuition}
+
+\subsubsection{Hai giao thức đã công bố dưới kiểm định held-out}
+
+\paragraph{Trao đổi mô hình của Dodson và cộng sự.} Một mạng trong dải $\sigma\in[0.14,8.4]$, mạng kia ở
+ngoài. Tỉ lệ bản sao ($d_1/d_2<1/3$) so với ảnh huấn luyện của mô hình $500$ ảnh và so với $500$ ảnh huấn
+luyện ngoài tập con của nó:
+\begin{center}\small
+\begin{tabular}{@{}lcc@{}}
+\toprule
+cấu hình & seen & unseen\\
+\midrule
+mô hình $500$ ảnh một mình & $0.962$ & $0.002$\\
+mô hình công khai một mình & $0$ & $0$\\
+$500$ ảnh ngoài dải, công khai trong dải & $0.004$ & $0$\\
+công khai ngoài dải, $500$ ảnh trong dải & $0.922$ & $0.002$\\
+\bottomrule
+\end{tabular}
+\end{center}
+Phù hợp với phát hiện của họ rằng dải này quyết định việc sao chép; và vì với ảnh unseen cả hai cho tối đa
+$0.2\%$, các bản sao họ định vị trong dải nhiễu trung bình là \emph{riêng của ảnh huấn luyện}: kiểm định
+held-out \emph{xác nhận} cách đọc này.
+
+\paragraph{Trục thời gian của Bertrand và cộng sự.} Chạy trường chính xác tới $t=1/(1+s)$ rồi mạng sau đó
+(chính là các hàng hạ cánh của \chNineEN). Tỉ lệ bản sao seen/unseen ở $t=0.17,0.33,0.50,0.67,0.83$: mô hình
+công khai $0.002/0$, $0.002/0$, $0.116/0.076$, $0.576/0.580$, $0.956/0.928$; mô hình $2000$ ảnh $0.862/0$,
+$0.968/0$, $1.000/0.002$, $1.000/0.032$, $1.000/0.574$; mô hình $500$ ảnh $1.000$ so với tối đa $0.142$. Vậy
+trên mô hình công khai, một sự ``mất tổng quát hóa'' đọc từ ảnh huấn luyện ở $t\gtrsim0.6$ phần lớn là tính
+chất của trường chính xác gần \emph{bất kỳ} tập ảnh dày nào, chứ không phải của ghi nhớ; vẫn còn một khác biệt
+seen-cao-hơn vài điểm. Ở đây kiểm định held-out \emph{giới hạn lại} cách đọc đã công bố.
+
+\paragraph{Trục thời gian chung.} \paperref{B, bảng \lbl{tab:time-axes}} Trên trục $t=1/(1+\sigma)$, thời
+điểm chuyển của hai công trình trước ($t=0.15$ tới $0.3$, $\sigma\approx2.3$ tới $5.7$) rơi vào chỗ không mẫu
+nào của mô hình công khai hạ cánh theo tiêu chuẩn của bài, và chỉ $10\%$ mẫu của mô hình $1000$ ảnh ở
+$\tau=0.3$ ($47\%$ với $d_1/d_2<0.5$); mô hình công khai hạ cánh một nửa chỉ từ $t\approx0.66$
+($t\approx0.47$ với tiêu chuẩn lỏng $d_1/d_2<0.5$). Bài lưu ý: tiêu chuẩn của họ khác (độ đo tổng quát hóa
+hay giống về mặt thị giác), và Liu và cộng sự làm việc trong không gian ẩn, nên $t$ bằng nhau không có nghĩa
+là tỉ số tín hiệu/nhiễu bằng nhau.
+
+\subsubsection{Lặp lại, mọi mức, và lần chạy xác nhận}
+
+\paragraph{Lặp lại qua hai latent seed.} \paperref{B, bảng \lbl{tab:swap-rep}} Swap được lặp trên năm mô hình
+với latent seed $0$ và $1$:
+
+\begin{center}\footnotesize\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}llc cccc ccccc@{}}
+\toprule
+& & & \multicolumn{4}{c}{\chNineNE{} \chNineEqL{} ở $s=$} & \multicolumn{5}{c}{\chNineEN{} off ở $s=$}\\
+\cmidrule(lr){4-7}\cmidrule(l){8-12}
+mô hình & seed & học off & $5$ & $2$ & $1$ & $0.5$ & $5$ & $2$ & $1$ & $0.5$ & $0.2$\\
+\midrule
+công khai & $0$ & $1.000$ & $0.306$ & $0.560$ & $0.896$ & $0.956$ & $1.000$ & $1.000$ & $0.956$ & $0.492$ & $0.070$\\
+ & $1$ & $1.000$ & $0.282$ & $0.500$ & $0.880$ & $0.958$ & $1.000$ & $1.000$ & $0.940$ & $0.474$ & $0.072$\\
+$1000$, $0.5$\,Mimg & $0$ & $1.000$ & $0.492$ & $0.632$ & $0.880$ & $0.948$ & $0.974$ & $0.882$ & $0.232$ & $0.074$ & $0.010$\\
+ & $1$ & $0.998$ & $0.526$ & $0.660$ & $0.902$ & $0.966$ & $0.976$ & $0.896$ & $0.266$ & $0.058$ & $0.010$\\
+$2000$ & $0$ & $0.472$ & $0.558$ & $0.738$ & $0.934$ & $0.972$ & $0.138$ & $0.032$ & $0.000$ & $0.000$ & $0.000$\\
+ & $1$ & $0.490$ & $0.602$ & $0.734$ & $0.910$ & $0.964$ & $0.152$ & $0.026$ & $0.000$ & $0.000$ & $0.000$\\
+$500$, thứ nhất & $0$ & $0.038$ & $0.926$ & $0.982$ & $0.996$ & $0.998$ & $0.000$ & $0.000$ & $0.000$ & $0.000$ & $0.000$\\
+ & $1$ & $0.064$ & $0.934$ & $0.960$ & $0.994$ & $0.994$ & $0.000$ & $0.000$ & $0.000$ & $0.000$ & $0.000$\\
+$500$, thứ hai & $0$ & $0.042$ & $0.936$ & $0.978$ & $0.996$ & $1.000$ & $0.000$ & $0.000$ & $0.000$ & $0.000$ & $0.000$\\
+ & $1$ & $0.056$ & $0.940$ & $0.966$ & $0.990$ & $0.998$ & $0.002$ & $0.000$ & $0.000$ & $0.000$ & $0.000$\\
+\bottomrule
+\end{tabular}
+\end{center}
+Qua các seed, \chNineEqL{} ở $s=1$ ít nhất $0.880$ trên mọi mô hình, các mô hình $500$ ảnh có \chNineEqL{} $93$ tới
+$94\%$ ở $s=5$, và thứ tự hạ cánh như nhau trên cả hai seed: mô hình $500$ ảnh hạ cánh từ mọi mức, mô hình
+$2000$ ảnh từ $s=1$ (với $14$ tới $15\%$ off-atom từ $s=5$), mô hình $1000$ ảnh khoảng ba phần tư từ $s=1$, và
+mô hình công khai một nửa chỉ từ $s=0.5$.
+
+\paragraph{Mọi mức swap: đa so sánh.} Khoảng ghép cặp được tính ở cả tám mức và dưới cả bốn tiêu chuẩn hạ
+cánh cho bảy mô hình (bảng \lbl{tab:paired-eqL}--\lbl{tab:paired-half} của bài). Một vài dòng tiêu biểu của
+hiệu \chNineEqL{}:
+\begin{center}\footnotesize\setlength{\tabcolsep}{2.5pt}
+\resizebox{\linewidth}{!}{\begin{tabular}{@{}lcccc@{}}
+\toprule
+$s$ & $5$ & $2$ & $1$ & $0.5$\\
+\midrule
+$500$, thứ nhất & $+0.480$ $[0.430,0.528]$ & $+0.338$ $[0.294,0.382]$ & $+0.098$ $[0.074,0.126]$ & $+0.050$ $[0.032,0.072]$\\
+$2000$, thứ nhất & $+0.264$ $[0.206,0.320]$ & $+0.250$ $[0.190,0.310]$ & $+0.126$ $[0.084,0.166]$ & $+0.058$ $[0.030,0.088]$\\
+công khai & $-0.012$ $[-0.072,0.046]$ & $+0.006$ $[-0.054,0.064]$ & $+0.004$ $[-0.034,0.042]$ & $-0.006$ $[-0.032,0.020]$\\
+$50000$, công thức tập con & $+0.024$ $[-0.034,0.084]$ & $+0.024$ $[-0.034,0.086]$ & $-0.014$ $[-0.048,0.022]$ & $-0.008$ $[-0.030,0.014]$\\
+\bottomrule
+\end{tabular}}
+\end{center}
+Trên mô hình công khai, $3$ trong $40$ khoảng theo mức (\chNineEqL{} và bốn tỉ lệ hạ cánh ở tám mức) loại trừ $0$,
+tất cả ở tỉ lệ hạ cánh và đều dương: $+0.040$ $[0.006,0.074]$ ở $s=1$ và $+0.028$ $[0.004,0.054]$ ở $s=0.2$
+dưới $d_1/d_2<1/3$, và $+0.036$ $[0.012,0.062]$ ở $s=0.1$ dưới $d_1/d_2<0.2$; trên mô hình công thức tập con,
+$1$ trong $40$ ($+0.026$ $[0.002,0.052]$ ở $s=0.1$ dưới $d_1/d_2<0.2$). Không khoảng nào được hiệu chỉnh đa so
+sánh; \emph{nếu} $40$ khoảng độc lập, khoảng $2$ khoảng sẽ loại trừ $0$ do may rủi. Việc cả bốn đều dương phù
+hợp với một hiệu ứng riêng của tập huấn luyện cỡ vài điểm mà phép so sánh này không phân giải được; lần chạy
+xác nhận dưới đây phân giải nó. Trên các mô hình ghi nhớ, khoảng \chNineEqL{} loại trừ $0$ ở mọi mức từ $s=0.1$
+(mô hình $500$ ảnh) hay $0.2$ (mô hình $2000$ ảnh) trở lên.
+
+\paragraph{Lần chạy xác nhận với biên cố định trước.} Đây là phần thống kê chặt chẽ nhất của bài
+\paperref{B, phụ lục \lbl{app:swap-rep}, bảng \lbl{tab:r7-confirm}}.
+\begin{enumerate}[leftmargin=1.8em,itemsep=1pt]
+\item \emph{Cố định biên trước khi chạy}, ghi vào tệp \texttt{PREREG.md}. Một ``ô'' là một tỉ lệ \chNineEqL{} hay
+  hạ cánh ở một mức và một tiêu chuẩn, hoặc một log tỉ số nửa hạ cánh. Ở mỗi ô mà khoảng ghép cặp của
+  \emph{cả hai} mô hình $2000$ ảnh loại trừ $0$, biên $m$ là \emph{một nửa trung bình} hai hiệu seen--unseen
+  của chúng --- một đại lượng không dính tới mô hình công khai. $13$ ô còn lại, nơi ngay cả các mô hình này
+  cũng không có khác biệt, chỉ được đọc như độ phân giải.
+\item \emph{Chạy mới}: cả hai nhánh của mô hình công khai với latent seed $2$ và $2000$ latent ($200$ mỗi
+  lớp) --- gấp bốn lần số latent.
+\item \emph{Kiểm}: khoảng ghép cặp $95\%$ có nằm trong $[-m,m]$ không.
+\end{enumerate}
+
+\begin{table}[htb]
+\centering\small\setlength{\tabcolsep}{3pt}
+\caption{Lần chạy xác nhận trên mô hình công khai (latent seed $2$, $2000$ latent): seen trừ unseen với khoảng
+bootstrap ghép cặp $95\%$ ($4000$ lần), và biên $m$ cố định trước từ hai mô hình $2000$ ảnh. Hạ cánh dùng
+$d_1/d_2<1/3$. Mọi khoảng nằm trong $[-m,m]$. \paperref{B, bảng \lbl{tab:r7-confirm}}}
+\label{ch09:tab-r7}
+\begin{tabular}{@{}llccccc@{}}
+\toprule
+& $s$ & $5$ & $2$ & $1$ & $0.5$ & $0.2$\\
+\midrule
+\chNineEqL & $\Delta$ & $+0.012$ & $+0.024$ & $+0.002$ & $-0.002$ & $-0.002$\\
+ & & {\scriptsize$[-0.019,0.042]$} & {\scriptsize$[-0.007,0.053]$} & {\scriptsize$[-0.017,0.021]$} & {\scriptsize$[-0.014,0.010]$} & {\scriptsize$[-0.009,0.005]$}\\
+ & $m$ & $0.133$ & $0.122$ & $0.047$ & $0.023$ & $0.010$\\[2pt]
+hạ cánh & $\Delta$ & $+0.000$ & $+0.001$ & $+0.024$ & $+0.034$ & $+0.017$\\
+ & & {\scriptsize$[0.000,0.000]$} & {\scriptsize$[-0.001,0.003]$} & {\scriptsize$[0.007,0.041]$} & {\scriptsize$[0.010,0.058]$} & {\scriptsize$[0.004,0.030]$}\\
+ & $m$ & $0.428$ & $0.485$ & $0.499$ & $0.487$ & $0.217$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Kết quả.} Cả $35$ ô có thông tin đều nằm trong biên: $5/5$ cho \chNineEqL, $22/22$ cho các tỉ lệ hạ
+cánh và $8/8$ cho các log tỉ số nửa hạ cánh. Không khoảng \chNineEqL{} nào loại trừ $0$. Với bốn lần số latent,
+$11$ trong $48$ khoảng loại trừ $0$, tất cả dương và tất cả ở hạ cánh: tỉ lệ hạ cánh seen cao hơn $+0.01$ tới
+$+0.06$ (lớn nhất $+0.056$ $[0.033,0.080]$ ở $s=1$ dưới $d_1/d_2<0.5$, so với biên $0.47$) và mức nửa hạ cánh
+trên tập seen cao hơn $4$ tới $8\%$ (log tỉ số $+0.044$ $[0.016,0.070]$ dưới $d_1/d_2<1/3$, nửa hạ cánh từ
+$s=0.59$ so với $0.56$). $13$ ô không có thông tin có khoảng nằm trong $\pm0.004$.
+
+\begin{intuition}[: ``trong biên'' khác ``bằng không'']
+Kết luận đúng của lần chạy xác nhận \emph{không} phải ``mô hình công khai không có hiệu ứng riêng của tập huấn
+luyện''. Nó là: (i) hiệu ứng, nếu có, nhỏ hơn một nửa hiệu ứng của các mô hình $2000$ ảnh (đó là ý nghĩa của
+biên); và (ii) với độ phân giải cao hơn, \emph{có} một hiệu ứng hạ cánh seen-cao-hơn cỡ vài điểm được phát hiện.
+Mô hình công khai hạ cánh lên ảnh huấn luyện của nó dễ hơn một chút, với lượng nhỏ hơn nhiều so với các mô
+hình ghi nhớ.
+\end{intuition}
+
+\paragraph{Biến thiên giữa các lần chạy.} \paperref{B, phụ lục \lbl{app:swap-rep}, ``Per-run values''} Với tập
+seen, hai latent seed cho \chNineEqL{} ở $s=5$ là $0.306$ và $0.282$ trên mô hình công khai ($5000$ ảnh mỗi lớp),
+$0.558$ và $0.602$ trên mô hình $2000$ ảnh, $0.492$ và $0.526$ trên mô hình $1000$ ảnh, và $0.926$ tới $0.940$
+trên hai mô hình $500$ ảnh (mà tập con và seed huấn luyện đều khác nhau --- hai seed là cùng một số nên không
+tách được). Mức nửa hạ cánh là $0.51$ và $0.52$ trên mô hình công khai, $1.33$ và $1.29$ trên mô hình $1000$
+ảnh, và ít nhất $5$ trên các mô hình khác. Hai lần huấn luyện $500$ ảnh chênh $3.8$ điểm \chNineEqL{} unseen ở
+$s=1$ ($0.898$ và $0.860$) và $0.01$ ở mức nửa hạ cánh unseen ($0.15$ và $0.14$).
+
+\subsubsection{Suy luận thành viên (membership inference)}
+
+Phần tuyên bố về tác động (broader impact) xét mô hình đe dọa: một kẻ tấn công nắm các bản ghi ứng viên và mô
+hình có thể so sánh kết quả swap trên chúng. Bài chỉ ra rằng với mô hình $2000$ ảnh, suy luận thành viên theo
+từng bản ghi \emph{đã dễ} mà không cần trường chính xác. Thành viên là $2000$ ảnh huấn luyện của mô hình, không
+thành viên là $2000$ ảnh huấn luyện rời nhau của Bảng~\ref{ch09:tab-seen-unseen}; mỗi bản ghi $a$ được làm nhiễu
+một lần thành $a+\sigma z$.
+\begin{itemize}[leftmargin=1.5em,itemsep=1pt]
+\item Điểm số một bước $-|D_\theta(a+\sigma z;\sigma)-a|$: AUC $1.000$ ở $\sigma\in\{0.2,0.5,1\}$, $0.999$ ở
+  $\sigma=2$ và $0.837$ ở $\sigma=5$ (tỉ lệ dương thật $0.46$ ở tỉ lệ dương giả $1\%$).
+\item Điểm số từ một lần chạy bộ lấy mẫu đầy đủ, $-|x_0-a|$: AUC $1.000$, $1.000$, $1.000$, $0.998$, $0.835$,
+  và $0.64$ ở tỉ lệ dương giả $1\%$ tại $\sigma=5$.
+\end{itemize}
+Với $2000$ không thành viên, tỉ lệ dương giả $0.1\%$ là hai bản ghi. Kết luận của bài: \emph{swap thêm một mức
+nhiễu, không phải một cuộc tấn công mạnh hơn}.
+
+\begin{exercise}
+Biên của lần chạy xác nhận cho \chNineEqL{} ở $s=1$ là $m=0.047$. Từ Bảng~\ref{ch09:tab-seen-unseen}, hai mô hình
+$2000$ ảnh có $\Delta=+0.126$ và $+0.062$ ở $s=1$. Kiểm rằng $m=\frac12\cdot\frac{0.126+0.062}{2}$.
+Tương tự cho $s=5$: $\frac12\cdot\frac{0.264+0.266}{2}$ có bằng $0.133$ không?
+
+\emph{Gợi ý:} $0.188/4=0.047$; $0.530/4=0.1325$.
+\end{exercise}
+
+\begin{exercise}
+Vì sao bài so sánh hai nhánh chỉ ở \emph{cùng mật độ} tham chiếu? Dùng hàng 1 và hàng 5 của
+Bảng~\ref{ch09:tab-checks} để minh họa điều gì sẽ sai nếu so tập seen $5000$ ảnh mỗi lớp với tập test $1000$
+ảnh mỗi lớp.
+\end{exercise}
+
+\begin{exercise}
+Trong thí nghiệm trạng thái trao cố định, vì sao so sánh ``mạng công khai trên tập test'' với ``mạng $2000$ ảnh
+trên tập huấn luyện của nó'' \emph{không} được kiểm soát, còn so sánh hai mạng trên cùng một tập thì có?
+\end{exercise}
+
+% ======================================================================
+\subsection{Sai số tương đối dọc quỹ đạo của chính bộ lấy mẫu}
+\label{ch09:sec-relerr}
+
+\paragraph{Động cơ.} Các swap cho biết hạ cánh được quyết định \emph{ở đâu}; mục này mô tả \emph{bằng cách nào}.
+Bài đo sai số tương đối $\varrho$ và độ co mà nó để lại dọc bộ lấy mẫu \emph{không sửa đổi}, rồi so mẫu sao chép
+với mẫu mới. Bài nói rõ ngay từ đầu: các phép đo này \emph{mô tả} cơ chế của \lbl{thm:relerr} trên mạng huấn
+luyện; chúng \emph{không} là kiểm định độc lập của định lý. Một phần sự tách biệt gần cuối là ghi sổ, và cận của
+\lbl{prop:heun} đúng theo cách dựng khi $\varrho$ được đo dọc quỹ đạo.
+
+\begin{intuition}
+Nhắc lại ngắn gọn lý thuyết: (b) nếu $e\le\bar\varrho n+\gamma$ với $\bar\varrho<1$ thì quỹ đạo hạ cánh; (c) nếu
+tỉ số xuyên tâm tiến về $1$ đủ nhanh thì không hạ cánh; (d) hằng số $\bar\varrho<1$ không thay được bằng $1$.
+Vậy câu hỏi thực nghiệm tự nhiên: mẫu sao chép có $\varrho$ ``xa dưới $1$'', còn mẫu mới có $\varrho$ ``sát
+$1$'' không?
+\end{intuition}
+
+\subsubsection{Sai số tương đối và độ co muộn}
+
+\begin{table}[htb]
+\centering\small
+\caption{Trung vị sai số tương đối $\varrho_t=e_t/n_t$ dọc quỹ đạo EDM, với $n_t=|x-a|$ là khoảng cách tới ảnh
+huấn luyện gần điểm cuối nhất; AUC là xác suất một mẫu off-atom có $\varrho$ lớn hơn. Trên: mô hình $500$ ảnh thứ
+nhất ($41$ mẫu off-atom) và mô hình công khai; dưới: mô hình $2000$ ảnh ($501$ off-atom trên $1000$). Neo dự báo
+cho cùng AUC ở mọi $\sigma$. \paperref{B, bảng \lbl{tab:edm-rho}}}
+\label{ch09:tab-rho}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+$\sigma$ & $1.92$ & $0.585$ & $0.140$ & $0.023$ & $0.002$\\
+\midrule
+$\varrho$, mô hình tập con, on-atom & $0.015$ & $0.043$ & $0.185$ & $0.725$ & $0.988$\\
+$\varrho$, mô hình tập con, off-atom & $0.231$ & $0.613$ & $0.957$ & $0.998$ & $1.000$\\
+$\varrho$, mô hình công khai & $0.146$ & $0.499$ & $0.925$ & $0.997$ & $1.000$\\
+AUC của $\varrho$, mô hình tập con & $0.999$ & $1.000$ & $1.000$ & $1.000$ & $0.995$\\
+\midrule
+$\varrho$, $2000$ ảnh, on-atom & $0.041$ & $0.103$ & $0.405$ & $0.906$ & $0.997$\\
+$\varrho$, $2000$ ảnh, off-atom & $0.151$ & $0.384$ & $0.832$ & $0.989$ & $1.000$\\
+AUC của $\varrho$, $2000$ ảnh & $0.946$ & $0.990$ & $0.983$ & $0.970$ & $0.929$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Đọc Bảng~\ref{ch09:tab-rho}.} Trên mô hình $500$ ảnh, hai nhóm cách xa nhau: mẫu on-atom giữ $\varrho_t$
+xa dưới $1$ tới những bước cuối, còn mẫu off-atom và các mẫu của mô hình công khai tiến về $\varrho_t=1$ từ
+$\sigma\approx0.14$. Trung vị off-atom vượt $0.9$ ở $\sigma=0.14$, còn trung vị on-atom chỉ vượt ở
+$\sigma=0.0075$ (hình \lbl{fig:landing}a của bài).
+
+Ba điểm tinh tế mà bài nhấn mạnh:
+\begin{enumerate}[leftmargin=1.8em,itemsep=1pt]
+\item \emph{Giả thiết của (b) không hỏng trên lịch hữu hạn.} $34$ trong $41$ mẫu off-atom, và $195$ trong $200$
+  mẫu của mô hình công khai, giữ $\varrho_t<1$ ở mọi mức từ $\sigma=0.585$ tới $0.002$. Việc tiến về $1$ không
+  làm (b) sai; nó chỉ để lại rất ít độ co mà (b) dùng --- đó là lý do đo $C$.
+\item \emph{(c) không kiểm được.} Quan sát này phù hợp, nhưng \emph{không xác minh}, giả thiết của (c): (c) nói về
+  tỉ số xuyên tâm và là một điều kiện tiệm cận mà lịch hữu hạn không kiểm được.
+\item \emph{Ghi sổ gần cuối.} Gần cuối, điểm neo và nhãn off-atom đều do điểm cuối quyết định, nên sự tách ở đó
+  một phần là ghi sổ. Khoảng có thông tin là sớm hơn, nơi neo dự báo cho cùng AUC.
+\end{enumerate}
+Trên mô hình $2000$ ảnh, tương phản chỉ là \emph{mức độ}: gần như mọi mẫu ở cả hai nhóm có $\varrho_t<1$ ở mọi
+bước, và trung vị on-atom cũng tiến về $1$ ở bước cuối.
+
+\paragraph{Độ co muộn.} Thứ (b) dùng là độ co $\int(1-\varrho_t)\,d\log(1/\sigma)$. Trên các mức muộn
+$\sigma\in[0.002,0.585]$:
+
+\begin{center}\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+mô hình & $C$ on-atom / off-atom (trung vị) & AUC của $C$ & số off-atom\\
+\midrule
+$500$ ảnh, seed $0$ & $2.55$ / $0.29$ & $1.000$ & $41$\\
+$500$ ảnh, seed $1$ & $2.53$ / $0.32$ & $1.000$ & $44$\\
+$2000$ ảnh & $1.75$ / $0.68$ & $0.983$ $[0.977,0.988]$ & $501$\\
+\bottomrule
+\end{tabular}
+\end{center}
+\paperref{B, bảng \lbl{tab:edm-models}} Trên mô hình $2000$ ảnh, $\varrho$ ở một mức đơn lẻ tách kém hơn ở cuối
+($0.929$ ở $\sigma=0.002$) vì mẫu on-atom cũng đạt $\varrho\approx1$ ở đó, trong khi độ co muộn giữ AUC $0.983$.
+
+\paragraph{Hằng đẳng thức xuyên tâm được bộ lấy mẫu rời rạc tuân theo.} Hằng đẳng thức của \lbl{prop:trap} đúng
+cho dòng liên tục; câu hỏi là bộ lấy mẫu $18$ bước có theo nó không. Trên cùng cửa sổ, độ giảm của $\log n_t$ và
+tích phân của $1-$ tỉ số xuyên tâm (quy tắc hình thang) có tương quan ít nhất $0.993$ qua các mẫu của mỗi mô
+hình, và ít nhất $0.97$ trong riêng các mẫu on-atom của các mô hình $500$ ảnh. Độ giảm thiếu hụt so với tích
+phân một trung vị $0.02$ tới $0.04$.
+
+\begin{addednote}[: vì sao hai đại lượng phải gần bằng nhau]
+Viết hằng đẳng thức theo $u=\log(1/\sigma)$: $d\sigma/\sigma=-du$, nên
+$\frac{d\log n}{du}=-\frac{\sigma}{n}\frac{dn}{d\sigma}=-\Big(1-\frac{\langle\hat e,D-a\rangle}{n}\Big)$.
+Tích phân từ $\sigma=0.585$ tới $0.002$: độ giảm của $\log n$ bằng đúng $\int(1-\text{tỉ số xuyên tâm})\,du$
+cho dòng liên tục. Với bộ lấy mẫu rời rạc và tích phân hình thang, đẳng thức chỉ còn xấp xỉ; tương quan
+$\ge0.993$ và độ thiếu hụt $0.02$--$0.04$ đo mức xấp xỉ đó. (Phép đổi biến là của người soạn; bài chỉ nêu kết
+quả so sánh.)
+\end{addednote}
+
+\paragraph{Chỉ hạ cánh theo tiêu chuẩn off-atom.} $\varrho_t$ tăng tới khoảng $0.99$ ở bước cuối, nên dữ liệu ủng
+hộ hạ cánh \emph{theo tiêu chuẩn off-atom}, không phải hạ cánh chính xác.
+
+\paragraph{Co theo hướng tệ nhất không tách được.} Trên $200$ mẫu của mô hình tập con ($13$ off-atom), trung vị của
+$\mu=(1+\sigma)\lambda_{\max}$ của Jacobian đối xứng hóa của $D_\theta$ là $2.37$ off-atom so với $0.58$ on-atom
+ở $\sigma=1.92$ (AUC $0.86$), nhưng $0.96$ cho cả hai nhóm ở $\sigma\le0.023$ (AUC $0.52$ và $0.47$); trường
+chính xác có $\mu^\star=0$ ở đó. Điều quan trọng là co \emph{về phía ảnh được chọn}, không phải co theo hướng tệ
+nhất \paperref{B, phụ lục \lbl{app:relerr-exp}}.
+
+\subsubsection{Một null của cách tham số hóa}
+\label{ch09:null}
+
+\paragraph{Câu hỏi.} EDM viết bộ khử nhiễu là $D_\theta=c_{\rm skip}(\sigma)\,x+c_{\rm out}(\sigma)\,F_\theta$
+với $c_{\rm skip}=\sigma_{\rm d}^2/(\sigma^2+\sigma_{\rm d}^2)\to1$ và $c_{\rm out}\approx\sigma\to0$ khi
+$\sigma\to0$ ($\sigma_{\rm d}=0.5$). Việc $\varrho\to1$ ở các mức cuối có phải chỉ là hệ quả của cách tham số hóa
+không?
+
+\begin{intuition}
+Bất kỳ bộ khử nhiễu nào \emph{nhất quán ở nhiễu nhỏ}, $D(x;\sigma)\to x$, đều có sai số tương đối
+$|x-m^\star|/|x-a|\to1$ tại một trạng thái cách ảnh của nó một khoảng bị chặn (vì $m^\star\to a$). Cách tham số
+hóa làm mọi mạng EDM nhất quán theo nghĩa này. Vậy cần một \emph{đối chứng}: trường null $c_{\rm skip}x$
+($F_\theta=0$), tức ``mạng không làm gì''.
+\end{intuition}
+
+\begin{table}[htb]
+\centering\footnotesize\setlength{\tabcolsep}{4pt}
+\caption{Trung vị sai số tương đối của mạng / của trường null $c_{\rm skip}x$ dọc quỹ đạo $18$ bước của chính mạng
+($1000$ mẫu trên các mô hình tập con, $41$ và $501$ off-atom; $200$ trên mô hình công khai, tất cả off-atom). Mô
+hình $500$ ảnh thứ hai cách mô hình thứ nhất trong $0.02$ ở mọi ô. \paperref{B, bảng \lbl{tab:null}}}
+\label{ch09:tab-null}
+\begin{tabular}{@{}l ccccc@{}}
+\toprule
+& \multicolumn{2}{c}{$500$ ảnh, thứ nhất} & \multicolumn{2}{c}{$2000$ ảnh} & công khai\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(l){6-6}
+$\sigma$ & on-atom & off-atom & on-atom & off-atom & off-atom\\
+\midrule
+$1.09$   & $0.024$ / $0.409$ & $0.387$ / $0.367$ & $0.058$ / $0.424$ & $0.243$ / $0.375$ & $0.283$ / $0.349$\\
+$0.585$  & $0.043$ / $0.636$ & $0.613$ / $0.608$ & $0.103$ / $0.653$ & $0.381$ / $0.611$ & $0.499$ / $0.562$\\
+$0.296$  & $0.086$ / $0.841$ & $0.839$ / $0.835$ & $0.204$ / $0.844$ & $0.606$ / $0.846$ & $0.755$ / $0.804$\\
+$0.14$   & $0.185$ / $0.942$ & $0.957$ / $0.954$ & $0.405$ / $0.939$ & $0.832$ / $0.961$ & $0.925$ / $0.942$\\
+$0.060$  & $0.400$ / $0.975$ & $0.991$ / $0.991$ & $0.693$ / $0.979$ & $0.952$ / $0.993$ & $0.983$ / $0.989$\\
+$0.023$  & $0.725$ / $0.991$ & $0.998$ / $0.999$ & $0.906$ / $0.995$ & $0.989$ / $0.999$ & $0.997$ / $0.998$\\
+$0.0075$ & $0.929$ / $0.999$ & $1.000$ / $1.000$ & $0.981$ / $0.999$ & $0.998$ / $1.000$ & $1.000$ / $1.000$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Giao thức.} Các quỹ đạo được chạy lại từ cùng latent; nhãn on/off-atom trùng với lần chạy trước cho mọi
+mẫu, và $\varrho$, tỉ số xuyên tâm lệch tối đa $0.08$ và $0.013$. Đồng nhất thức $D=x$ có sai số tương đối
+$|x-m^\star|/n$ với trung vị $1.000$ ở mọi mức của bảng trên mọi mô hình, và tỉ số xuyên tâm bằng $1$ đồng nhất.
+
+\paragraph{Đọc Bảng~\ref{ch09:tab-null}.} Trường null có trung vị sai số tương đối $0.64$, $0.94$, $0.99$ ở
+$\sigma=0.585$, $0.14$, $0.023$ trên mô hình $500$ ảnh thứ nhất.
+\begin{itemize}[leftmargin=1.5em,itemsep=1pt]
+\item Mẫu off-atom của hai mô hình $500$ ảnh: $\varrho$ của mạng \emph{ở đúng mức null} từ $\sigma\approx1$ trở
+  xuống ($0.61$ so với $0.61$ ở $\sigma=0.585$), dù $|c_{\rm out}F_\theta|$ cỡ một nửa $n$ ở đó.
+\item Mô hình công khai và $2000$ ảnh (off-atom): dưới null ở $\sigma=0.585$ ($0.50$ so với $0.56$; $0.38$ so với
+  $0.61$) và tiến tới trong $0.05$ của null khi $\sigma=0.06$.
+\item Mẫu on-atom: xa dưới null tới $\sigma\approx0.02$ ($0.04$, $0.19$, $0.73$ ở ba mức trên mô hình $500$ ảnh thứ
+  nhất).
+\end{itemize}
+\textbf{Kết luận của bài.} Việc $\varrho$ tăng tới $1$ ở các mức cuối trên mẫu off-atom là hệ quả của tính nhất quán
+ở khoảng cách bị chặn và \emph{không nói thêm gì về mẫu}; cái tách bản sao khỏi mẫu mới là mạng giữ \emph{dưới null
+bao xa} trong $\sigma\in[0.02,0.6]$.
+
+\subsubsection{Không phải bộ phát hiện tốt hơn}
+
+\paragraph{Câu hỏi.} Nếu $\varrho$ và $C$ tách được bản sao, chúng có phát hiện ghi nhớ tốt hơn một baseline đơn
+giản không? Baseline $\hat d$: khoảng cách từ $D_\theta$ tới ảnh huấn luyện gần nó nhất.
+
+\begin{table}[htb]
+\centering\footnotesize\setlength{\tabcolsep}{4pt}
+\caption{Sai số trường so với baseline ảnh gần nhất như bộ phát hiện mẫu off-atom (AUC; khoảng bootstrap của hiệu
+trong ngoặc). Ở $\sigma=0.002$ baseline chính là $d_1$ ở điểm cuối (ghi sổ). $C$ tích lũy trên
+$\sigma\in[0.002,0.585]$. \paperref{B, bảng \lbl{tab:auc}}}
+\label{ch09:tab-auc}
+\resizebox{\linewidth}{!}{\begin{tabular}{@{}lr cccl@{}}
+\toprule
+mô hình & $\sigma$ & tỉ số xuyên tâm & baseline $\hat d$ & độ co muộn $C$ & hiệu AUC [$95\%$]\\
+\midrule
+$500$ ảnh & $19.4$ & $0.796$ & $0.689$ & & tỉ số xuyên tâm $-\hat d$: $[0.056,0.159]$\\
+& $8.4$ & & & & sai số tuyệt đối $e_t-\hat d$: $-0.074$ $[-0.099,-0.049]$\\
+\midrule
+$2000$ ảnh & $12.9$ & $0.605$ & $0.520$ & & tỉ số xuyên tâm $-\hat d$: $[0.055,0.115]$\\
+& $3.26$ & & $0.909$ & &\\
+& $1.92$ & & $0.962$ & &\\
+& $1.09$ & & $0.988$ & &\\
+& $0.585$ & & $0.990$ & $0.983$ (cả khoảng) & $\hat d-C$: $[0.004,0.010]$\\
+& $0.002$ & & $0.985$ & &\\
+\bottomrule
+\end{tabular}}
+
+\vspace{4pt}
+\begin{tabular}{@{}l ccc@{}}
+\toprule
+$2000$ ảnh, $\sigma=0.585$; ngưỡng off-atom & $1/3$ & $0.2$ & $0.5$\\
+\midrule
+AUC, baseline / $C$ & $0.990$ / $0.983$ & $0.987$ / $0.974$ & $0.990$ / $0.990$\\
+\quad hiệu ghép cặp [$95\%$] & $[0.004,0.010]$ & $[0.008,0.018]$ & $[-0.003,0.003]$\\
+$R^2$ cho $\log d_1$, baseline / $C$, mọi mẫu & $0.991$ / $0.976$ & & \\
+$R^2$ cho $\log d_1$, baseline / $C$, mẫu on-atom & $0.965$ / $0.883$ & $0.903$ / $0.716$ & $0.975$ / $0.934$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Đọc Bảng~\ref{ch09:tab-auc}.}
+\begin{itemize}[leftmargin=1.5em,itemsep=1pt]
+\item Sai số tuyệt đối $e_t$ \emph{tệ hơn} baseline ở $\sigma\in[3.3,19.4]$ và bằng nó từ $\sigma\le1.9$, nơi hai
+  đại lượng trùng nhau sai khác khối lượng hậu nghiệm ngoài ảnh.
+\item Tỉ số xuyên tâm tốt hơn baseline \emph{chỉ ở các mức cao nhất}, nơi cả hai đều yếu (AUC $0.796$ so với
+  $0.689$ ở $\sigma=19.4$).
+\item Ở $\sigma=0.585$ baseline có AUC $0.990$ (khoảng $[0.986,0.994]$), cao hơn $C$ một lượng $[0.004,0.010]$.
+  Baseline ở $0.585$ không dùng thông tin muộn hơn, nên so sánh công bằng; còn ở $\sigma=0.002$ thì là ghi sổ.
+\item Trong một hồi quy logistic có kiểm định chéo trên mô hình $2000$ ảnh, thêm sai số tương đối (neo dự báo) vào
+  logarit của baseline ở cùng mức thay đổi AUC tối đa $0.002$ từ $\sigma\le1.9$; thêm độ co muộn tích lũy từ
+  $0.585$ tới mức đó nâng AUC tối đa $0.002$.
+\end{itemize}
+Bảng neo dự báo (\lbl{tab:edm-anchor}) còn cho ở mô hình $500$ ảnh: hiệu AUC tỉ số xuyên tâm $-$ baseline là $0.106$
+$[0.056,0.159]$ ở $\sigma=19.4$, $0.017$ $[-0.009,0.043]$ ở $12.9$, rồi âm từ $\sigma=8.4$; và AUC của sai số tuyệt đối $e_t$
+(từ một lần chạy riêng) thấp hơn AUC của baseline $0.169$, $0.207$, $0.074$, $0.017$, $0.004$ ở năm mức $19.4$ tới $3.26$, mọi khoảng loại trừ $0$. Với
+ngưỡng off-atom $0.2$ và $0.5$ có $46$ và $39$ mẫu off-atom, và mọi AUC cùng dấu mọi hiệu không đổi.
+
+\paragraph{Kết luận của bài.} Bài đọc \lbl{thm:relerr} như \emph{một mô tả về cách hạ cánh xảy ra}, không như một
+phép thử ghi nhớ. Kết luận chính của bài nói gọn: mẫu nào sẽ sao chép đã đọc được ở $\sigma\approx1$ từ khoảng
+cách giữa đầu ra bộ khử nhiễu và ảnh huấn luyện gần nhất (AUC $0.988$ trên mô hình $2000$ ảnh). Các swap cho thấy
+hạ cánh phụ thuộc vào cả trường dưới điểm chuyển lẫn trạng thái được trao: cửa sổ (Mục~\ref{ch09:window}) đổi
+trạng thái trao và đổi hạ cánh; trạng thái trao cố định (Mục~\ref{ch09:sec-heldout}) cho thấy riêng trường muộn
+quyết định mô hình $2000$ ảnh có hạ cánh không.
+
+\subsubsection{Một chứng nhận cho bộ lấy mẫu Heun}
+\label{ch09:sec-heun}
+
+\paragraph{Nhắc lại \lbl{prop:heun}.} Mỗi bước Heun là một tổ hợp affine
+\[
+x_{k+1}=r_kx_k+\kappa_kD_k+\bar\kappa_k\tilde D_k,\qquad r_k=\frac{\sigma_{k+1}}{\sigma_k},\quad
+\kappa=\frac{(1-r)(2r-1)}{2r},\quad\bar\kappa=\frac{1-r}{2r},
+\]
+với $\kappa_k<0$ khi $r_k<1/2$ (bước \emph{ngoại suy}). Một sai số tương đối $\varrho$ ở bước và ở bộ dự báo Euler
+cho $n_{k+1}\le c_kn_k+b_k$ với hệ số co một bước
+\[
+c_k=r_k+|\kappa_k|\varrho+\bar\kappa_k\varrho\,\bigl(r_k+(1-r_k)\varrho\bigr),\qquad
+\varrho_{\rm crit}(r)=\tfrac12\Bigl(\sqrt{1+8r/(1-r)}-1\Bigr).
+\]
+Hệ số $<1$ với mọi $\varrho<1$ khi $r_k\ge1/2$, nhưng chỉ khi $\varrho<\varrho_{\rm crit}(r_k)<1$ trong trường hợp
+ngược lại. Trong lịch $18$ bước, $r_k$ xuống dưới $1/2$ ở năm bước Heun cuối, tới $0.27$.
+
+\begin{addednote}[: kiểm $r+\kappa+\bar\kappa=1$ và $\varrho_{\rm crit}(1/2)=1$]
+$\kappa+\bar\kappa=\frac{(1-r)(2r-1)+(1-r)}{2r}=\frac{(1-r)2r}{2r}=1-r$, nên $r+\kappa+\bar\kappa=1$ (tổ hợp
+affine). Với $r=1/2$: $8r/(1-r)=8$, $\varrho_{\rm crit}=\tfrac12(3-1)=1$, khớp với việc ngưỡng chỉ có tác dụng khi
+$r<1/2$. Với các $r_k$ của lịch ($0.471$, $0.430$, $0.383$, $0.328$, $0.266$) công thức cho $\varrho_{\rm crit}
+\approx0.925$, $0.826$, $0.721$, $0.607$, $0.487$; bảng của bài in $0.924$, $0.825$, $0.720$, $0.608$, $0.487$ ---
+khác nhau ở chữ số thứ ba do $r_k$ đã được làm tròn. Thay vào $c_k$: ở bước $13$ với $r=0.430$, $\varrho=0.397$
+được $c\approx0.640$, và ở bước $14$ với $r=0.383$, $\varrho=0.730$ được $c\approx1.011$; khớp cột ``bound'' của
+bài ($0.640$ và $1.011$). (Lưu ý: cột của bài là trung vị của $(c_kn_k+b_k)/n_k$ chứ không phải $c_k$ tại trung vị
+$\varrho$; sự trùng khớp ở đây cho thấy $b_k/n_k$ không đáng kể, đúng như bài nói $\zeta/n$ bằng $0$ tới độ chính xác
+làm việc.) (Đã kiểm bằng Python.)
+\end{addednote}
+
+\begin{table}[htb]
+\centering\small\setlength{\tabcolsep}{4pt}
+\caption{Cận Heun trên mô hình tập con, trung vị on-atom: hệ số $n_{k+1}/n_k$, cận $(c_kn_k+b_k)/n_k$, và hệ số của
+mô hình công khai. Không bước nào của $1500$ quỹ đạo (hai mô hình) vi phạm cận. \paperref{B, bảng \lbl{tab:edm-heun}}}
+\label{ch09:tab-heun}
+\begin{tabular}{@{}rrrrrrrrrr@{}}
+\toprule
+bước & $\sigma_k$ & $r_k$ & $\varrho_{\rm crit}$ & $\varrho$ tại $x_k$ & $\varrho$ tại $\tilde x_k$ & $c_k<1$ & hệ số & cận & công khai\\
+\midrule
+10 & 1.09 & 0.538 & 1 & 0.024 & 0.042 & $100\%$ & 0.540 & 0.549 & 0.600\\
+11 & 0.585 & 0.506 & 1 & 0.043 & 0.085 & $100\%$ & 0.512 & 0.530 & 0.680\\
+12 & 0.296 & 0.471 & 0.924 & 0.086 & 0.182 & $100\%$ & 0.485 & 0.535 & 0.829\\
+13 & 0.140 & 0.430 & 0.825 & 0.185 & 0.397 & $99.7\%$ & 0.482 & 0.640 & 0.946\\
+14 & 0.060 & 0.383 & 0.720 & 0.400 & 0.730 & $47\%$ & 0.581 & 1.011 & 0.989\\
+15 & 0.023 & 0.328 & 0.608 & 0.725 & 0.937 & $0\%$ & 0.807 & 1.575 & 0.998\\
+16 & 0.0075 & 0.266 & 0.487 & 0.929 & 0.990 & $0\%$ & 0.953 & 2.265 & 1.000\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Đọc Bảng~\ref{ch09:tab-heun}.} Đánh giá \lbl{prop:heun}(b) với $\gamma=0$, $\varrho_k$ là số lớn hơn
+giữa sai số tương đối tại $x_k$ và tại $\tilde x_k$, và $\zeta$ từ hậu nghiệm chính xác. Sai số tương đối ở bộ dự
+báo là số lớn hơn ở mọi bước và mọi mẫu on-atom; nó gần với sai số tương đối ở mức kế tiếp $\sigma_{k+1}$, nơi
+bộ dự báo được đánh giá. $\zeta/n$ bằng $0$ tới độ chính xác làm việc ở các bước này vì ảnh của tập con cách xa
+nhau.
+
+\paragraph{Điều gì là theo cách dựng, điều gì là phát hiện.} Với $\varrho$ đo dọc quỹ đạo, cận đúng \emph{theo cách
+dựng}, nên nó không bao giờ bị vi phạm trên $1500$ quỹ đạo; điều đó kiểm tra phần cài đặt, không kiểm tra mô hình.
+Điều phép đo thêm vào là \emph{chứng nhận có thông tin ở đâu}: nó chứng nhận co cho ít nhất $99.7\%$ mẫu on-atom ở
+mọi bước tới $\sigma=0.14$, và không mẫu nào ở hai bước Heun cuối, nơi $\varrho$ của bộ dự báo vượt
+$\varrho_{\rm crit}$.
+
+\paragraph{Thêm bước.} Vì mọi $r_k\ge1/2$ làm $c_k<1$ cho mọi $\varrho<1$, nhiều bước hơn làm chứng nhận đúng; câu hỏi
+thực nghiệm là kết cục có đổi theo không.
+
+\begin{center}\small
+\begin{tabular}{@{}rrrrrr@{}}
+\toprule
+số bước Heun & $\min_kr_k$ & off-atom & chứng nhận mọi bước & vi phạm & cùng ảnh với $18$ bước\\
+\midrule
+18 & 0.266 & $4.1\%$ & $0\%$ & 0 & --\\
+36 & 0.509 & $4.0\%$ & $99.5\%$ & 0 & $99.4\%$ / $94.8\%$\\
+64 & 0.682 & $3.9\%$ & $99.5\%$ & 0 & $99.3\%$ / $94.4\%$\\
+\bottomrule
+\end{tabular}
+\end{center}
+\paperref{B, bảng \lbl{tab:edm-steps}; cột cuối: mô hình tập con / mô hình công khai} Với $36$ và $64$ bước, chứng
+nhận đúng ở mọi bước cho $99.5\%$ mẫu on-atom, trong khi tỉ lệ off-atom ($4.1$, $4.0$, $3.9\%$) và ảnh đạt tới
+($99.4$ và $99.3\%$ như với $18$ bước) không đổi. Vậy thất bại ở $18$ bước là \emph{sự lỏng của cận}, không phải của
+bộ lấy mẫu. Trên mô hình $2000$ ảnh và mô hình $500$ ảnh thứ hai, chứng nhận phủ mọi mẫu on-atom tới $\sigma=0.30$.
+
+\begin{exercise}
+Chứng minh rằng với $r<1/2$, hệ số $\kappa=(1-r)(2r-1)/(2r)$ âm, và giải thích vì sao điều này làm bước Heun ``ngoại
+suy''. Kiểm rằng $c$ tăng ngặt theo $\varrho$ và $c(\varrho=0)=r<1$.
+\end{exercise}
+
+\begin{exercise}
+Giải phương trình $c(\varrho)=1$ khi $r<1/2$ để tìm lại $\varrho_{\rm crit}(r)$.
+
+\emph{Gợi ý:} với $r<1/2$, $|\kappa|=(1-r)(1-2r)/(2r)$. Nhân $c=1$ với $2r/(1-r)$ và rút gọn được
+$\varrho^2+\varrho-2r/(1-r)=0$.
+\end{exercise}
+
+\begin{exercise}
+Giải thích, dựa vào Bảng~\ref{ch09:tab-null}, vì sao một sai số tương đối gần $1$ ở $\sigma=0.0075$ \emph{không}
+là bằng chứng rằng mẫu là ảnh mới.
+\end{exercise}
+
+% ======================================================================
+\subsection{Giới hạn, kết luận và các tuyên bố đi kèm}
+\label{ch09:sec-limits}
+
+Mục này tóm tắt các phần ``Limitations and planned experiments'', ``Conclusion'' và các tuyên bố (tác động, tái
+lập) của bài. Với sinh viên, đây là phần nên đọc kỹ nhất: nó nói rõ \emph{điều gì không được kết luận} từ các bảng
+ở trên.
+
+\subsubsection{Kiểm định held-out cho thấy và không cho thấy gì}
+
+\begin{itemize}[leftmargin=1.5em,itemsep=1pt]
+\item Ảnh unseen được rút từ cùng luật với ảnh huấn luyện, nên phép thử so ảnh của chính mô hình với ảnh mới
+  \emph{điển hình}.
+\item Độ phân giải trên mô hình công khai khoảng $7$ điểm \chNineEqL{} và khoảng $7\%$ mức nửa hạ cánh (khoảng ghép
+  cặp $95\%$). Lần chạy xác nhận với biên cố định trước (một nửa hiệu của các mô hình $2000$ ảnh) chặn một hiệu
+  ứng riêng của tập huấn luyện bởi các biên đó, \emph{không loại trừ} nó, và phát hiện các hiệu hạ cánh
+  seen-cao-hơn cỡ vài điểm.
+\item Các khoảng là trên latent của một mạng và một lần rút tham chiếu; độ lệch qua năm tập seen (tới $6$ điểm
+  \chNineEqL), qua hai latent seed ($2.4$ điểm ở $s=5$) và giữa hai lần huấn luyện $500$ ảnh ($3.8$ điểm \chNineEqL{}
+  unseen ở $s=1$) cùng bậc, nên các hiệu ứng vài điểm nằm trong biến thiên giữa các lần chạy.
+\item Các cách đọc nêu trước chỉ liên quan \chNineEqL{} ở $s=1$ và $0.5$, và không cách nào đúng như đã viết; so sánh
+  ở $s=5$ và so sánh hạ cánh là khám phá.
+\item Mọi kết quả đọc chỉ liên quan bản sao gần chính xác trong không gian pixel hoặc trong một không gian đặc trưng
+  phát hiện sao chép (với ngưỡng đặt cho ảnh độ phân giải cao hơn, áp lên ảnh $32\times32$ phóng lên); sao chép một
+  phần hay sao chép cấu trúc không được đo. Phép thử không nói \emph{vì sao} mô hình công khai hạ cánh muộn.
+\end{itemize}
+
+\subsubsection{Phạm vi thí nghiệm}
+
+\begin{itemize}[leftmargin=1.5em,itemsep=1pt]
+\item Một bộ dữ liệu (CIFAR-10); bốn mô hình tập con huấn luyện đầy đủ (hai $500$, hai $2000$ ảnh), một mô hình
+  $1000$ ảnh chưa đủ huấn luyện, mô hình công khai, mô hình $50000$ ảnh theo công thức tập con; một bộ lấy mẫu tất
+  định.
+\item Swap dùng một latent seed và $500$ mẫu mỗi mô hình, với seed thứ hai cho nhánh seen của năm mô hình và seed
+  thứ ba ($2000$ mẫu) cho cả hai nhánh của mô hình công khai; swap cửa sổ chỉ trên mô hình công khai.
+\item Mô hình tập con: $10$\,Mimg không tăng cường ($1000$ ảnh: $0.5$\,Mimg); mô hình công khai: $200$\,Mimg với
+  tăng cường không rò rỉ. Mô hình $50000$ ảnh theo công thức tập con cư xử như mô hình công khai, nên tương phản
+  theo kích thước tập; nhưng đó là \emph{một} lần huấn luyện, \emph{một} công thức, và không có kích thước nào giữa
+  $2000$ và $50000$, nên sự phụ thuộc vào kích thước \emph{chưa được vẽ ra}.
+\item $\varrho$ tăng tới khoảng $0.99$ ở bước cuối, nên dữ liệu ủng hộ hạ cánh theo tiêu chuẩn off-atom, không phải
+  hạ cánh chính xác, và các mức hạ cánh dịch chuyển theo tiêu chuẩn (bảng \lbl{tab:robust-landing}: chẳng hạn mức nửa
+  hạ cánh của mô hình công khai là $0.166$, $0.506$, $1.132$, $0.148$ dưới bốn tiêu chuẩn $d_1/d_2<0.2$, $<1/3$,
+  $<0.5$, $d_1<3.396$).
+\item Thí nghiệm học (Mục~\ref{ch09:sec-collapse}): năm seed, bài toán tổng hợp $d\le10$, điền ảnh với một mặt nạ và
+  $N=2000$. Huấn luyện có điều kiện theo lớp, nơi nhãn được chia sẻ, giữ lại phương sai trong lớp thay vì sụp.
+\end{itemize}
+
+\subsubsection{Phạm vi lý thuyết}
+
+\begin{itemize}[leftmargin=1.5em,itemsep=1pt]
+\item Điều kiện hạ cánh và định lý chuyển giao là \emph{có điều kiện} theo sai số dọc quỹ đạo học được, mà bài không
+  suy ra từ mất mát. Trên EXP-1 sai số này vượt sai số trên luật huấn luyện nhiều bậc gần $t=1$.
+\item Ở băng thông dương, cận chuyển giao chỉ là cục bộ (\lbl{thm:transfer}(b)), nên nó không giải thích các mẫu
+  off-atom của U-Net điền ảnh CIFAR-10. Một điểm cuối off-atom mà sai số tỉ lệ so với trường chính xác triệt tiêu
+  dọc quỹ đạo sẽ mâu thuẫn với cách quy kết của bài.
+\item \lbl{thm:relerr}(c) là điều kiện tiệm cận, lịch hữu hạn không kiểm được; sai số tương đối cần trường chính
+  xác, mà chỉ người kiểm toán nắm tập huấn luyện mới tính được.
+\item Trên EDM, các đại lượng được đo theo \lbl{prop:trap} trong tọa độ EDM, $n=|x-a|$, không phải $|tx-a|$.
+\item \emph{Không dự đoán nào suy từ \lbl{thm:relerr} được nêu trước và kiểm định}; các phép đo \emph{tương thích}
+  với định lý nhưng \emph{không là bằng chứng} cho nó. Giả thiết của (b) đúng trên lịch hữu hạn với phần lớn mẫu
+  không hạ cánh, nên các phép đo này không tách hai kết cục. Sai số tương đối mô tả cách hạ cánh xảy ra nhưng
+  không phát hiện ghi nhớ tốt hơn khoảng cách tới ảnh gần nhất.
+\end{itemize}
+
+\subsubsection{Các thí nghiệm dự kiến}
+
+Bài liệt kê tám hướng cần suy luận hay huấn luyện mới; ngoài lần chạy đầu của (i) và mục (iii), không mục nào được
+báo cáo, và không khẳng định nào của bài phụ thuộc vào chúng: (i) can thiệp cửa sổ $\sigma$ dự đoán tỉ lệ ghi nhớ
+trên mô hình $500$ và $2000$ ảnh, với dự đoán ghi trước (lần đầu, trên mô hình công khai, đã bác bỏ dự đoán duy nhất
+không nhắc lại các lần chạy trước); (ii) một ``đường cong bắt giữ'' (capture curve) dự đoán mức trạng thái vào và ở lại
+quả cầu bẫy của \lbl{prop:trap} từ $(1-\varrho)n$ đo được; (iii) swap ngược trên nhiều mô hình hơn (đã chạy);
+(iv) sai số tương đối trong tọa độ của \lbl{thm:relerr} ($Z=tx$); (v) bộ dữ liệu thứ hai (CelebA $32\times32$, một
+thuộc tính nhị phân làm lớp, $N=500$); (vi) lưới kích thước $N\in\{500,1000,2000,5000\}$ với ba seed, tách seed tập
+con khỏi seed huấn luyện, và một mô hình tập con theo công thức của mô hình công khai; (vii) dẫn hướng (guidance) trên
+mô hình thật; (viii) quy mô lớn hơn (toàn bộ CIFAR-10 hay ImageNet-$64$, ít nhất một mô hình huấn luyện bằng mất
+mát flow matching).
+
+\subsubsection{Kết luận của bài}
+
+\begin{intuition}[: ba câu mang về]
+\begin{enumerate}[leftmargin=1.5em,itemsep=1pt]
+\item Một kết quả swap tính chỉ với ảnh huấn luyện có thể mô tả \emph{bất kỳ} bộ khử nhiễu nào gần \emph{bất kỳ} tập
+  ảnh dày nào. Dựng trường chính xác thêm từ cùng số ảnh unseen và đọc hiệu ghép cặp biến nó thành một phát biểu về
+  tập huấn luyện.
+\item Trên các mô hình EDM CIFAR-10 huấn luyện trên $500$ tới $2000$ ảnh, tập huấn luyện có tác dụng ngay từ mức swap
+  cao nhất: chúng đạt tới và hạ cánh trên ảnh huấn luyện từ $\sigma=5$, và trên ảnh unseen chỉ từ $\sigma\approx0.14$
+  tới $0.23$ --- kể cả một mô hình $2000$ ảnh mà một nửa mẫu là mới. Trên mô hình công khai, các hiệu trong không gian
+  pixel nằm trong biên cố định trước của một lần chạy xác nhận, với hạ cánh seen-cao-hơn vài điểm; mô hình $50000$ ảnh
+  theo công thức tập con đồng ý với nó.
+\item Sai số tương đối mô tả cách hạ cánh xảy ra nhưng không phải bộ phát hiện tốt hơn; các phép đo tương thích với
+  \lbl{thm:relerr} nhưng không kiểm định nó.
+\end{enumerate}
+\end{intuition}
+
+\paragraph{Hàm ý (được nêu như giả thuyết).} Trên các mô hình này, phần riêng của tập huấn luyện tác động từ mức swap
+cao nhất trở đi --- chính là nơi các phương pháp loại các mức nhiễu trung bình khỏi huấn luyện (Dodson và cộng sự) hay
+huấn luyện các mức trên điểm chuyển bằng ảnh nhiễu (Shah và cộng sự) tác động; làm giảm vận tốc muộn (Li và cộng sự) sẽ
+tác động sau đó. Bài nêu đây là giả thuyết và không kiểm định phương pháp nào. Với một cuộc kiểm toán bởi bên nắm tập
+huấn luyện, khoảng cách từ đầu ra bộ khử nhiễu tới ảnh huấn luyện gần nhất là bộ phát hiện rẻ hơn.
+
+\paragraph{Câu hỏi mở.} Vì sao các bộ khử nhiễu huấn luyện co yếu ở cuối (tính cục bộ, điểm số thực nghiệm được làm
+trơn, hay chuẩn hóa); mức swap mà mạng bắt đầu hạ cánh có dự đoán tỉ lệ ghi nhớ qua các kích thước tập huấn luyện
+không; và khoảng cách seen--unseen hành xử thế nào ở kích thước trung gian, trên bộ dữ liệu khác, dưới dẫn hướng, và
+với sao chép một phần.
+
+\subsubsection{Tác động và tái lập (tóm tắt)}
+
+\paragraph{Tác động rộng.} So sánh mô hình trên ảnh huấn luyện và ảnh giữ lại đã là baseline chuẩn của suy luận thành
+viên; hệ quả của bài cho dữ liệu nhạy cảm hẹp hơn: một kết quả swap tính chỉ với ảnh huấn luyện có thể trông như ghi
+nhớ trên một mô hình đối xử với ảnh unseen y hệt, và phép so sánh held-out áp lên swap thêm vào \emph{mức nhiễu} tại đó
+tập huấn luyện bắt đầu có tác dụng. Swap cần trường chính xác, nên chỉ bên nắm tập huấn luyện mới chạy được; chúng tính
+ảnh gần nhất chính xác trên tập tham chiếu, còn tìm láng giềng xấp xỉ (cần cho tập lớn) chưa được thử. Khoảng cách ảnh
+gần nhất chưa được so với các bộ phát hiện sao chép đã có, và được đưa ra như giả thuyết cho kiểm toán, không phải
+khuyến nghị. Mọi điều trên chỉ liên quan bản sao gần chính xác của các mô hình CIFAR-10 nhỏ, có điều kiện theo lớp,
+không dẫn hướng, bộ lấy mẫu tất định, không có ảnh huấn luyện trùng lặp; sao chép một phần, dẫn hướng văn bản, mô hình
+không gian ẩn và dữ liệu trùng lặp chưa được thử. Bài không phân tích bảo đảm riêng tư hình thức (cần ngẫu nhiên hóa
+theo nghĩa riêng tư vi phân). Mọi thí nghiệm dùng dữ liệu tổng hợp và các bộ dữ liệu công khai CIFAR-10, MNIST.
+
+\paragraph{Tái lập.}\begingroup\sloppy{} Mã bổ sung tái tạo mọi con số từ đầu ra lưu theo từng mẫu, và chạy lại mọi thí nghiệm khi có trọng
+số mô hình. Sáu checkpoint EDM huấn luyện trong bài ($1.3$\,GB, có tổng kiểm SHA-256) vượt giới hạn tệp bổ sung và sẽ
+được công bố cùng bài. Một vài kịch bản chính: \texttt{n3\_swap.py} (các swap), \texttt{paperB\_swap\_readouts.py}
+(bảng seen/unseen), \texttt{paperB\_window\_swap.py} và \texttt{paperB\_window\_analysis.py} (cửa sổ),
+\texttt{paperB\_seen\_unseen\_stats.py} (thống kê ghép cặp), \texttt{paperB\_r7\_prereg.py},
+\texttt{run\_paperB\_r7.sh}, \texttt{paperB\_r7\_confirm.py} (lần chạy xác nhận), \texttt{paperB\_e6\_experiments.py}
+(trao đổi mô hình, trạng thái trao cố định, suy luận thành viên), \texttt{paperB\_null\_control.py} (null tham số hóa),
+\texttt{paperB\_certificate.py} (chứng nhận Heun). Về tính toán: mỗi mô hình tập con huấn luyện trên một GPU A30; một
+lần chạy swap ($500$ mẫu, tám mức, hai hướng) mất khoảng $4.3$ phút trên một A30; swap cửa sổ của mô hình công khai mất
+$75$ phút trên CPU.\par\endgroup
+
+\begin{exercise}[Tổng hợp]
+Một đồng nghiệp đề nghị: ``Ta đo tỉ lệ \chNineEN{} hạ cánh với ảnh huấn luyện ở $t=0.67$ trên một mô hình lớn và thấy
+$58\%$ là bản sao; vậy mô hình ghi nhớ mạnh ở giai đoạn muộn''. Dựa vào kiểm định held-out, hãy viết một đoạn phản
+biện, nêu (i) phép so sánh còn thiếu, (ii) kết quả của bài cho phép so sánh đó trên mô hình công khai, và (iii) điều
+mà ngay cả kết quả ấy cũng không loại trừ.
+
+\emph{Gợi ý:} $0.576$ so với $0.580$; lần chạy xác nhận phát hiện hiệu seen-cao-hơn vài điểm.
+\end{exercise}
+
+\begin{exercise}[Tổng hợp]
+Liệt kê mọi chỗ trong chương này mà một kết quả đúng ``theo cách dựng'' (ghi sổ) và giải thích vì sao mỗi chỗ không được
+dùng làm bằng chứng.
+
+\emph{Gợi ý:} cột off của \chNineNE; cận Heun không bị vi phạm; baseline ở $\sigma=0.002$; sự tách của $\varrho$ gần
+cuối với neo điểm cuối; dự đoán thứ nhất cho swap cửa sổ.
+\end{exercise}

@@ -1,0 +1,99 @@
+\section{Tra cứu: ký hiệu, thuật ngữ và câu hỏi mở}
+\label{ch:10}
+
+\subsection{Bảng ký hiệu chính}
+
+Ký hiệu dưới đây dùng chung cho cả hai bài (cùng tệp \texttt{math\_commands.tex}). Từng chương nhắc lại
+định nghĩa chính xác khi dùng lần đầu.
+
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}p{0.22\textwidth}p{0.72\textwidth}@{}}
+\toprule
+Ký hiệu & Ý nghĩa \\
+\midrule
+$d$, $N$ & Số chiều dữ liệu (ảnh $32\times32$ màu: $d=3072$), số mẫu train. \\
+$a_1,\dots,a_N$ hay $x^1,\dots,x^N$ & Các mẫu train, gọi là \emph{nguyên tử} (atom). \\
+$\rhohat$ & Phân phối thực nghiệm $\frac1N\sum_i\delta_{a_i}$. \\
+$\pi_0=\N(0,I_d)$ & Phân phối nguồn (nhiễu Gauss) tại $t=0$. \\
+$t\in[0,1]$, $\eps=1-t$ & Thời gian của flow; $\eps$ là ``khoảng cách tới thời điểm cuối''. \\
+$y$, $y^i$ & Nhãn (điều kiện) của truy vấn, nhãn của mẫu train thứ $i$. \\
+$K_h$, $h$ & Nhân làm trơn nhãn với băng thông $h$ (nhiễu nhãn). \\
+$\pih i$, $\wih i$ & Trọng số tiên nghiệm (theo nhãn) và trọng số nhân của nguyên tử $i$ ở băng thông $h$. \\
+$\vstar$, $\vstarz$ & Trường vận tốc tối ưu chính xác (với nhiễu nhãn $h$; với $h=0$). \\
+$\fat i$ & Trường ``sụp'' về nguyên tử $i$: vận tốc thẳng tới $a_i$ trong thời gian $\eps$ còn lại. \\
+$\Ppos$ & Đơn hình xác suất mở: các vector trọng số dương có tổng $1$. \\
+$\nn(x)$ & Tập các nguyên tử gần $x$ nhất. \\
+$\conv$, $\aff$ & Bao lồi, bao affine. \\
+$\Cov_h$, $\Sigmapost$ & Hiệp phương sai (theo trọng số hậu nghiệm), hiệp phương sai hậu nghiệm. \\
+$w$, $w_c$ & Hệ số dẫn hướng, giá trị tới hạn của phép hội (bài A). \\
+$\sigma$, $D_\theta(x;\sigma)$ & Mức nhiễu EDM, mạng khử nhiễu (bài B). \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Thuật ngữ AI}
+
+\begin{description}[style=nextline,leftmargin=1.5em,itemsep=3pt]
+\item[Mô hình sinh (generative model)] Thuật toán lấy mẫu từ một phân phối chỉ biết qua các mẫu.
+\item[Diffusion, flow matching] Hai họ mô hình sinh vận chuyển $\N(0,I)$ thành phân phối dữ liệu bằng
+  một ODE (hoặc SDE) có trường vận tốc học được. Flow matching học trường bằng hồi quy bình phương
+  tối thiểu; tối ưu của hồi quy là một kỳ vọng có điều kiện (Chương~\ref{ch:00}).
+\item[Trường chính xác (exact field)] Nghiệm đúng của bài toán hồi quy trên tập train hữu hạn, tức là
+  ``mục tiêu'' mà mạng cố xấp xỉ. Bài A làm việc hoàn toàn với trường này.
+\item[Mạng khử nhiễu (denoiser) $D_\theta$] Mạng dự đoán ảnh sạch từ ảnh nhiễu ở mức $\sigma$; ở tối
+  ưu nó bằng kỳ vọng hậu nghiệm của ảnh sạch.
+\item[Học thuộc (memorization), sao chép (copy)] Mô hình sinh ra (gần như) nguyên một mẫu train.
+\item[On-atom / off-atom] (bài B) Mẫu là on-atom (một bản sao) khi khoảng cách $d_1$ tới ảnh tham chiếu
+  gần nhất cùng lớp nhỏ hơn $1/3$ khoảng cách $d_2$ tới ảnh gần thứ hai; ngược lại là off-atom (ảnh mới).
+\item[Blend (điểm trộn)] (bài A) Điểm cuối nằm giữa các nguyên tử, không trùng nguyên tử nào.
+\item[Nhiễu nhãn (label noise), trung bình nhãn (label averaging)] Làm trơn nhãn lúc huấn luyện hoặc lấy
+  trung bình các trường theo nhiều nhãn lúc lấy mẫu.
+\item[Classifier-free guidance (CFG)] Trường $(1+w)v_{\mathrm{cond}}-w\,v_{\mathrm{unc}}$, đẩy mẫu bám
+  điều kiện mạnh hơn khi $w>0$.
+\item[Negative prompt] Thay trường không điều kiện trong CFG bằng trường của một điều kiện không mong muốn.
+\item[Ghép điều kiện (composition, conjunction)] Kết hợp nhiều điều kiện bằng tổ hợp tuyến tính có dấu
+  của các trường tương ứng.
+\item[EDM] Họ mô hình diffusion của Karras và cộng sự (2022); bộ lấy mẫu tất định gọi mạng khử nhiễu ở
+  $18$ mức nhiễu, từ $\sigma=80$ xuống $\sigma=0.002$, bằng phương pháp Heun.
+\item[Swap (hoán đổi)] (bài B) Chạy mạng đến một mức nhiễu rồi chuyển sang trường chính xác (hoặc ngược
+  lại) để xem quyết định ``sao chép'' đã được đưa ra trước hay sau mức đó.
+\item[Seed] Hạt giống ngẫu nhiên; ``5 seed'' là 5 lần chạy độc lập.
+\item[AUC] Xác suất một mẫu dương ngẫu nhiên có điểm cao hơn một mẫu âm ngẫu nhiên; $0.5$ là đoán bừa,
+  $1$ là hoàn hảo.
+\item[Membership inference] Bài toán đoán một bản ghi có nằm trong tập train hay không.
+\end{description}
+
+\subsection{Câu hỏi mở mà hai bài nêu}
+
+\paragraph{Bài A} \paperref{A, Conclusion}
+\begin{enumerate}[nosep]
+\item Profile không hyperbolic và các mặt suy biến.
+\item Điều kiện đủ để có blend ngoài phép hội; điều kiện cần tại điểm hòa của ba nguyên tử trở lên.
+\item Trọng số điểm cuối của các trường lấy trung bình phụ thuộc vào thang trung bình thế nào.
+\item Lưu vực co giãn thế nào khi có nhiều nguyên tử gần một ứng viên.
+\item Vì sao mạng ảnh đã huấn luyện với nhiễu nhãn lệch khỏi mốc nhiễu nhãn (label-noise reference).
+\item Ghép điều kiện học được khi $d>32$, đặc biệt với bộ lấy mẫu ảnh điều kiện theo văn bản.
+\end{enumerate}
+
+\paragraph{Bài B} \paperref{B, Conclusion}
+\begin{enumerate}[nosep]
+\item Vì sao mạng khử nhiễu đã huấn luyện co yếu ở cuối quỹ đạo: do tính cục bộ, do score thực nghiệm bị
+  làm trơn, hay do chuẩn hóa.
+\item Mức swap tại đó một mạng bắt đầu hạ cánh có dự đoán được tỉ lệ học thuộc theo kích thước tập
+  train không.
+\item Khoảng cách ``đã thấy trừ chưa thấy'' (seen-minus-unseen) thay đổi thế nào ở các kích thước tập
+  train trung gian, trên tập dữ liệu khác, khi có dẫn hướng, và với bản sao một phần.
+\end{enumerate}
+
+\subsection{Gợi ý cách đọc}
+
+\begin{itemize}[nosep]
+\item Đọc nhanh: Chương~\ref{ch:00}, rồi chỉ các hộp \emph{Trực giác} và phát biểu định lý của mỗi
+  chương.
+\item Đọc kỹ bài A: Chương~\ref{ch:01} $\to$ \ref{ch:02} $\to$ \ref{ch:03} $\to$ \ref{ch:04}; Chương~\ref{ch:05}
+  nối lý thuyết với mạng học được; Chương~\ref{ch:06} là phần thực nghiệm.
+\item Đọc kỹ bài B: Chương~\ref{ch:07} $\to$ \ref{ch:08} $\to$ \ref{ch:09}. Bài B tự chứa phần lý thuyết
+  cần thiết; có thể đọc độc lập với bài A sau Chương~\ref{ch:00}.
+\item Làm bài tập cuối mỗi mục trước khi đọc mục sau.
+\end{itemize}

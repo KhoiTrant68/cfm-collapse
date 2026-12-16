@@ -1,0 +1,1830 @@
+% ======================================================================
+% Chương 02 — Bài A (2): hỗn hợp dương và dẫn hướng
+% Nguồn: paper_theory/main.tex, mục sec:intervention-atomicity, sec:posmix, sec:guidance
+%        và phụ lục app:intervention-proofs (apx:comparison, apx:intervention-notation,
+%        apx:general-steps, apx:pf-posmix, apx:pf-guidance).
+% ======================================================================
+\section{Bài A (2): hỗn hợp dương và dẫn hướng: hai trường vẫn về nguyên tử}
+\label{ch:02}
+
+Chương trước mô tả \emph{trường chính xác} (exact field): nghiệm tối ưu của bài toán flow matching
+có điều kiện trên một tập huấn luyện hữu hạn. Ta đã thấy rằng flow của nó luôn kết thúc tại các
+điểm dữ liệu huấn luyện (các \emph{nguyên tử}, atoms): dưới điều kiện cứng thì về đúng một nguyên tử,
+dưới nhãn nhòe (label noise) thì về các nguyên tử với trọng số tính được từ nhãn.
+
+Trong thực tế, không ai dùng nguyên trường chính xác. Mạng học được chỉ phân biệt nhãn một cách thô
+(giống như lấy trung bình trường trên các nhãn lân cận), còn lúc lấy mẫu người ta thêm
+\emph{dẫn hướng không cần bộ phân loại} (classifier-free guidance, CFG), tức là trộn trường có điều
+kiện với trường không điều kiện bằng hệ số có dấu. Câu hỏi của chương này:
+
+\begin{center}
+\emph{Những can thiệp nào lên trường chính xác vẫn giữ điểm cuối trên các nguyên tử huấn luyện?}
+\end{center}
+
+Câu trả lời của bài: với prior dương, mọi \emph{hỗn hợp dương} của các trường chính xác, và mọi tổ
+hợp (kể cả có dấu) của \emph{hai} trường chính xác, đều giữ điểm cuối trên các nguyên tử, trừ một tập
+điểm xuất phát có độ đo Lebesgue bằng $0$. Chương sau sẽ cho thấy \emph{ba} trường thì có thể không.
+
+Toàn bộ chương đi theo một \emph{khuôn hai bước} (two-step template) duy nhất:
+(S1) động năng hữu hạn kéo theo hội tụ về một tập ứng viên hữu hạn;
+(S2) thể tích nở ra gần các ứng viên không phải nguyên tử làm lưu vực của chúng có độ đo $0$.
+Ta sẽ chứng minh khuôn một lần (Mục~\ref{ch02:sec-template}), rồi kiểm tra hai bước cho từng can thiệp.
+
+% ======================================================================
+\subsection{Can thiệp lên trường chính xác: trường theo prior và tập ứng viên}
+\label{ch02:sec-setup}
+\paperref{A, mục \lbl{sec:intervention-atomicity}}
+
+\subsubsection{Nhắc lại ký hiệu}
+
+Tập huấn luyện gồm $N$ cặp $(a_i,y^i)$, $a_i\in\R^d$ là các \emph{nguyên tử} và $y^i\in\R^k$ là
+nhãn. Nguồn là $\pi_0=\N(0,I_d)$, nội suy tuyến tính $X_t=(1-t)X_0+tX_1$, và $\eps:=1-t$ là thời
+gian còn lại. Ở băng thông nhãn $h>0$, trường chính xác là
+\[
+\vstar(x,t,y)=\sum_iq^{(h)}_i(x,t,y)\,\frac{a_i-x}{\eps},\qquad
+q^{(h)}_i=\frac{\src{i}\,\KK{i}}{\sum_j\src{j}\,\KK{j}},
+\]
+với trọng số nhãn $p_i^{(h)}(y)=\KK{i}/\sum_j\KK{j}$. Dưới điều kiện cứng ($h=0$) tại nhãn
+$y^i$, trường là $(a_i-x)/\eps$ và mọi nguồn đi về $a_i$. Bổ đề ``coupling hỗn hợp tương đương''
+\paperref{A, Bổ đề \lbl{lem:mixture-coupling}} nói: $\vstar(\cdot,\cdot,y)$ chính là vận tốc có
+điều kiện của coupling $I\sim p^{(h)}(y)$, $X_0\sim\pi_0$ độc lập, $X_1=a_I$.
+
+\subsubsection{Trường theo prior}
+
+Giả sử các nguyên tử $a_1,\dots,a_N$ \emph{phân biệt}. (Nếu hai ví dụ có cùng vị trí, gộp chúng lại
+bằng cách cộng trọng số; điều này không đổi trường.) Ký hiệu
+\[
+\Ppos=\Bigl\{p\in\R^N:\ p_j>0\ \forall j,\ \sum_jp_j=1\Bigr\}
+\]
+là tập các \emph{prior dương} (positive priors): vector xác suất trên $\{1,\dots,N\}$ với mọi thành
+phần dương.
+
+\begin{definition}[Trường theo prior]
+\label{ch02:def-prior-field}
+\paperref{A, phương trình \lbl{eq:prior-field}}
+Với một vector xác suất $p$, $v_p$ là vận tốc có điều kiện của coupling $I\sim p$, $X_1=a_I$:
+\begin{equation}
+v_p(x,t)=\sum_jq_{p,j}(x,t)\,\frac{a_j-x}{\eps},\qquad
+q_{p,j}(x,t)=\frac{p_j\,\pi_0\big(\tfrac{x-ta_j}{\eps}\big)}
+{\sum_\ell p_\ell\,\pi_0\big(\tfrac{x-ta_\ell}{\eps}\big)}.
+\label{ch02:eq-prior-field}
+\end{equation}
+\end{definition}
+
+Ba trường hợp đặc biệt cần nhớ:
+\begin{itemize}[leftmargin=2em,itemsep=1pt]
+\item $\vstar(\cdot,\cdot,y)=v_{p^{(h)}(y)}$, với trọng số $q^{(h)}_i=q_{p^{(h)}(y),i}$
+  (trường có điều kiện ở nhãn nhòe);
+\item trường không điều kiện $v^\star_{\mathrm{unc}}=v_{p^{\mathrm{unc}}}$ với $p^{\mathrm{unc}}$
+  đều, $p^{\mathrm{unc}}_j=1/N$;
+\item trường cứng tại $y^i$ là $v_{e_i}$, với $e_i$ là vector đơn vị thứ $i$ (khi đó $q_{e_i}=e_i$
+  và $v_{e_i}=(a_i-x)/\eps$). Lưu ý $e_i\notin\Ppos$.
+\end{itemize}
+
+Mọi can thiệp trong chương này có dạng tổ hợp $\sum_kc_k\,v_{p_k}$ với $\sum_kc_k=1$:
+\begin{itemize}[leftmargin=2em,itemsep=1pt]
+\item \emph{hỗn hợp dương} (positive mixture): $c_k\ge0$, hay tổng quát hơn $\int v_p\,\Pi(dp)$ với
+  $\Pi$ là một độ đo xác suất trên $\Ppos$;
+\item \emph{dẫn hướng} (guidance) với cường độ $w$: $(1+w)\vstar-wv^\star_{\mathrm{unc}}$, hệ số
+  $(1+w,-w)$ có dấu trái nhau khi $w>0$.
+\end{itemize}
+
+\subsubsection{Tập ứng viên}
+
+Với $z\in\R^d$, gọi
+\[
+\nn(z)=\bigl\{a_j:\ |z-a_j|=\min_\ell|z-a_\ell|\bigr\}
+\]
+là tập các \emph{nguyên tử gần nhất} của $z$ (nearest atoms). Khi $t\to1$, trọng số $q_{p,j}$ dồn
+về các nguyên tử gần $x$ nhất (ta sẽ chứng minh ở Bổ đề~\ref{ch02:lem-basic}(c)), nên trung bình
+$\sum_jq_{p,j}a_j$ tiến tới một tổ hợp của các nguyên tử trong $\nn(x)$. Một điểm dừng $z$ của
+phương trình ``$\dot x=\bar m-x$'' phải thỏa $z=\lim\bar m$, nên phải nằm trong bao lồi (nếu hệ số
+không âm) hoặc bao affine (nếu hệ số có dấu) của $\nn(z)$. Điều này dẫn tới định nghĩa:
+
+\begin{definition}[Tập ứng viên]
+\label{ch02:def-cand}
+\paperref{A, phương trình \lbl{eq:candidates}}
+\begin{equation}
+\cand=\{z:\ z\in\conv\nn(z)\}\ \subseteq\ \cand'=\{z:\ z\in\aff\nn(z)\}.
+\label{ch02:eq-candidates}
+\end{equation}
+\end{definition}
+
+Bài khẳng định (và chứng minh ở Bổ đề~\ref{ch02:lem-basic}(d)): mỗi bao affine $\aff\nn(z)$ chứa
+nhiều nhất một điểm cách đều $\nn(z)$, nên $\cand$ và $\cand'$ là \emph{hữu hạn}. Chúng gồm các
+nguyên tử (khi $\nn(z)=\{a_j\}$ thì $\aff\nn(z)=\{a_j\}$, nên $z=a_j$) và các \emph{tâm ngoại tiếp}
+(circumcentres) của những nhóm nguyên tử gần nhất cách đều.
+
+\begin{intuition}
+Nghĩ về $\cand'$ như danh sách tất cả các ``điểm cân bằng có thể có'' khi $t\to1$. Một nguyên tử
+luôn là ứng viên. Ngoài ra, nếu $z$ cách đều đúng hai nguyên tử $a_1,a_2$ (và các nguyên tử khác xa
+hơn), thì $z$ nằm trên mặt trung trực; nó nằm trong $\aff\{a_1,a_2\}$ (đường thẳng qua hai nguyên tử)
+chỉ khi $z$ là trung điểm. Vậy ứng viên ``giữa hai nguyên tử'' duy nhất là trung điểm, và chỉ khi
+không có nguyên tử thứ ba nào gần trung điểm hơn. Các ứng viên không phải nguyên tử là những điểm
+``hòa'' (tie) giữa vài nguyên tử. Toàn bộ câu hỏi của chương là: có một tập dương các điểm xuất phát
+đi về một điểm hòa như vậy không?
+\end{intuition}
+
+\begin{addednote}[: ví dụ tập ứng viên trong mặt phẳng]
+Lấy ba nguyên tử trong $\R^2$ (ví dụ này không có trong bài; đã kiểm bằng Python bằng cách duyệt mọi
+tập con $S$, tính điểm cách đều trong $\aff S$ và kiểm tra $\nn(z)=S$).
+\begin{itemize}[leftmargin=2em,itemsep=1pt]
+\item \emph{Tam giác nhọn} $a_1=(0,0)$, $a_2=(4,0)$, $a_3=(2,3)$: $\cand=\cand'$ gồm $7$ điểm: ba
+  nguyên tử, ba trung điểm cạnh $(2,0)$, $(1,\tfrac32)$, $(3,\tfrac32)$, và tâm ngoại tiếp
+  $(2,\tfrac56)$ (nằm trong tam giác).
+\item \emph{Tam giác tù} $a_1=(0,0)$, $a_2=(4,0)$, $a_3=(1,1)$: trung điểm $(2,0)$ của cạnh dài nhất
+  \emph{không} là ứng viên, vì $|(2,0)-a_3|=\sqrt2<2$, tức $a_3$ gần hơn. Hai trung điểm còn lại
+  $(\tfrac12,\tfrac12)$, $(\tfrac52,\tfrac12)$ thuộc $\cand$. Tâm ngoại tiếp $(2,-1)$ cách đều ba
+  nguyên tử (khoảng cách $\sqrt5$), nằm trong $\aff\{a_1,a_2,a_3\}=\R^2$ nhưng ngoài tam giác, nên
+  thuộc $\cand'\setminus\cand$.
+\end{itemize}
+\begin{center}
+\begin{tikzpicture}[scale=0.72]
+\begin{scope}
+\draw[gray!60] (0,0)--(4,0)--(2,3)--cycle;
+\foreach \p in {(0,0),(4,0),(2,3)} \fill[exact] \p circle (2.6pt);
+\foreach \p in {(2,0),(1,1.5),(3,1.5),(2,0.8333)} \draw[blend,thick] \p circle (2.6pt);
+\node[below] at (2,-0.3) {\small tam giác nhọn};
+\end{scope}
+\begin{scope}[xshift=6.5cm]
+\draw[gray!60] (0,0)--(4,0)--(1,1)--cycle;
+\draw[gray!40,dashed] (2,-1) circle ({sqrt(5)});
+\foreach \p in {(0,0),(4,0),(1,1)} \fill[exact] \p circle (2.6pt);
+\foreach \p in {(0.5,0.5),(2.5,0.5)} \draw[blend,thick] \p circle (2.6pt);
+\draw[net,thick] (2,-1) ++(-3pt,-3pt) -- ++(6pt,6pt) ++(-6pt,0) -- ++(6pt,-6pt);
+\draw[gray] (2,0) ++(-2pt,-2pt) -- ++(4pt,4pt) ++(-4pt,0) -- ++(4pt,-4pt);
+\node[below] at (2,-3.4) {\small tam giác tù};
+\end{scope}
+\end{tikzpicture}
+\end{center}
+{\small Chấm xanh: nguyên tử; vòng tím: ứng viên trong $\cand$ không phải nguyên tử; dấu nhân cam:
+tâm ngoại tiếp thuộc $\cand'\setminus\cand$; dấu nhân xám: trung điểm $(2,0)$, không là ứng viên.}
+\end{addednote}
+
+% ======================================================================
+\subsection{Ký hiệu và các sự kiện cơ bản}
+\label{ch02:sec-basic}
+\paperref{A, mục \lbl{apx:intervention-notation}}
+
+\subsubsection{Đổi thời gian và viết lại trọng số}
+
+Ký hiệu $A=\{a_1,\dots,a_N\}$ (các nguyên tử, phân biệt), $R=\max_j|a_j|$, $\eps=1-t$, và với $t>0$:
+\begin{equation}
+\tau=-\log\eps,\qquad \alpha=\frac{\eps^2}{t},\qquad \beta=\frac1\alpha=\frac{t}{\eps^2},
+\qquad b_j(x,t)=x\cdot a_j-\frac t2|a_j|^2 .
+\label{ch02:eq-notation}
+\end{equation}
+Thời gian mới $\tau$ chạy từ $0$ (lúc $t=0$) tới $+\infty$ (khi $t\to1$). Tham số $\alpha$ đóng vai trò
+``nhiệt độ'' và $\beta$ là ``nghịch đảo nhiệt độ''; $\beta\to\infty$ khi $t\to1$.
+
+\pfstep{Viết lại trọng số.} Khai triển bình phương:
+\[
+-\frac{|x-ta_j|^2}{2\eps^2}=-\frac{|x|^2-2t\,x\cdot a_j+t^2|a_j|^2}{2\eps^2}
+=-\frac{|x|^2}{2\eps^2}+\frac{t}{\eps^2}\Bigl(x\cdot a_j-\frac t2|a_j|^2\Bigr)
+=-\frac{|x|^2}{2\eps^2}+\beta b_j .
+\]
+Vì $\pi_0(u)\propto e^{-|u|^2/2}$, ta có $\pi_0((x-ta_j)/\eps)\propto e^{-|x-ta_j|^2/2\eps^2}$.
+Thừa số $e^{-|x|^2/2\eps^2}$ không phụ thuộc $j$ nên giản ước giữa tử và mẫu của
+\eqref{ch02:eq-prior-field}. Do đó
+\begin{equation}
+q_{p,j}=\frac{p_je^{\beta b_j}}{\sum_\ell p_\ell e^{\beta b_\ell}},\qquad
+m_p=\sum_jq_{p,j}a_j,\qquad v_p=\frac{m_p-x}{\eps}.
+\label{ch02:eq-weights}
+\end{equation}
+Đẳng thức cuối dùng $\sum_jq_{p,j}=1$: $\sum_jq_{p,j}(a_j-x)/\eps=(m_p-x)/\eps$. Ta gọi $m_p$ là
+\emph{kỳ vọng hậu nghiệm} (posterior mean): đó là $\E[X_1\mid X_t=x,t]$ dưới coupling $I\sim p$.
+
+\pfstep{Đạo hàm theo $\tau$.} Từ đây dấu chấm là đạo hàm theo $\tau$ (trừ khi nói khác). Vì
+$\eps=e^{-\tau}$:
+\[
+t=1-e^{-\tau},\qquad \dot t=e^{-\tau}=\eps,\qquad \dot\eps=-\eps .
+\]
+Với $\alpha=\eps^2/t$, quy tắc thương cho
+\[
+\dot\alpha=\frac{2\eps\dot\eps\,t-\eps^2\dot t}{t^2}=\frac{-2\eps^2t-\eps^3}{t^2}<0,
+\]
+và $\beta=t/\eps^2=(1-e^{-\tau})e^{2\tau}=e^{2\tau}-e^\tau$ tăng (đạo hàm $2e^{2\tau}-e^\tau>0$ khi
+$\tau>0$).
+
+\pfstep{Phương trình trong thời gian $\tau$.} Nếu $x$ giải $dx/dt=(m-x)/\eps$ thì
+$\dot x=\frac{dx}{dt}\,\dot t=\frac{m-x}{\eps}\cdot\eps=m-x$. Vậy \emph{một trường $(m-x)/\eps$ trong
+thời gian $t$ trở thành $\dot x=m-x$ trong thời gian $\tau$.} Mọi tổ hợp $\sum_kc_kv_{p_k}$ với
+$\sum_kc_k=1$ có dạng $(\bar m-x)/\eps$ với $\bar m=\sum_kc_km_{p_k}$, nên trong thời gian $\tau$
+\begin{equation}
+\dot x=\bar m(x,\tau)-x .
+\label{ch02:eq-tau-form}
+\end{equation}
+
+\pfstep{Hàm log-partition.} Với $p\in\Ppos$ đặt
+\begin{equation}
+H_p(x,t,\alpha)=\alpha\log\sum_jp_je^{b_j/\alpha}.
+\label{ch02:eq-Hp}
+\end{equation}
+Trong bổ đề dưới, $x,t,\alpha$ được coi là \emph{ba biến độc lập}; chỉ khi tính đạo hàm dọc quỹ đạo
+ta mới thay $t=t(\tau)$, $\alpha=\alpha(\tau)$.
+
+\begin{intuition}
+$H_p$ là một ``max mềm'' (soft-max) của các $b_j$ ở nhiệt độ $\alpha$: khi $\alpha\to0$ nó tiến tới
+$\max_jb_j$, và gradient của nó theo $x$ là trung bình của các $\nabla_xb_j=a_j$ theo trọng số
+Gibbs, tức là $m_p$. Vì thế flow $\dot x=m_p-x$ là gradient flow (đi xuống) của
+$\tfrac12|x|^2-H_p$ ``đóng băng thời gian''. Chỉ phần phụ thuộc tường minh vào thời gian của $H_p$
+mới cần kiểm soát, và bổ đề dưới cho các đạo hàm đó.
+\end{intuition}
+
+\begin{lemma}[Các sự kiện cơ bản]
+\label{ch02:lem-basic}
+\paperref{A, Bổ đề \lbl{lem:basic}}
+Cho $p\in\Ppos$.
+\begin{enumerate}[label=(\alph*),leftmargin=2em]
+\item \emph{Đạo hàm.} $D_xm_p=\beta\Cov_{q_p}(a)$, với $0\le\tr\Cov_{q_p}(a)\le R^2$; và, coi
+  $x,t,\alpha$ là biến độc lập, $\nabla_xH_p=m_p$, $\partial_tH_p=-\tfrac12\sum_jq_{p,j}|a_j|^2$ và
+  $\partial_\alpha H_p=-D_{\rm KL}(q_p\Vert p)$.
+\item \emph{Chặn.} $\min_jb_j\le H_p\le\max_jb_j$, và
+  \[0\le D_{\rm KL}(q_p\Vert p)\le\min\{(\max_jb_j-\min_jb_j)/\alpha,\ \log(1/\min_jp_j)\}.\]
+  Chặn thứ nhất không phụ thuộc $p$.
+\item \emph{Tập trung.} Nếu $x_n\to z$ và $t_n\to1$ thì $q_{p,j}(x_n,t_n)\to0$ với mọi $j$ mà
+  $a_j\notin\nn(z)$.
+\item \emph{Ứng viên.} Với mỗi tập $S$ các nguyên tử, $\aff S$ chứa nhiều nhất một điểm cách đều
+  $S$; do đó $\cand\subseteq\cand'$ hữu hạn.
+\end{enumerate}
+\end{lemma}
+
+Ở đây $\Cov_{q_p}(a)=\sum_jq_{p,j}a_ja_j^\top-m_pm_p^\top$ là ma trận hiệp phương sai của biến ngẫu
+nhiên $a_J$ với $J\sim q_p$, và $D_{\rm KL}(q\Vert p)=\sum_jq_j\log(q_j/p_j)$ là entropy tương đối
+(relative entropy, phân kỳ Kullback--Leibler).
+
+\begin{proof}
+\pfstep{Chuẩn bị.} Đặt
+\[
+Z=\sum_jp_je^{b_j/\alpha},\qquad\text{nên}\qquad H_p=\alpha\log Z,\qquad q_{p,j}=\frac{p_je^{b_j/\alpha}}{Z}.
+\]
+(Đây là \eqref{ch02:eq-weights} vì $1/\alpha=\beta$.) Suốt chứng minh, $x,t,\alpha$ là biến độc
+lập.
+
+\pfstep{Bước 1 (phần (a): $D_xm_p=\beta\Cov_{q_p}(a)$).}
+Vì $b_j$ tuyến tính theo $x$ với $\nabla_xb_j=a_j$, ta có
+$\log q_{p,j}=\log p_j+\beta b_j-\log Z$ và
+$\nabla_x\log Z=\frac1Z\sum_\ell p_\ell e^{\beta b_\ell}\beta a_\ell=\beta m_p$. Do đó
+\[
+\nabla_x\log q_{p,j}=\beta a_j-\beta\sum_\ell q_{p,\ell}a_\ell=\beta(a_j-m_p).
+\]
+Suy ra $\nabla_xq_{p,j}=q_{p,j}\nabla_x\log q_{p,j}=\beta q_{p,j}(a_j-m_p)$. Ma trận Jacobi của
+$m_p=\sum_ja_jq_{p,j}$ là
+\[
+D_xm_p=\sum_ja_j\,(\nabla_xq_{p,j})^\top=\beta\sum_jq_{p,j}\,a_j(a_j-m_p)^\top
+=\beta\Bigl(\sum_jq_{p,j}a_ja_j^\top-m_pm_p^\top\Bigr)=\beta\Cov_{q_p}(a),
+\]
+trong đó bước thứ ba dùng $\sum_jq_{p,j}a_jm_p^\top=m_pm_p^\top$. Vết của nó là phương sai (toàn
+phần) của $a_J$, nên
+\[
+0\le\tr\Cov_{q_p}(a)=\sum_jq_{p,j}|a_j|^2-|m_p|^2\le\sum_jq_{p,j}|a_j|^2\le R^2 .
+\]
+
+\pfstep{Bước 2 (phần (a): đạo hàm của $H_p$).}
+Lấy đạo hàm $H_p=\alpha\log Z$ theo từng biến. Theo $x$ và $t$ (với $\alpha$ cố định) chỉ $b_j$ thay
+đổi, và $\partial_t b_j=-\tfrac12|a_j|^2$:
+\[
+\nabla_xH_p=\alpha\sum_j\frac{p_je^{b_j/\alpha}}{Z}\,\frac{\nabla_xb_j}{\alpha}=\sum_jq_{p,j}a_j=m_p,\qquad
+\partial_tH_p=\sum_jq_{p,j}\,\partial_tb_j=-\frac12\sum_jq_{p,j}|a_j|^2 .
+\]
+Theo $\alpha$, dùng quy tắc tích và $\partial_\alpha e^{b_j/\alpha}=-\frac{b_j}{\alpha^2}e^{b_j/\alpha}$:
+\[
+\partial_\alpha H_p=\log Z+\alpha\sum_jq_{p,j}\Bigl(-\frac{b_j}{\alpha^2}\Bigr)
+=\log Z-\frac1\alpha\sum_jq_{p,j}b_j .
+\]
+Mặt khác $\log(q_{p,j}/p_j)=b_j/\alpha-\log Z$, nhân với $q_{p,j}$ và cộng lại (dùng
+$\sum_jq_{p,j}=1$):
+\[
+D_{\rm KL}(q_p\Vert p)=\sum_jq_{p,j}\log\frac{q_{p,j}}{p_j}=\frac1\alpha\sum_jq_{p,j}b_j-\log Z=-\partial_\alpha H_p .
+\]
+
+\pfstep{Bước 3 (phần (b): các chặn).}
+Vì $\sum_jp_j=1$, $Z$ là trung bình có trọng số của các $e^{b_j/\alpha}$, nên nằm giữa giá trị nhỏ
+nhất và lớn nhất của chúng:
+\[
+e^{\min_jb_j/\alpha}\le Z\le e^{\max_jb_j/\alpha}
+\ \Rightarrow\ \min_jb_j\le H_p=\alpha\log Z\le\max_jb_j ,
+\]
+một chặn không phụ thuộc $p$. Entropy tương đối không âm (bất đẳng thức Gibbs). Cho chặn trên thứ
+nhất, dùng công thức ở Bước 2 và $\log Z\ge\min_jb_j/\alpha$:
+\[
+D_{\rm KL}(q_p\Vert p)=\frac1\alpha\sum_jq_{p,j}b_j-\log Z
+\le\frac{\max_jb_j}{\alpha}-\frac{\min_jb_j}{\alpha}.
+\]
+Cho chặn thứ hai, dùng $q_{p,j}\le1$ nên $\log q_{p,j}\le0$:
+\[
+D_{\rm KL}(q_p\Vert p)=\sum_jq_{p,j}\log\frac{q_{p,j}}{p_j}
+\le\sum_jq_{p,j}\log\frac1{p_j}\le\log\frac1{\min_jp_j}.
+\]
+
+\pfstep{Bước 4 (phần (c): trọng số của nguyên tử không gần nhất tiến về $0$).}
+Lấy $a_i\in\nn(z)$ và $a_j\notin\nn(z)$, nên $|z-a_j|>|z-a_i|$. Khi $n\to\infty$, vì $x_n\to z$ và
+$t_n\to1$,
+\[
+|x_n-t_na_j|^2-|x_n-t_na_i|^2\longrightarrow|z-a_j|^2-|z-a_i|^2>0,
+\]
+nên hiệu này lớn hơn một số $g>0$ nào đó với mọi $n$ đủ lớn. Vì
+$q_{p,j}\propto p_j\exp(-|x-ta_j|^2/2\eps^2)$ và $q_{p,i}\le1$, với những $n$ đó
+\begin{equation}
+q_{p,j}(x_n,t_n)\le\frac{q_{p,j}}{q_{p,i}}(x_n,t_n)
+=\frac{p_j}{p_i}\exp\Bigl(-\frac{|x_n-t_na_j|^2-|x_n-t_na_i|^2}{2\eps_n^2}\Bigr)
+\le\frac{p_j}{p_i}\,e^{-g/(2\eps_n^2)}\to0 ,
+\label{ch02:eq-conc}
+\end{equation}
+vì $\eps_n=1-t_n\to0$. (Ở đây $p_i>0$ là cần thiết để thương có nghĩa.)
+
+\pfstep{Bước 5 (phần (d): nhiều nhất một điểm cách đều trong $\aff S$).}
+Giả sử $z,z'\in\aff S$ đều cách đều $S$, và $a_i,a_j\in S$. Khai triển
+$|z-a_i|^2=|z-a_j|^2$:
+\[
+|z|^2-2z\cdot a_i+|a_i|^2=|z|^2-2z\cdot a_j+|a_j|^2
+\ \Rightarrow\ 2z\cdot(a_j-a_i)=|a_j|^2-|a_i|^2,
+\]
+và đẳng thức tương tự đúng với $z'$. Trừ hai đẳng thức:
+\[
+(z-z')\cdot(a_i-a_j)=0\qquad\forall\,a_i,a_j\in S .
+\]
+Vì $z,z'$ cùng thuộc $\aff S$, hiệu $z-z'$ nằm trong không gian con sinh bởi các hiệu $a_i-a_j$.
+Một vector vừa nằm trong không gian con đó vừa trực giao với mọi phần tử sinh của nó thì trực giao với
+chính nó, nên $|z-z'|^2=0$.
+
+\pfstep{Kết luận.}
+Bước 1--4 cho (a)--(c). Với (d): mỗi điểm $z\in\cand'$ là điểm cách đều của $\aff\nn(z)$ (nó thuộc
+$\aff\nn(z)$ và cách đều $\nn(z)$ theo định nghĩa của $\nn$), nên theo Bước 5 nó được xác định duy
+nhất bởi tập con $\nn(z)\subseteq A$. Có hữu hạn ($\le2^N$) tập con như vậy, nên
+$\cand\subseteq\cand'$ hữu hạn.
+\end{proof}
+
+\subsubsection{Nghiệm, ánh xạ flow và công thức Liouville}
+\paperref{A, đoạn ``Solutions'' cuối mục \lbl{apx:intervention-notation}}
+
+Các trường trong chương này đo được theo thời gian (có thể nhảy, vì lịch dẫn hướng $w(t)$ có thể
+gián đoạn), $C^1$ theo không gian với đạo hàm bị chặn địa phương, và tăng trưởng tuyến tính. Mỗi
+trường chỉ phụ thuộc thời gian qua $\pi(t)=(t,c(t))$, với $c(t)$ gom các hệ số nhân với các trường
+chính xác: $f(x,t)=\tilde f(\pi(t),x)$, trong đó $\tilde f$ và $D_x\tilde f$ liên tục, còn $\pi$ đo
+được và bị chặn địa phương. Bài chỉ ra rằng đây đúng là dạng vế phải trong sách của Sontag
+(\emph{Mathematical Control Theory}, Định nghĩa 2.6.1), nên:
+\begin{itemize}[leftmargin=2em,itemsep=1pt]
+\item \emph{Nghiệm Carathéodory} (hàm liên tục tuyệt đối thỏa phương trình với hầu hết mọi thời
+  gian) tồn tại và duy nhất (Sontag, Định lý 54).
+\item Tăng trưởng tuyến tính cùng bất đẳng thức Grönwall giữ nghiệm trong một tập compact, nên nghiệm
+  kéo dài tới mọi thời gian $<1$ (Sontag, Mệnh đề C.3.6).
+\item Ánh xạ flow $\Phi$ giữa hai thời điểm $<1$ là $C^1$, đạo hàm $D\Phi$ giải phương trình biến
+  phân $\tfrac{d}{dt}D\Phi=D_xf\,D\Phi$ (Sontag, Định lý 1 và Nhận xét 2.8.1). Điều này cũng đúng khi
+  chạy ngược thời gian, nên $\Phi$ là vi phôi $C^1$.
+\item Vì $D_xf$ bị chặn địa phương dọc quỹ đạo, ta có \emph{công thức Liouville} cho định thức
+  Jacobi (Sontag, Bổ đề/Bài tập C.4.1(f)):
+  \begin{equation}
+  J=\det D\Phi=\exp\int\tr D_xf=\exp\int\operatorname{div}_xf .
+  \label{ch02:eq-liouville}
+  \end{equation}
+\end{itemize}
+Khi trường liên tục theo thời gian, nghiệm là nghiệm cổ điển. Phép đổi thời gian $t\mapsto\tau$ trơn
+và tăng trên $(0,1)$, nên mọi điều trên đúng trong cả hai thời gian.
+
+\begin{intuition}[: công thức Liouville]
+Với hệ tuyến tính $\dot\Phi=M(t)\Phi$, ta có $\frac{d}{dt}\det\Phi=\tr M(t)\,\det\Phi$ (công thức
+Jacobi cho đạo hàm định thức), nên $\det\Phi=\exp\int\tr M$. Áp dụng cho phương trình biến phân với
+$M=D_xf$ ta được \eqref{ch02:eq-liouville}. Ý nghĩa hình học: $J$ là tỉ số thể tích của một mẩu nhỏ
+quanh điểm xuất phát sau khi bị flow mang đi; $\operatorname{div}_xf>0$ nghĩa là thể tích nở ra.
+\end{intuition}
+
+\begin{exercise}
+\label{ch02:ex-cov}
+(a) Chứng minh $\|\Cov_{q}(a)\|_{\rm op}\le\tr\Cov_q(a)\le R^2$ (gợi ý: ma trận nửa xác định dương
+có chuẩn toán tử bằng trị riêng lớn nhất, không vượt quá tổng các trị riêng).
+(b) Với $N=2$, $a_{1,2}=\pm1$ trong $\R$, $p=(\tfrac12,\tfrac12)$: chứng minh
+$m_p=\tanh(\beta x)$ và $D_xm_p=\beta\sech^2(\beta x)=\beta\Var_{q_p}(a)$.
+\end{exercise}
+
+% ======================================================================
+\subsection{Khuôn hai bước}
+\label{ch02:sec-template}
+\paperref{A, khung ``Template'' trong mục \lbl{sec:intervention-atomicity} và mục
+\lbl{apx:general-steps}}
+
+\subsubsection{Phát biểu khuôn}
+
+Trong thời gian $\tau=-\log\eps$, mỗi trường ta xét có dạng $\dot x=\bar m-x$, với $\bar m$ là một
+tổ hợp (có thể có dấu) của các kỳ vọng hậu nghiệm trên các nguyên tử. Theo
+Bổ đề~\ref{ch02:lem-basic}(a), divergence của nó là
+\[
+\operatorname{div}_x(\bar m-x)=\tr D_x\bar m-d=\beta\Theta-d,
+\]
+trong đó $\Theta$ là \emph{cùng tổ hợp đó} của các vết hiệp phương sai hậu nghiệm. Ví dụ với
+$\bar m=\sum_kc_km_{p_k}$ thì $\Theta=\sum_kc_k\tr\Cov_{q_{p_k}}(a)$.
+
+\begin{tcolorbox}[colback=gray!4,colframe=black!60,boxrule=0.5pt,arc=2pt,title={Khuôn hai bước
+\textnormal{\small[Bài A, khung ``Template'']}},fonttitle=\bfseries\small]
+Cho $f=\bar m-x$ trong thời gian $\tau$, với $|\bar m|\le\bar M$, tập ứng viên $\cand'$ và vết
+hiệp phương sai hậu nghiệm tổ hợp $\Theta$, sao cho $\operatorname{div}_xf=\beta\Theta-d$.
+\begin{itemize}[leftmargin=2.6em,itemsep=2pt,topsep=3pt]
+\item[(S1)] \emph{Hội tụ} (Bổ đề~\ref{ch02:lem-conv}). Nếu $\bar m$ đo được theo $\tau$, liên tục
+  theo $x$, và mọi điểm tụ của $\bar m(x_n,\tau_n)$ với $x_n\to z$, $\tau_n\to\infty$ nằm trong
+  $\aff\nn(z)$, thì
+  \[
+  \textstyle\int^\infty|\dot x|^2\,d\tau<\infty\;\Longrightarrow\;x(\tau)\to z\in\cand' .
+  \]
+\item[(S2)] \emph{Lưu vực ngoài giá có độ đo không} (Bổ đề~\ref{ch02:lem-volume}). Nếu mọi quỹ đạo hội
+  tụ và $\int^n\operatorname{div}_xf\,d\tau\to+\infty$ dọc mọi quỹ đạo có giới hạn $z\notin A$
+  (chẳng hạn vì $\liminf\Theta>0$ ở đó), thì các điểm xuất phát có giới hạn như vậy tạo thành một
+  tập có độ đo Lebesgue $0$.
+\item[] Nếu cả hai đúng và flow từ thời điểm $0$ tới $\tau_0$ là vi phôi $C^1$, thì $X_1\in A$ hầu
+  chắc chắn dưới mọi nguồn liên tục tuyệt đối.
+\end{itemize}
+\end{tcolorbox}
+
+Bài ghi thêm: trong (S2), điều kiện đúng nếu $\liminf\Theta>0$, hoặc nếu $\Theta\ge0$ và $\Theta$
+bị chặn dưới trên một tập con của mỗi khoảng đơn vị muộn của $\tau$ có độ đo bị chặn dưới (đây là
+cách dùng trong chứng minh hỗn hợp dương). Các can thiệp chỉ khác nhau ở \emph{cách kiểm tra} (S1) và
+(S2) (Bảng~\ref{ch02:tab-template}), và phép ghép là chỗ (S2) thất bại. Với một trường đơn lẻ, tập
+null cũng suy ra được từ các phân phối biên đã biết của flow (Wan và cộng sự, ICML 2025, Định lý 5.3).
+Với hỗn hợp và trường dẫn hướng, phân phối biên \emph{không} biết, và lập luận thể tích không cần
+chúng.
+
+\begin{table}[ht]
+\caption{Các can thiệp chỉ khác nhau ở cách kiểm tra hai bước của khuôn
+\textup{\paperref{A, Bảng \lbl{tab:template}}}. Hai dòng cuối thuộc chương sau.}
+\label{ch02:tab-template}
+\centering\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.17\textwidth}>{\raggedright\arraybackslash}p{0.28\textwidth}>{\raggedright\arraybackslash}p{0.30\textwidth}>{\raggedright\arraybackslash}p{0.16\textwidth}@{}}
+\toprule
+Kết quả & (S1) kiểm bằng & (S2) kiểm bằng & Kết luận\\
+\midrule
+\lbl{thm:posmix} (hỗn hợp dương) & năng lượng log-partition trung bình cộng $\tfrac12\eps R^2$,
+giảm và không âm & $\Theta\ge0$ là vết hiệp phương sai trung bình, bị chặn dưới trên nửa mỗi khoảng
+đơn vị muộn gần giới hạn ngoài giá & nguyên tử h.c.c.\\
+\lbl{thm:twofields} (hai trường) & tích phân từng phần theo $w$ (Bổ đề~\ref{ch02:lem-signedconv});
+entropy tương đối so với một prior dương, như Liu--Zuazua (2026, Bổ đề 5.5) &
+$\Theta=r^2-|m_w|^2+w(1+w)|m_c-m_u|^2+o(1)$, số hạng cuối $\ge0$ khi $w\ge0$ & nguyên tử h.c.c.\\
+\lbl{thm:com\-position} (ba trường) & Bổ đề~\ref{ch02:lem-signedconv} & thất bại:
+$\Theta=F_w'(0)<0$ tại điểm hòa khi $w>w_c$ & trộn với xác suất dương\\
+\lbl{thm:spectral} (phổ) & Bổ đề~\ref{ch02:lem-signedconv} & thay bằng dấu các trị riêng của
+$\Gamma$ tại một profile & lưu vực mở nếu $\Gamma\prec0$, null nếu có trị riêng $>0$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[box/.style={draw,rounded corners,align=center,minimum height=1.1cm,inner sep=5pt,font=\small},>=Stealth]
+\node[box] (a) {động năng hữu hạn\\$\int^\infty|\dot x|^2d\tau<\infty$};
+\node[box,right=1.0cm of a] (b) {hội tụ về một\\ứng viên $z\in\cand'$};
+\node[box,draw=exact,right=1.2cm of b,yshift=0.9cm] (c) {$z\notin A$ và $\int^n\operatorname{div}\to+\infty$\\{\color{exact}lưu vực null $\Rightarrow$ về nguyên tử h.c.c.}};
+\node[box,draw=blend,right=1.2cm of b,yshift=-0.9cm] (d) {$\Theta<0$ tại điểm hòa (ba trường)\\{\color{blend}có thể có lưu vực mở}};
+\draw[->] (a) -- node[above]{\small (S1)} (b);
+\draw[->] (b.east) -- node[above,pos=0.45]{\small (S2)} (c.west);
+\draw[->,dashed] (b.east) -- (d.west);
+\end{tikzpicture}
+\caption{Khuôn hai bước. Chương này kiểm tra nhánh trên cho hỗn hợp dương và hai trường; nhánh dưới
+là nội dung chương sau.}
+\label{ch02:fig-template}
+\end{figure}
+
+\subsubsection{Bước (S1): hội tụ từ động năng hữu hạn}
+
+\begin{intuition}
+Nếu quỹ đạo không hội tụ, nó phải lang thang mãi. Ở xa các ứng viên, vận tốc $|\dot x|=|\bar m-x|$
+bị chặn dưới bởi một hằng số dương (vì $\bar m$ chỉ có thể xấp xỉ $x$ khi $x$ gần một ứng viên). Mỗi
+lần lang thang qua vùng đó tốn một lượng động năng $\int|\dot x|^2$ cố định. Lang thang vô hạn lần
+thì động năng vô hạn. Vậy động năng hữu hạn buộc quỹ đạo cuối cùng ở gần tập ứng viên; vì tập ứng
+viên hữu hạn và tập giới hạn liên thông, quỹ đạo hội tụ về \emph{một} ứng viên.
+\end{intuition}
+
+\begin{lemma}[Hội tụ từ động năng hữu hạn]
+\label{ch02:lem-conv}
+\paperref{A, Bổ đề \lbl{lem:conv}}
+Cho $\bar m(x,\tau)$ đo được theo $\tau$, liên tục theo $x$ và bị chặn bởi $\bar M$, và $x$ giải
+$\dot x=\bar m(x,\tau)-x$ trên $[\tau_0,\infty)$ với $\int_{\tau_0}^\infty|\dot x|^2\,d\tau<\infty$.
+Giả sử khi $x_n\to z$ và $\tau_n\to\infty$, mọi điểm tụ của $\bar m(x_n,\tau_n)$ nằm trong
+$\aff\nn(z)$. Khi đó $x(\tau)$ hội tụ về một điểm của $\cand'$. Nếu thay ``$\aff$'' bằng
+``$\conv$'' trong giả thiết, giới hạn thuộc $\cand$.
+\end{lemma}
+
+\emph{Vai trò của các giả thiết.} Tính bị chặn của $\bar m$ cho quỹ đạo và vận tốc bị chặn (Bước 1);
+tính liên tục theo $x$ và giả thiết điểm tụ là để ``vận tốc nhỏ'' chỉ xảy ra gần $\cand'$ (Bước 2);
+động năng hữu hạn là để loại trừ lang thang (Bước 3). Tính hữu hạn của $\cand'$
+(Bổ đề~\ref{ch02:lem-basic}(d)) dùng ở Bước 3 và Kết luận.
+
+\begin{proof}
+\pfstep{Chuẩn bị.} Đặt
+\[
+X:=\max\{|x(\tau_0)|,\bar M\},\qquad V_{\max}:=X+\bar M ,
+\]
+và gọi $\Omega$ là tập $\omega$-giới hạn của quỹ đạo, tức tập các điểm $z$ sao cho $x(\tau_n)\to z$
+với một dãy $\tau_n\to\infty$.
+
+\pfstep{Bước 1 (vị trí và vận tốc bị chặn: $|x|\le X$, $|\dot x|\le V_{\max}$).}
+Phương trình $\dot x+x=\bar m$ tuyến tính theo $x$ nếu coi $\bar m(x(s),s)$ là một hàm đã biết của
+$s$. Nhân với $e^{\tau}$: $\frac{d}{d\tau}(e^\tau x)=e^\tau\bar m$. Tích phân từ $\tau_0$ tới $\tau$
+(công thức biến thiên hằng số, variation of constants):
+\[
+x(\tau)=e^{-(\tau-\tau_0)}x(\tau_0)+\int_{\tau_0}^\tau e^{-(\tau-s)}\,\bar m(x(s),s)\,ds .
+\]
+Lấy chuẩn, dùng $|\bar m|\le\bar M$ và $\int_{\tau_0}^\tau e^{-(\tau-s)}ds=1-e^{-(\tau-\tau_0)}$:
+\[
+|x(\tau)|\le e^{-(\tau-\tau_0)}|x(\tau_0)|+\bigl(1-e^{-(\tau-\tau_0)}\bigr)\bar M .
+\]
+Vế phải là tổ hợp lồi của $|x(\tau_0)|$ và $\bar M$, nên $|x(\tau)|\le X$. Suy ra
+$|\dot x|\le|\bar m|+|x|\le\bar M+X=V_{\max}$.
+
+\pfstep{Bước 2 (vận tốc bị chặn dưới khi xa các ứng viên).}
+Cho $K$ là một tập compact rời $\cand'$. Ta khẳng định
+\[
+\exists\,\eta_K>0,\ \tau_K:\qquad |\bar m(x,\tau)-x|\ge\eta_K\quad\forall\,x\in K,\ \tau\ge\tau_K .
+\]
+Giả sử ngược lại. Khi đó với mỗi $n$ có $x_n\in K$ và $\tau_n\ge n$ với
+$|\bar m(x_n,\tau_n)-x_n|<1/n$. Vì $K$ compact, lấy dãy con để $x_n\to z\in K$. Khi đó
+$\bar m(x_n,\tau_n)=x_n+(\bar m(x_n,\tau_n)-x_n)\to z$, tức $z$ là một điểm tụ của
+$\bar m(x_n,\tau_n)$. Giả thiết cho $z\in\aff\nn(z)$, nghĩa là $z\in\cand'$, mâu thuẫn với
+$K\cap\cand'=\emptyset$.
+
+\pfstep{Bước 3 ($\Omega\subseteq\cand'$).}
+$\Omega=\bigcap_{T}\overline{\{x(\tau):\tau\ge T\}}$ là giao của một họ lồng nhau các tập compact
+(bị chặn theo Bước 1), liên thông (ảnh liên tục của khoảng $[T,\infty)$ rồi lấy bao đóng), khác
+rỗng. Giao lồng nhau của các tập compact liên thông khác rỗng thì khác rỗng, compact và liên thông.
+Giả sử có $z\in\Omega\setminus\cand'$. Vì $\cand'$ hữu hạn, chọn được $r>0$ sao cho
+$K=\overline{B_r(z)}$ rời $\cand'$. Hai khả năng:
+\begin{itemize}
+\item Nếu $x$ cuối cùng ở hẳn trong $K$ (từ một thời điểm nào đó trở đi), thì theo Bước 2,
+  $|\dot x|=|\bar m-x|\ge\eta_K$ với hầu hết mọi thời điểm muộn, và
+  $\int|\dot x|^2\,d\tau\ge\int\eta_K^2\,d\tau=\infty$.
+\item Ngược lại, vì $z\in\Omega$, quỹ đạo đi vào $B_{r/2}(z)$ rồi rời khỏi $K$ ở những thời điểm
+  muộn tùy ý. Mỗi lần đi như vậy (từ khoảng cách $<r/2$ tới khoảng cách $>r$ so với $z$) phải đi một
+  quãng ít nhất $r/2$ trong $K$, với tốc độ không quá $V_{\max}$, nên mất thời gian ít nhất
+  $r/(2V_{\max})$ trong $K$. Sau $\tau_K$, mỗi lần như vậy tốn động năng ít nhất
+  $\eta_K^2\cdot r/(2V_{\max})$; vô hạn lần đi rời nhau lại cho động năng vô hạn.
+\end{itemize}
+Cả hai trường hợp đều mâu thuẫn với giả thiết động năng hữu hạn, nên $\Omega\subseteq\cand'$.
+
+\pfstep{Kết luận.}
+$\Omega$ là một tập con liên thông khác rỗng của tập hữu hạn $\cand'$, nên là một điểm $\{z\}$. Một
+quỹ đạo bị chặn có tập $\omega$-giới hạn là một điểm thì hội tụ về điểm đó (nếu không, có dãy
+$x(\tau_n)$ ở xa $z$ một khoảng cố định, và theo tính compact nó có điểm tụ khác $z$ trong $\Omega$).
+Lập luận y hệt với $\cand$ thay cho $\cand'$ chứng minh khẳng định cuối.
+\end{proof}
+
+\subsubsection{Bước (S2): nở thể tích làm lưu vực ngoài giá có độ đo không}
+
+\begin{intuition}
+Gần một ứng viên $z\notin A$ mà $\Theta$ dương, $\operatorname{div}f=\beta\Theta-d\approx\beta\Theta$
+rất lớn (vì $\beta\to\infty$): flow \emph{nở} thể tích theo cấp số mũ. Nếu tập $E$ các điểm xuất phát
+đi về $z$ có thể tích dương, thì ảnh $\Phi_n(E)$ có thể tích dần tới vô cùng. Nhưng mọi quỹ đạo nằm
+trong một quả cầu cố định. Mâu thuẫn. Nói cách khác: một điểm cân bằng ``đẩy ra'' theo mọi hướng
+(tính trung bình) không thể hút một tập có thể tích dương.
+\end{intuition}
+
+\begin{lemma}[Nở thể tích làm lưu vực ngoài giá có độ đo không]
+\label{ch02:lem-volume}
+\paperref{A, Bổ đề \lbl{lem:volume}}
+Cho $f=\bar m-x$ là một trường trên $\R^d\times[\tau_0,\infty)$ như trong đoạn về nghiệm ở trên,
+với $|\bar m|\le\bar M$, dọc theo đó mọi quỹ đạo hội tụ. Giả sử dọc mọi quỹ đạo có giới hạn không
+phải nguyên tử,
+\begin{equation}
+\int_{\tau_0}^n\operatorname{div}_xf(x(s),s)\,ds\longrightarrow+\infty\qquad(n\to\infty).
+\label{ch02:eq-divinfinity}
+\end{equation}
+Khi đó các điểm xuất phát tại thời điểm $\tau_0$ có giới hạn không phải nguyên tử tạo thành một tập
+có độ đo Lebesgue $0$. Nếu flow từ thời điểm $0$ tới $\tau_0$ là vi phôi $C^1$, điều tương tự đúng ở
+thời điểm $0$, và dưới mọi nguồn liên tục tuyệt đối, điểm cuối là một nguyên tử hầu chắc chắn, với
+phân phối điểm cuối $\sum_j\tilde q_j\delta_{a_j}$ cho một vector xác suất $\tilde q$ nào đó.
+\end{lemma}
+
+\emph{Vai trò của các giả thiết.} Tính bị chặn của $\bar m$ giữ mọi ảnh $\Phi_n(K_0)$ trong một quả
+cầu cố định (thể tích hữu hạn). Điều kiện \eqref{ch02:eq-divinfinity} cho Jacobian nổ. Tính vi phôi
+của flow (đoạn về nghiệm) cho công thức đổi biến và chuyển tập null về thời điểm $0$. Bổ đề \emph{không}
+nói gì về các quỹ đạo có giới hạn là nguyên tử (ở đó $\Theta\to0$ và thể tích co lại, đúng như mong
+đợi của một điểm hút).
+
+\begin{proof}
+\pfstep{Chuẩn bị.} Gọi $\Phi_\tau$ là ánh xạ flow từ $\tau_0$ tới $\tau$ và
+$J_\tau=\det D\Phi_\tau>0$ (dương vì $\Phi_\tau$ là vi phôi nối với đồng nhất, hoặc trực tiếp từ
+\eqref{ch02:eq-liouville}). Cố định một quả cầu $K_0=B_L$ và gọi $E\subseteq K_0$ là tập các điểm
+xuất phát $\xi$ mà quỹ đạo có giới hạn ngoài giá (không phải nguyên tử).
+
+\pfstep{Bước 1 ($J_n\to\infty$ trên $E$).}
+Theo công thức Liouville \eqref{ch02:eq-liouville},
+\[
+J_n(\xi)=\exp\Bigl(\int_{\tau_0}^n\operatorname{div}_xf\bigl(\Phi_s(\xi),s\bigr)\,ds\Bigr),
+\]
+nên \eqref{ch02:eq-divinfinity} cho $J_n(\xi)\to\infty$ tại mọi $\xi\in E$.
+
+\pfstep{Bước 2 ($\operatorname{Leb}(E)=0$).}
+$E$ là tập Borel: ánh xạ giới hạn $\xi\mapsto\lim_n\Phi_n(\xi)$ là giới hạn điểm của các ánh xạ
+liên tục $\Phi_n$, nên đo được Borel, và $E$ là nghịch ảnh của phần bù của tập đóng $A$, giao với
+$K_0$. Như Bước 1 trong chứng minh Bổ đề~\ref{ch02:lem-conv}, $|\Phi_n(\xi)|\le\max\{|\xi|,\bar M\}$,
+nên mọi $\Phi_n(K_0)$ nằm trong quả cầu $B$ bán kính $\max\{L,\bar M\}$. Công thức đổi biến cho
+ánh xạ $C^1$ đơn ánh $\Phi_n$ cho $\int_EJ_n\,d\xi=\operatorname{Leb}(\Phi_n(E))$. Bổ đề Fatou
+($\int\liminf\le\liminf\int$ cho hàm không âm) cho
+\begin{align*}
+\int_E\liminf_{n\to\infty}J_n\,d\xi
+\ \le\ \liminf_{n\to\infty}\int_EJ_n\,d\xi
+\ =\ \liminf_{n\to\infty}\operatorname{Leb}\bigl(\Phi_n(E)\bigr)
+\ \le\ \operatorname{Leb}(B)\ <\ \infty .
+\end{align*}
+Theo Bước 1, hàm dưới dấu tích phân bên trái bằng $+\infty$ trên $E$. Một hàm bằng $+\infty$ trên $E$
+có tích phân hữu hạn chỉ khi $\operatorname{Leb}(E)=0$. Cho $L\to\infty$ (hợp đếm được các tập null là
+null) được khẳng định tại thời điểm $\tau_0$.
+
+\pfstep{Bước 3 (thời điểm $0$ và phân phối điểm cuối).}
+Vi phôi $C^1$ biến tập null thành tập null (nó Lipschitz địa phương), nên nghịch ảnh dưới flow từ
+$0$ tới $\tau_0$ của tập null ở Bước 2 là null; điều này chuyển khẳng định về thời điểm $0$. Dưới một
+nguồn liên tục tuyệt đối, tập null có xác suất $0$, nên giới hạn $X_1$ của quỹ đạo thuộc $A$ hầu chắc
+chắn. $X_1$ là một hàm đo được của điểm xuất phát, và $x_t\to X_1$ theo từng điểm, nên định lý hội tụ
+trội (dominated convergence; $\varphi$ bị chặn) cho
+\[
+\E\varphi(x_t)\to\E\varphi(X_1)\qquad\text{với mọi }\varphi\text{ liên tục bị chặn} .
+\]
+
+\pfstep{Kết luận.}
+Bước 2 chứng minh khẳng định tại $\tau_0$; Bước 3 cho nó tại thời điểm $0$, và các phân phối biên
+hội tụ yếu tới $\law(X_1)=\sum_j\tilde q_j\delta_{a_j}$, với $\tilde q_j=\Prob(X_1=a_j)$.
+\end{proof}
+
+\begin{remark}
+Bổ đề không xác định trọng số $\tilde q$. Với một trường đơn $v_p$ thì $\tilde q=p$ (chương trước,
+qua coupling), nhưng với hỗn hợp hay dẫn hướng thì bài không đồng nhất $\tilde q$.
+\end{remark}
+
+\begin{exercise}
+\label{ch02:ex-template}
+(a) Trong Bổ đề~\ref{ch02:lem-conv}, vì sao cần $\cand'$ hữu hạn ở bước Kết luận? Tìm một ví dụ
+(không liên quan tới bài) về quỹ đạo bị chặn có động năng hữu hạn nhưng không hội tụ, khi tập điểm
+dừng là một đường tròn. \emph{Gợi ý:} $\dot\theta=1/(1+\tau)$ trên đường tròn đơn vị.
+(b) Trong Bổ đề~\ref{ch02:lem-volume}, xét $d=1$, $f=\beta(\tau)x$ gần $z=0$. Kiểm tra trực tiếp
+rằng chỉ điểm xuất phát $0$ đi về $0$.
+\end{exercise}
+
+% ======================================================================
+\subsection{Hỗn hợp trường dương giữ nguyên tử}
+\label{ch02:sec-posmix}
+\paperref{A, mục \lbl{sec:posmix}; chứng minh ở \lbl{apx:pf-posmix}}
+
+\subsubsection{Động cơ và phát biểu}
+
+Một mạng không phân giải được nhãn chính xác sẽ, một cách thô, lấy trung bình trường trên các nhãn
+lân cận. Mô hình hóa điều này: thay $\vstar(\cdot,\cdot,y)$ bằng $\int\vstar(\cdot,\cdot,y-u)\,\varphi(du)$
+với một độ đo xác suất $\varphi$. Vì $\vstar(\cdot,\cdot,y')=v_{p^{(h)}(y')}$, đây là một trung bình
+của các trường theo prior, với prior chạy trên $\Ppos$. Tổng quát hơn, xét mọi trung bình như vậy.
+
+\begin{intuition}
+Mỗi trường $v_p$ đơn lẻ đưa nguồn về các nguyên tử. Lấy trung bình với hệ số không âm, hai cơ chế
+vẫn còn: (i) flow vẫn là gradient flow của một ``năng lượng'' giảm dần (nên hội tụ), và (ii) gần một
+điểm hòa, mỗi hậu nghiệm $q_p$ còn trải trên ít nhất hai nguyên tử (vì prior dương), nên mỗi vết hiệp
+phương sai dương, và trung bình của các số dương vẫn dương: thể tích nở. Không có số hạng âm nào có
+thể triệt tiêu chúng.
+\end{intuition}
+
+\begin{theorem}[Hỗn hợp dương giữ nguyên tử]
+\label{ch02:thm-posmix}
+\paperref{A, Định lý \lbl{thm:posmix}}
+\emph{Bối cảnh.} Cho $\Pi$ là một độ đo xác suất trên $\Ppos$ và
+\begin{equation}
+v_\Pi(x,t)=\int v_p(x,t)\,\Pi(dp).
+\label{ch02:eq-mixture}
+\end{equation}
+\emph{Kết luận.} Flow của $v_\Pi$ đặt chỉnh (well posed) trên $[0,1)$, và:
+\begin{enumerate}[label=(\alph*),leftmargin=2em]
+\item mọi quỹ đạo hội tụ về một điểm của $\cand$;
+\item các điểm xuất phát có giới hạn không phải nguyên tử tạo thành một tập có độ đo Lebesgue $0$;
+\item dưới mọi phân phối nguồn liên tục tuyệt đối, đặc biệt là $\pi_0$, điểm cuối là một nguyên tử
+  huấn luyện hầu chắc chắn, và phân phối điểm cuối là $\sum_j\tilde q_j\delta_{a_j}$ với một vector
+  xác suất $\tilde q$ nào đó.
+\end{enumerate}
+\emph{Đặc biệt:}
+\begin{enumerate}[label=(\alph*),leftmargin=2em,resume]
+\item \emph{(Trung bình nhãn, label averaging.)} Cho $h>0$, $\varphi$ là độ đo xác suất trên $\R^k$
+  và $v_\varphi(x,t,y)=\int\vstar(x,t,y-u)\,\varphi(du)$. Khi đó
+  \begin{equation}
+  v_\varphi=\sum_iq^\varphi_i(x,t,y)\,\frac{a_i-x}{\eps},\quad
+  q^\varphi_i\ge0,\ \sum_iq^\varphi_i=1,\
+  q^\varphi_i(x,0,y)=q_i(y):=\int p_i^{(h)}(y-u)\,\varphi(du).
+  \label{ch02:eq-label-average}
+  \end{equation}
+  Mọi quỹ đạo của $v_\varphi$ hội tụ về một điểm $z\in\conv\nn(z)$. Với mọi nguồn liên tục tuyệt
+  đối, kể cả $\pi_0$, giới hạn là một nguyên tử huấn luyện hầu chắc chắn. Do đó phân phối điểm cuối
+  là $\sum_i\tilde q_i(y)\delta_{a_i}$ với các trọng số xác suất $\tilde q(y)$ nào đó.
+\item \emph{(Dẫn hướng âm, negative guidance.)} Cho $h>0$ và $-1\le w<0$, và gộp các nguyên tử trùng
+  nhau. Khi đó trường dẫn hướng $v_w=(1+w)\vstar-wv_{\mathrm{unc}}^\star$ bằng $v_\Pi$ với
+  $\Pi=(1+w)\delta_{p^{(h)}(y)}+|w|\delta_{p^{\mathrm{unc}}}$, nên (a)--(c) đúng cho $v_w$. Kết hợp
+  với Định lý~\ref{ch02:thm-twofields}(a), mọi $w\ge-1$ cố định cho điểm cuối là nguyên tử hầu chắc
+  chắn khi $h>0$.
+\end{enumerate}
+\end{theorem}
+
+\paragraph{Đọc phát biểu.} $\Pi$ là độ đo xác suất \emph{tùy ý} trên $\Ppos$, có thể gán khối lượng cho
+các prior rất gần biên đơn hình, nên chứng minh phải tránh mọi chặn phụ thuộc $\min_jp_j$ (Bước 2 dưới).
+Trong (d) không có điều kiện mômen nào lên $\varphi$, và trọng số điểm cuối $\tilde q$ \emph{không} được
+đồng nhất; $q_i(y)$ trong \eqref{ch02:eq-label-average} chỉ là trọng số lúc $t=0$. Trong (e), với
+$-1\le w<0$ hai hệ số $1+w$ và $|w|$ không âm, tổng bằng $1$, nên dẫn hướng âm là một hỗn hợp dương. Tính
+dương của prior là cần thiết (xem \eqref{ch02:eq-hard-average} dưới).
+
+\paragraph{Hỗn hợp trường không phải trường của prior hỗn hợp.}
+\paperref{A, đoạn sau Định lý \lbl{thm:posmix}}
+Trường $v_\Pi$ là hỗn hợp của các trường đánh chỉ số bởi prior, \emph{không} phải trường của một prior
+hỗn hợp: nói chung $\int v_p\,\Pi(dp)\neq v_{\int p\,\Pi(dp)}$, vì trọng số hậu nghiệm $q_{p,j}$ không
+tuyến tính theo $p$ (tham số $p$ có mặt cả ở tử lẫn mẫu của \eqref{ch02:eq-weights}). Bài ghi rằng phần
+thực nghiệm của bài thấy hai thứ này cho phân bổ nguyên tử khác nhau. Trung bình nhãn, phần (d), là
+trường hợp $\Pi$ là phân phối của $p^{(h)}(y-U)$ với $U\sim\varphi$.
+
+\begin{addednote}[: một ví dụ số 1 chiều]
+$d=1$, $a_1=1$, $a_2=-1$, $\Pi=\tfrac12\delta_{(0.9,0.1)}+\tfrac12\delta_{(0.5,0.5)}$, nên prior hỗn
+hợp là $\bar p=\int p\,\Pi(dp)=(0.7,0.3)$. Tại $(x,t)=(0.3,0.5)$: $m_\Pi\approx0.7361$ còn
+$m_{\bar p}\approx0.7713$, nên $v_\Pi\ne v_{\bar p}$. Trong 1 chiều flow bảo toàn thứ tự (do tính duy
+nhất nghiệm), nên có một ngưỡng $x^*$: xuất phát trên ngưỡng thì về $a_1$, dưới thì về $a_2$. Tích
+phân số (scipy, Radau trong thời gian $\tau$) cho: với $v_{\bar p}$, $x^*\approx-0.5244$ và
+$\Prob_{\pi_0}(X_1=a_1)\approx0.7000$, khớp với kết quả của chương trước (điểm cuối của $v_p$ có phân
+phối $p$); với $v_\Pi$, $x^*\approx-0.5927$ và $\Prob_{\pi_0}(X_1=a_1)\approx0.723$. Hai phân phối
+điểm cuối khác nhau, cả hai đều trên nguyên tử.
+\end{addednote}
+
+\paragraph{Vì sao cần prior dương: trung bình các trường cứng.}
+Theo trường hợp điều kiện cứng của chương trước, trường cứng tại $y^i$ là $(a_i-x)/\eps$. Do đó với
+các trọng số cố định $\lambda_i\ge0$ có tổng bằng một,
+\begin{equation}
+\sum_i\lambda_iv_{e_i}=\sum_i\lambda_i\frac{a_i-x}{\eps}=\frac{z-x}{\eps},\qquad z=\sum_i\lambda_ia_i .
+\label{ch02:eq-hard-average}
+\end{equation}
+Đây là trường cứng ``nhắm vào $z$''; như chương trước, nghiệm là $x_t=\eps x_0+tz\to z$. Flow của nó
+gửi \emph{mọi} nguồn về $z$ (bài dẫn Dasgupta và cộng sự 2026, mục 3.2), trong mọi hình học của các
+nguyên tử, và $z$ là một ví dụ huấn luyện chỉ khi chỉ một $\lambda_i$ khác không. Vậy dưới điều kiện
+cứng, trung bình của hai trường \emph{đã} trộn. Đây là lý do các kết quả về dẫn hướng và về ba trường
+trở lên giả thiết prior dương ngặt.
+\begin{addednote}[: chỗ chứng minh hỏng khi prior không dương]
+Trong Bước 5 của chứng minh dưới, với $p=e_i$ thì $Q_p(r)=e_i$ với mọi $r$ có $r_i>0$, nên vết hiệp
+phương sai bằng $0$ cả ở những $r$ không phải đỉnh: chặn dưới $\kappa_\delta>0$ mất, và (S2) không còn
+được kiểm tra. Đây là nhận xét của người soạn, không có trong bài.
+\end{addednote}
+
+Dưới điều kiện cứng, phép hội (conjunction) các nhãn định danh còn gửi mọi nguồn về một điểm với mọi $w\ge0$ (Định lý \lbl{thm:hardconj}, một chương sau). Tập null trong Định lý~\ref{ch02:thm-posmix}(b) không bỏ được, và không
+nhất thiết nhỏ về chiều: với hai nguyên tử nó là một siêu phẳng (Ví dụ~\ref{ch02:ex-hyperplane}).
+
+\subsubsection{Chứng minh (a)--(c)}
+
+\paragraph{Tổng quan.} \paperref{A, ``Proof overview'' trong \lbl{apx:pf-posmix}}
+Kiểm tra hai giả thiết của khuôn: năng lượng $W=\tfrac12|x|^2-F+\tfrac12\eps R^2$ xây từ hàm
+log-partition trung bình $F$ cho động năng hữu hạn (Bổ đề~\ref{ch02:lem-conv}), và
+$\operatorname{div}_xf=\beta V-d$ với $V$ bị chặn dưới gần các giới hạn ngoài giá
+(Bổ đề~\ref{ch02:lem-volume}).
+
+\begin{proof}[Chứng minh Định lý~\ref{ch02:thm-posmix}(a)--(c)]
+\pfstep{Chuẩn bị.} Đặt
+\[
+m_\Pi=\int m_p\,\Pi(dp),\qquad v_\Pi=\frac{m_\Pi-x}{\eps},\qquad |m_\Pi|\le R
+\]
+(vì mỗi $m_p$ là tổ hợp lồi của các $a_j$, nên $|m_p|\le R$). Đặt thêm
+\[
+F(x,\tau)=\int H_p\bigl(x,t(\tau),\alpha(\tau)\bigr)\,\Pi(dp),\qquad
+W=\tfrac12|x|^2-F+\tfrac12\eps R^2 .
+\]
+
+\pfstep{Bước 1 (đặt chỉnh: $v_\Pi$ Lipschitz toàn cục theo $x$ trên $\R^d\times[0,T]$ với mọi $T<1$).}
+Hàm dưới dấu tích phân $m_p(x,t)$ liên tục theo $(p,x,t)$ và bị chặn bởi $R$. Theo
+Bổ đề~\ref{ch02:lem-basic}(a), đạo hàm theo $x$ của nó là $\beta\Cov_{q_p}(a)$, liên tục và bị chặn
+bởi $\beta R^2$ theo chuẩn toán tử, \emph{đều theo $p$} (Bài tập~\ref{ch02:ex-cov}(a)). Theo định lý hội
+tụ trội (cho phép đổi đạo hàm và tích phân), $v_\Pi$ và
+\[
+D_xv_\Pi=\frac{1}{\eps}\Bigl(\int\beta\Cov_{q_p}(a)\,\Pi(dp)-I_d\Bigr),\qquad
+\|D_xv_\Pi\|_{\rm op}\le\frac{\beta_TR^2+1}{1-T}\quad\text{trên }\R^d\times[0,T],
+\]
+với $\beta_T=T/(1-T)^2$ là giá trị của $\beta$ tại $t=T$ ($\beta$ tăng theo $t$, $1/\eps\le1/(1-T)$),
+đều liên tục. Vậy $v_\Pi$ Lipschitz toàn cục theo $x$ trên $\R^d\times[0,T]$ với mọi $T<1$. Theo
+Picard--Lindelöf, quỹ đạo tồn tại và duy nhất trên $[0,1)$, và các ánh xạ flow là vi phôi $C^1$. Cố
+định $t_0>0$ và làm việc trong thời gian $\tau\ge\tau_0=-\log(1-t_0)$, trong đó $\dot x=m_\Pi-x$.
+
+\pfstep{Bước 2 ($W$ giảm: $\dot W\le-|\dot x|^2$).}
+Theo Bổ đề~\ref{ch02:lem-basic}(a,b), các đạo hàm của $H_p$ bị chặn đều theo $p$ trên các tập con
+compact của $\R^d\times(0,1)\times(0,\infty)$. Cụ thể: $|\nabla_xH_p|=|m_p|\le R$,
+$|\partial_tH_p|\le R^2/2$, và với $\partial_\alpha H_p$ ta dùng \emph{chặn KL thứ nhất}
+$(\max_jb_j-\min_jb_j)/\alpha$, không chứa $\min_jp_j$. Điều này quan trọng vì $\Pi$ có thể gán khối
+lượng cho các prior gần biên đơn hình, nơi $\log(1/\min_jp_j)$ không bị chặn. Do đó $F$ là $C^1$,
+các đạo hàm của nó là tích phân các đạo hàm của $H_p$ (hội tụ trội), và đặc biệt $\nabla_xF=m_\Pi$.
+
+Dọc một quỹ đạo, theo quy tắc dây chuyền (nhớ $F$ phụ thuộc $\tau$ qua $x(\tau)$, $t(\tau)$,
+$\alpha(\tau)$):
+\[
+\dot W=x\cdot\dot x-\nabla_xF\cdot\dot x-\dot t\,\partial_tF-\dot\alpha\,\partial_\alpha F+\tfrac12\dot\eps R^2 .
+\]
+Thay $\nabla_xF=m_\Pi$, $\dot t=\eps$, $\dot\eps=-\eps$ và $x-m_\Pi=-\dot x$:
+\begin{align*}
+\dot W
+&=(x-m_\Pi)\cdot\dot x-\eps\,\partial_tF-\dot\alpha\,\partial_\alpha F-\tfrac12\eps R^2\\
+&=-|\dot x|^2+\dot\alpha\int D_{\rm KL}(q_p\Vert p)\,\Pi(dp)
++\frac\eps2\Bigl(\int\sum_jq_{p,j}|a_j|^2\,\Pi(dp)-R^2\Bigr)\\
+&\le-|\dot x|^2 ,
+\end{align*}
+trong đó dòng thứ hai chèn $\partial_tH_p=-\tfrac12\sum_jq_{p,j}|a_j|^2$ và
+$\partial_\alpha H_p=-D_{\rm KL}(q_p\Vert p)$ từ Bổ đề~\ref{ch02:lem-basic}(a) (nên
+$-\eps\partial_tF=\tfrac\eps2\int\sum_jq_{p,j}|a_j|^2\,d\Pi$ và
+$-\dot\alpha\partial_\alpha F=\dot\alpha\int D_{\rm KL}\,d\Pi$). Bất đẳng thức cuối dùng ba điều:
+$\dot\alpha<0$ và $D_{\rm KL}\ge0$ nên số hạng thứ hai $\le0$; $|a_j|\le R$ nên
+$\sum_jq_{p,j}|a_j|^2\le R^2$ và số hạng thứ ba $\le0$.
+
+\pfstep{Bước 3 ($W\ge0$, nên động năng hữu hạn).}
+Vì $H_p\le\max_jb_j$ với mọi $p$ (chặn không phụ thuộc $p$), cũng có $F\le\max_jb_j$, nên
+$-F\ge-\max_jb_j=\min_j(-b_j)$ và
+\begin{align*}
+W&\ge\min_j\Bigl\{\tfrac12|x|^2-x\cdot a_j+\tfrac t2|a_j|^2+\tfrac\eps2R^2\Bigr\}\\
+&=\min_j\Bigl\{\tfrac12|x-a_j|^2-\tfrac{\eps}2|a_j|^2+\tfrac\eps2R^2\Bigr\}
+=\min_j\Bigl\{\tfrac12|x-a_j|^2+\tfrac\eps2\bigl(R^2-|a_j|^2\bigr)\Bigr\}\ \ge\ 0 .
+\end{align*}
+(Dòng thứ hai: $\tfrac12|x|^2-x\cdot a_j+\tfrac t2|a_j|^2=\tfrac12|x-a_j|^2-\tfrac12|a_j|^2+\tfrac t2|a_j|^2$
+và $-\tfrac12+\tfrac t2=-\tfrac\eps2$.) Đây là lý do thêm $\tfrac12\eps R^2$ vào $W$. Tích phân
+$\dot W\le-|\dot x|^2$ trên $[\tau_0,T]$:
+$\int_{\tau_0}^T|\dot x|^2\,d\tau\le W(\tau_0)-W(T)\le W(\tau_0)$. Cho $T\to\infty$:
+\[
+\int_{\tau_0}^\infty|\dot x|^2\,d\tau\le W(\tau_0)<\infty .
+\]
+
+\pfstep{Bước 4 (mọi quỹ đạo hội tụ về một điểm của $\cand$).}
+Cho $x_n\to z$ và $\tau_n\to\infty$. Theo Bổ đề~\ref{ch02:lem-basic}(c), $q_{p,j}(x_n,t_n)\to0$ với
+mỗi $p$ và mỗi $a_j\notin\nn(z)$; vì $0\le q_{p,j}\le1$, định lý hội tụ trội theo $\Pi$ cho
+$\int q_{p,j}\,d\Pi\to0$. Viết
+\[
+m_\Pi(x_n,t_n)=\sum_j\Bigl(\int q_{p,j}\,d\Pi\Bigr)a_j .
+\]
+Các hệ số $\int q_{p,j}\,d\Pi$ không âm, tổng bằng $1$, và phần trên các nguyên tử ngoài $\nn(z)$
+tiến về $0$. Vậy mọi điểm tụ của $m_\Pi(x_n,t_n)$ là tổ hợp lồi của $\nn(z)$, tức nằm trong
+$\conv\nn(z)$. Cùng với Bước 3, Bổ đề~\ref{ch02:lem-conv} (dạng ``$\conv$'') cho mọi quỹ đạo hội tụ về
+một điểm của $\cand$; đó là (a).
+
+\pfstep{Bước 5 ($\operatorname{div}_xf=\beta V-d$, với $V$ bị chặn dưới khi $m_\Pi$ xa các nguyên tử).}
+Ý tưởng: tách sự phụ thuộc vào $(x,t)$ của mọi $q_p$ qua \emph{một} vector chung $r$ (trọng số với
+prior đều), rồi dùng tính compact của đơn hình. Với $r$ trong đơn hình đóng và $p\in\Ppos$, đặt
+$Q_{p,j}(r)=p_jr_j/\sum_\ell p_\ell r_\ell$ (mẫu dương vì $p_\ell>0$ và $\sum r_\ell=1$), và
+\[
+M(r)=\int\sum_jQ_{p,j}(r)\,a_j\,\Pi(dp),\qquad V(r)=\int\tr\Cov_{Q_p(r)}(a)\,\Pi(dp).
+\]
+Theo hội tụ trội, $M$ và $V$ liên tục trên đơn hình đóng. Vì $p_j>0$, $Q_p(r)$ có cùng giá với $r$
+($Q_{p,j}(r)>0\iff r_j>0$). Hơn nữa
+\[
+\tr\Cov_Q(a)=\sum_jQ_j\Bigl|a_j-\sum_\ell Q_\ell a_\ell\Bigr|^2
+\]
+bằng $0$ đúng khi $a_J$ hằng $Q$-h.c.c., tức (vì các nguyên tử phân biệt) đúng khi $Q$ là một đỉnh
+$e_j$. Do đó: nếu $r$ không là đỉnh thì mọi $Q_p(r)$ không là đỉnh, nên mọi vết dương và $V(r)>0$;
+nếu $r=e_j$ thì $V(r)=0$. Vậy $V(r)=0$ đúng tại các đỉnh. Với $\delta>0$, tập compact
+\[
+K_\delta=\{r:\dist(M(r),A)\ge\delta\}
+\]
+(đóng trong đơn hình compact, vì $M$ liên tục) không chứa đỉnh nào, vì $M(e_j)=a_j$. Hàm liên tục
+$V>0$ trên compact $K_\delta$ đạt cực tiểu dương: $\kappa_\delta:=\min_{K_\delta}V>0$ khi
+$K_\delta\neq\emptyset$. Đặt
+\[
+r_j(x,t)=\frac{e^{\beta b_j}}{\sum_\ell e^{\beta b_\ell}} .
+\]
+Chia tử và mẫu của \eqref{ch02:eq-weights} cho $\sum_\ell e^{\beta b_\ell}$ ta được
+$q_{p,j}=Q_{p,j}(r)$, và do đó $m_\Pi=M(r)$. Bổ đề~\ref{ch02:lem-basic}(a) (đổi đạo hàm và tích phân
+như Bước 1) cho, với $f=m_\Pi-x$,
+\[
+\operatorname{div}_xf=\tr D_xm_\Pi-d=\beta\int\tr\Cov_{q_p}(a)\,\Pi(dp)-d=\beta\,V(r(x,t))-d .
+\]
+
+\pfstep{Bước 6 (\eqref{ch02:eq-divinfinity} đúng dọc mọi quỹ đạo có giới hạn ngoài giá).}
+Xét một quỹ đạo có giới hạn $z\notin A$ và đặt $r_0=\dist(z,A)>0$; từ một lúc nào đó
+$|x-z|\le r_0/4$. Gọi một thời điểm là \emph{tốt} nếu $|\dot x|\le r_0/4$. Vì $m_\Pi=x+\dot x$, tại một
+thời điểm tốt muộn,
+\[
+|m_\Pi-z|\le|\dot x|+|x-z|\le r_0/2\ \Rightarrow\ \dist(m_\Pi,A)\ge\dist(z,A)-|m_\Pi-z|\ge r_0/2\ \Rightarrow\
+V\ge\kappa_{r_0/2}
+\]
+(bước cuối: $r(x,t)\in K_{r_0/2}$, nên tập này khác rỗng và $V(r)\ge\kappa_{r_0/2}$). Theo bất đẳng
+thức Chebyshev (Markov cho $|\dot x|^2$), các thời điểm không tốt trong $[n-1,n]$ có độ đo nhiều nhất
+\[
+\operatorname{Leb}\{\tau\in[n-1,n]:|\dot x|^2>r_0^2/16\}\le16r_0^{-2}\int_{n-1}^\infty|\dot x|^2\,d\tau\to0
+\]
+(đuôi của tích phân hội tụ). Vậy tập các thời điểm tốt $G_n\subseteq[n-1,n]$ có độ đo ít nhất $\tfrac12$
+với $n$ lớn. Vì $V\ge0$ và $\beta$ tăng (nên $\beta\ge\beta(n-1)$ trên $[n-1,n]$),
+\begin{align*}
+\int_{\tau_0}^n\operatorname{div}_xf\,d\tau
+&=\int_{\tau_0}^n\beta V\,d\tau-d(n-\tau_0)
+\ \ge\ \int_{G_n}\beta V\,d\tau-d(n-\tau_0)\\
+&\ge\ \tfrac12\kappa_{r_0/2}\,\beta(n-1)-d(n-\tau_0),
+\end{align*}
+và vế phải tiến tới $+\infty$ vì $\beta(n-1)=e^{2(n-1)}-e^{n-1}$ tăng theo cấp số mũ còn
+$d(n-\tau_0)$ chỉ tăng tuyến tính.
+
+\pfstep{Kết luận.}
+Bước 4 là (a). Bước 1, 4 và 6 kiểm tra các giả thiết của Bổ đề~\ref{ch02:lem-volume} (đặt chỉnh và vi
+phôi, mọi quỹ đạo hội tụ, $|m_\Pi|\le R$, và \eqref{ch02:eq-divinfinity}), bổ đề đó cho (b) và (c).
+\end{proof}
+
+
+\subsubsection{Chứng minh (d): trung bình nhãn}
+\paperref{A, \lbl{apx:pf-filtered}}
+
+\begin{proof}[Chứng minh Định lý~\ref{ch02:thm-posmix}(d)]
+\pfstep{Bước 1 (trường lọc là một trung bình nhãn với trọng số $q^\varphi_i$).}
+Theo công thức trường nhãn nhòe của chương trước và định lý Fubini cho tổng hữu hạn,
+\[
+v_\varphi(x,t,y)=\int\sum_iq^{(h)}_i(x,t,y-u)\,\frac{a_i-x}{\eps}\,\varphi(du)
+=\sum_iq^\varphi_i(x,t,y)\,\frac{a_i-x}{\eps},
+\]
+với
+\[
+q^\varphi_i=\int q^{(h)}_i(x,t,y-u)\,\varphi(du),
+\]
+và $q^\varphi_i\ge0$, $\sum_iq^\varphi_i=1$ vì các tính chất đó đúng với $q^{(h)}_i$ và $\varphi$ là
+độ đo xác suất. Tại $t=0$, mọi thừa số không gian bằng $\pi_0((x-0\cdot a_i)/1)=\pi_0(x)$ và giản ước,
+nên
+\[
+q^{(h)}_i(x,0,y')=\frac{\KK{i}|_{y=y'}}{\sum_j K_h(y'-y^j)}=p_i^{(h)}(y'),\qquad
+q^\varphi_i(x,0,y)=\int p_i^{(h)}(y-u)\,\varphi(du)=q_i(y).
+\]
+
+\pfstep{Bước 2 (trường lọc là một hỗn hợp dương $v_\Pi$).}
+Gộp các nguyên tử cùng vị trí bằng cách cộng trọng số; điều này không đổi trường và không đổi tính
+dương của các prior. Theo bổ đề coupling hỗn hợp, $\vstar(\cdot,\cdot,y')=v_{p^{(h)}(y')}$, và
+$u\mapsto p^{(h)}(y-u)$ liên tục với giá trị trong $\Ppos$ vì $K_h>0$. Gọi $\Pi$ là ảnh của $\varphi$
+qua ánh xạ này (push-forward); khi đó, theo công thức đổi biến cho push-forward,
+\[
+v_\varphi(\cdot,\cdot,y)=\int v_{p^{(h)}(y-u)}\,\varphi(du)=\int v_p\,\Pi(dp)=v_\Pi .
+\]
+
+\pfstep{Kết luận.}
+Bước 1 chứng minh \eqref{ch02:eq-label-average}. Theo Bước 2, Định lý~\ref{ch02:thm-posmix}(a)--(c)
+cho sự hội tụ về một điểm $z\in\conv\nn(z)$, tính nguyên tử hầu chắc chắn dưới nguồn liên tục tuyệt
+đối, và dạng của phân phối điểm cuối.
+\end{proof}
+
+Phần (e) là tính toán một dòng: với $\Pi=(1+w)\delta_{p^{(h)}(y)}+|w|\delta_{p^{\mathrm{unc}}}$ (độ đo
+xác suất vì $1+w\ge0$, $|w|>0$, tổng $1+w-w=1$) ta có
+$v_\Pi=(1+w)v_{p^{(h)}(y)}+|w|v_{p^{\mathrm{unc}}}=(1+w)\vstar-wv^\star_{\mathrm{unc}}=v_w$.
+
+\subsubsection{Tập ngoại lệ có thể là một siêu phẳng}
+\paperref{A, Ví dụ \lbl{ex:hyperplane}; chứng minh ở \lbl{apx:pf-hyperplane}}
+
+Định lý~\ref{ch02:thm-posmix}(b) nói tập ngoại lệ có độ đo $0$. Có thể hy vọng nó nhỏ hơn nữa (chẳng
+hạn rỗng, hay hữu hạn). Ví dụ sau cho thấy không: với hai nguyên tử, nó là cả một siêu phẳng.
+
+\begin{example}[Tập ngoại lệ có thể là một siêu phẳng]
+\label{ch02:ex-hyperplane}
+Cho $N=2$, $\nu=(a_1-a_2)/2\neq0$, và $p=(\tfrac12,\tfrac12)$. Quỹ đạo của $v_p$ từ $x_0$ hội tụ về
+$a_1$ nếu $\nu\cdot x_0>0$, về $a_2$ nếu $\nu\cdot x_0<0$, và về trung điểm $(a_1+a_2)/2$ nếu
+$\nu\cdot x_0=0$. Do đó tập ngoại lệ của Định lý~\ref{ch02:thm-posmix}(b) là siêu phẳng
+$\{x_0:\nu\cdot x_0=0\}$, có chiều Hausdorff $d-1$.
+\end{example}
+
+\begin{intuition}
+Theo chương trước, phân phối ở thời điểm $t$ của flow từ $\pi_0$ là phân phối của $\eps X_0+ta_I$, đối
+xứng qua siêu phẳng ``nửa đường'' giữa $ta_1$ và $ta_2$. Flow bảo toàn siêu phẳng đối xứng di động
+$\{\nu\cdot(x-tc)=0\}$, và tại $t=0$ siêu phẳng này là $\{\nu\cdot x=0\}$, đi qua \emph{gốc} (kỳ vọng
+của nguồn) chứ không qua trung điểm $c$. Một điểm bắt đầu trên đó mãi mãi không ``chọn phe'' và trôi
+về trung điểm.
+\end{intuition}
+
+\begin{proof}
+\pfstep{Chuẩn bị.} Đặt
+\[
+c=\frac{a_1+a_2}2\ \ \text{(nên }a_{1,2}=c\pm\nu\text{)},\qquad A_0=|\nu|^2>0,\qquad
+\zeta=\nu\cdot(x-tc).
+\]
+
+\pfstep{Bước 1 ($\zeta$ giải $\dot\zeta=A_0\tanh(\beta\zeta)-\zeta$, duy nhất theo cả hai chiều thời gian).}
+Dùng $|u+v|^2-|u-v|^2=4u\cdot v$ với $u=x-tc$, $v=t\nu$:
+\[
+|x-t(c-\nu)|^2-|x-t(c+\nu)|^2=|x-tc+t\nu|^2-|x-tc-t\nu|^2=4t\,\nu\cdot(x-tc)=4t\zeta .
+\]
+Prior đều nên tỉ số hậu nghiệm là
+$q_{p,1}/q_{p,2}=\exp\bigl((|x-ta_2|^2-|x-ta_1|^2)/2\eps^2\bigr)=\exp(4t\zeta/2\eps^2)=e^{2\beta\zeta}$.
+Với $q_{p,1}+q_{p,2}=1$: $q_{p,1}=e^{\beta\zeta}/(e^{\beta\zeta}+e^{-\beta\zeta})$ và tương tự, nên
+\[
+q_{p,1}-q_{p,2}=\tanh(\beta\zeta),\qquad m_p=q_{p,1}(c+\nu)+q_{p,2}(c-\nu)=c+\nu\tanh(\beta\zeta).
+\]
+Trong thời gian $\tau$, $\dot x=m_p-x$ và $\dot t=\eps$. Dùng $\nu\cdot x=\zeta+t\,\nu\cdot c$ và
+$t+\eps=1$:
+\begin{align*}
+\dot\zeta&=\nu\cdot\dot x-\dot t\,\nu\cdot c
+=\nu\cdot c+A_0\tanh(\beta\zeta)-\nu\cdot x-\eps\,\nu\cdot c\\
+&=A_0\tanh(\beta\zeta)-\zeta+(1-t-\eps)\,\nu\cdot c
+=A_0\tanh(\beta\zeta)-\zeta,
+\end{align*}
+với $\zeta(0)=\nu\cdot x_0$ (tại $\tau=0$, $t=0$). Vế phải lẻ theo $\zeta$ và Lipschitz theo $\zeta$ với
+hằng số $A_0\beta(\tau)+1$ (vì $|\tanh'|\le1$), nên nghiệm duy nhất khi chạy xuôi và ngược thời gian.
+
+\pfstep{Bước 2 ($\nu\cdot x_0=0\Rightarrow x_t\to c$).}
+$\zeta\equiv0$ là một nghiệm (vế phải bằng $0$ tại $\zeta=0$), nên theo tính duy nhất $\zeta\equiv0$.
+Khi đó $m_p\equiv c$, trường là $(c-x)/\eps$, và theo tính toán điều kiện cứng của chương trước
+($x_t=\eps x_0+ta$ cho trường $(a-x)/\eps$), $x_t=\eps x_0+tc\to c$.
+
+\pfstep{Bước 3 ($\nu\cdot x_0>0\Rightarrow\zeta\ge\underline\zeta>0$ trên $[\tau_1,\infty)$).}
+Cho $\nu\cdot x_0>0$; dấu kia suy ra từ tính lẻ ($-\zeta$ cũng là nghiệm). Theo tính duy nhất, $\zeta$
+không bao giờ chạm nghiệm $\zeta\equiv0$, nên $\zeta>0$ mọi lúc. Lấy $\tau_1$ với $A_0\beta(\tau)>2$
+khi $\tau\ge\tau_1$ (có được vì $\beta\to\infty$). Trước hết ta chỉ ra
+\[
+\tau\ge\tau_1,\ 0<\zeta\le A_0/4\ \Rightarrow\ \dot\zeta>0 .
+\]
+Nếu $\beta\zeta\le1$: $\tanh$ lõm trên $[0,\infty)$ với $\tanh0=0$, nên trên $[0,1]$ đồ thị nằm trên
+dây cung, $\tanh s\ge s\tanh1$; và $\tanh1\approx0.7616>\tfrac12$. Do đó
+$\tanh(\beta\zeta)\ge\beta\zeta\tanh1\ge\beta\zeta/2$, và
+\[
+\dot\zeta\ge\Bigl(\frac{A_0\beta}2-1\Bigr)\zeta>0 ;
+\]
+nếu $\beta\zeta>1$: $\tanh$ tăng nên $\tanh(\beta\zeta)>\tanh1$, và
+$\dot\zeta>A_0\tanh1-A_0/4>A_0/2-A_0/4=A_0/4>0$. Bây giờ đặt
+\[
+\underline\zeta=\min\{\zeta(\tau_1),A_0/4\}>0.
+\]
+Giả sử $\zeta(\tau_2)<\underline\zeta$ với một $\tau_2>\tau_1$. Đặt
+$\tau'=\sup\{\tau\in[\tau_1,\tau_2]:\zeta(\tau)\ge\underline\zeta\}$ (tập khác rỗng vì chứa $\tau_1$).
+Theo tính liên tục $\zeta(\tau')=\underline\zeta$, và $0<\zeta<\underline\zeta\le A_0/4$ trên
+$(\tau',\tau_2]$, nơi $\dot\zeta>0$ nên $\zeta$ tăng; do đó $\zeta(\tau_2)>\zeta(\tau')=\underline\zeta$,
+mâu thuẫn. Vậy $\zeta\ge\underline\zeta>0$ trên $[\tau_1,\infty)$.
+
+\pfstep{Bước 4 ($\cand=\{c-\nu,c,c+\nu\}$).}
+Theo Định lý~\ref{ch02:thm-posmix}(a), quỹ đạo hội tụ về một $z\in\cand$. Một điểm có đúng một nguyên
+tử gần nhất thuộc $\cand$ chỉ khi nó là nguyên tử đó (bao lồi của một điểm là chính điểm đó). Một điểm
+cách đều cả hai nguyên tử nằm trên đoạn nối chúng chỉ khi nó là $c$.
+
+\pfstep{Kết luận.}
+Vì $\zeta=\nu\cdot(x-tc)\to\nu\cdot(z-c)$ và $\nu\cdot(z-c)$ bằng $-A_0$, $0$, $A_0$ tại ba ứng viên
+$c-\nu$, $c$, $c+\nu$ của Bước 4, Bước 3 ($\liminf\zeta\ge\underline\zeta>0$) buộc $z=c+\nu=a_1$ khi
+$\nu\cdot x_0>0$. Theo Bước 2 và vì trung điểm không phải nguyên tử, tập ngoại lệ chính xác là siêu
+phẳng $\{\nu\cdot x_0=0\}$, có chiều Hausdorff $d-1$.
+\end{proof}
+
+\paragraph{Nhận xét của bài.} Siêu phẳng đi qua kỳ vọng của nguồn, và chỉ đi qua trung điểm khi
+$|a_1|=|a_2|$; nó chia $\pi_0$ thành hai nửa, đúng với trọng số điểm cuối $\tfrac12$. Bài ghi rằng
+ví dụ này đã có: Baptista và cộng sự (2025, Ví dụ 4.4) cho ODE probability-flow variance-exploding với
+hai điểm trong mặt phẳng; Liu--Zuazua (2025, Nhận xét 3.6 và Hình 3, phiên bản 3) cho ODE của dòng
+nhiệt (heat flow) trong mặt phẳng; và Liu--Zuazua (2026, Nhận xét 2.7) trong một chiều. Phép đổi
+biến ở Mục~\ref{ch02:sec-comparison} liên hệ các flow đó với flow ở đây.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.8\textwidth,height=5.2cm,xmin=0,xmax=1,ymin=-1.6,ymax=2.1,
+  xlabel={$t$},ylabel={$x_t$},grid=major,grid style={gray!15},
+  every axis plot/.append style={line width=0.8pt}]
+\addplot[gray] coordinates {(0.000,-1.500) (0.020,-1.450) (0.040,-1.401) (0.060,-1.353) (0.080,-1.305) (0.100,-1.258) (0.120,-1.212) (0.140,-1.167) (0.160,-1.123) (0.180,-1.079) (0.200,-1.037) (0.220,-0.996) (0.240,-0.956) (0.260,-0.917) (0.280,-0.880) (0.300,-0.844) (0.320,-0.809) (0.340,-0.776) (0.360,-0.744) (0.380,-0.714) (0.400,-0.685) (0.420,-0.657) (0.440,-0.630) (0.460,-0.605) (0.480,-0.581) (0.500,-0.557) (0.520,-0.534) (0.540,-0.511) (0.560,-0.488) (0.580,-0.466) (0.600,-0.444) (0.620,-0.422) (0.640,-0.399) (0.660,-0.377) (0.680,-0.355) (0.700,-0.333) (0.720,-0.311) (0.740,-0.288) (0.760,-0.266) (0.780,-0.244) (0.800,-0.222) (0.820,-0.200) (0.840,-0.178) (0.860,-0.155) (0.880,-0.133) (0.900,-0.111) (0.910,-0.100) (0.913,-0.096) (0.916,-0.093) (0.919,-0.090) (0.922,-0.086) (0.925,-0.083) (0.928,-0.079) (0.931,-0.076) (0.935,-0.073) (0.938,-0.069) (0.941,-0.066) (0.944,-0.062) (0.947,-0.059) (0.950,-0.056) (0.953,-0.052) (0.956,-0.049) (0.959,-0.045) (0.962,-0.042) (0.965,-0.039) (0.968,-0.035) (0.971,-0.032) (0.974,-0.028) (0.978,-0.025) (0.981,-0.022) (0.984,-0.018) (0.987,-0.015) (0.990,-0.011) (0.993,-0.008) (0.996,-0.005) (0.999,-0.001)};
+\addplot[gray] coordinates {(0.000,-0.500) (0.020,-0.470) (0.040,-0.440) (0.060,-0.411) (0.080,-0.382) (0.100,-0.353) (0.120,-0.324) (0.140,-0.296) (0.160,-0.268) (0.180,-0.240) (0.200,-0.213) (0.220,-0.186) (0.240,-0.159) (0.260,-0.133) (0.280,-0.108) (0.300,-0.083) (0.320,-0.059) (0.340,-0.036) (0.360,-0.014) (0.380,0.007) (0.400,0.027) (0.420,0.046) (0.440,0.063) (0.460,0.078) (0.480,0.091) (0.500,0.102) (0.520,0.110) (0.540,0.115) (0.560,0.118) (0.580,0.118) (0.600,0.116) (0.620,0.112) (0.640,0.107) (0.660,0.101) (0.680,0.095) (0.700,0.089) (0.720,0.083) (0.740,0.077) (0.760,0.071) (0.780,0.066) (0.800,0.060) (0.820,0.054) (0.840,0.048) (0.860,0.042) (0.880,0.036) (0.900,0.030) (0.910,0.027) (0.913,0.026) (0.916,0.025) (0.919,0.024) (0.922,0.023) (0.925,0.022) (0.928,0.021) (0.931,0.020) (0.935,0.019) (0.938,0.019) (0.941,0.018) (0.944,0.017) (0.947,0.016) (0.950,0.015) (0.953,0.014) (0.956,0.013) (0.959,0.012) (0.962,0.011) (0.965,0.010) (0.968,0.009) (0.971,0.009) (0.974,0.008) (0.978,0.007) (0.981,0.006) (0.984,0.005) (0.987,0.004) (0.990,0.003) (0.993,0.002) (0.996,0.001) (0.999,0.000)};
+\addplot[gray] coordinates {(0.000,-0.050) (0.020,-0.029) (0.040,-0.008) (0.060,0.013) (0.080,0.034) (0.100,0.055) (0.120,0.076) (0.140,0.096) (0.160,0.117) (0.180,0.138) (0.200,0.159) (0.220,0.179) (0.240,0.200) (0.260,0.221) (0.280,0.241) (0.300,0.262) (0.320,0.282) (0.340,0.302) (0.360,0.323) (0.380,0.343) (0.400,0.363) (0.420,0.382) (0.440,0.402) (0.460,0.421) (0.480,0.440) (0.500,0.459) (0.520,0.477) (0.540,0.494) (0.560,0.511) (0.580,0.526) (0.600,0.539) (0.620,0.549) (0.640,0.554) (0.660,0.553) (0.680,0.542) (0.700,0.520) (0.720,0.489) (0.740,0.455) (0.760,0.420) (0.780,0.385) (0.800,0.350) (0.820,0.315) (0.840,0.280) (0.860,0.245) (0.880,0.210) (0.900,0.175) (0.910,0.158) (0.913,0.152) (0.916,0.147) (0.919,0.142) (0.922,0.136) (0.925,0.131) (0.928,0.125) (0.931,0.120) (0.935,0.115) (0.938,0.109) (0.941,0.104) (0.944,0.099) (0.947,0.093) (0.950,0.088) (0.953,0.082) (0.956,0.077) (0.959,0.072) (0.962,0.066) (0.965,0.061) (0.968,0.056) (0.971,0.050) (0.974,0.045) (0.978,0.039) (0.981,0.034) (0.984,0.029) (0.987,0.023) (0.990,0.018) (0.993,0.013) (0.996,0.007) (0.999,0.002)};
+\addplot[exact] coordinates {(0.000,0.050) (0.020,0.069) (0.040,0.088) (0.060,0.107) (0.080,0.126) (0.100,0.145) (0.120,0.164) (0.140,0.184) (0.160,0.203) (0.180,0.222) (0.200,0.241) (0.220,0.261) (0.240,0.280) (0.260,0.299) (0.280,0.319) (0.300,0.338) (0.320,0.358) (0.340,0.378) (0.360,0.397) (0.380,0.417) (0.400,0.437) (0.420,0.458) (0.440,0.478) (0.460,0.499) (0.480,0.520) (0.500,0.541) (0.520,0.563) (0.540,0.586) (0.560,0.609) (0.580,0.634) (0.600,0.661) (0.620,0.691) (0.640,0.726) (0.660,0.767) (0.680,0.818) (0.700,0.880) (0.720,0.951) (0.740,1.025) (0.760,1.100) (0.780,1.175) (0.800,1.250) (0.820,1.325) (0.840,1.400) (0.860,1.475) (0.880,1.550) (0.900,1.625) (0.910,1.662) (0.913,1.674) (0.916,1.685) (0.919,1.697) (0.922,1.708) (0.925,1.720) (0.928,1.731) (0.931,1.743) (0.935,1.754) (0.938,1.766) (0.941,1.777) (0.944,1.789) (0.947,1.800) (0.950,1.812) (0.953,1.824) (0.956,1.835) (0.959,1.847) (0.962,1.858) (0.965,1.870) (0.968,1.881) (0.971,1.893) (0.974,1.904) (0.978,1.916) (0.981,1.927) (0.984,1.939) (0.987,1.950) (0.990,1.962) (0.993,1.973) (0.996,1.985) (0.999,1.996)};
+\addplot[exact] coordinates {(0.000,0.500) (0.020,0.510) (0.040,0.520) (0.060,0.531) (0.080,0.542) (0.100,0.553) (0.120,0.564) (0.140,0.576) (0.160,0.588) (0.180,0.600) (0.200,0.613) (0.220,0.626) (0.240,0.639) (0.260,0.653) (0.280,0.668) (0.300,0.683) (0.320,0.699) (0.340,0.716) (0.360,0.734) (0.380,0.753) (0.400,0.773) (0.420,0.794) (0.440,0.817) (0.460,0.842) (0.480,0.869) (0.500,0.898) (0.520,0.930) (0.540,0.965) (0.560,1.002) (0.580,1.042) (0.600,1.084) (0.620,1.128) (0.640,1.173) (0.660,1.219) (0.680,1.265) (0.700,1.311) (0.720,1.357) (0.740,1.403) (0.760,1.449) (0.780,1.494) (0.800,1.540) (0.820,1.586) (0.840,1.632) (0.860,1.678) (0.880,1.724) (0.900,1.770) (0.910,1.793) (0.913,1.800) (0.916,1.807) (0.919,1.814) (0.922,1.821) (0.925,1.828) (0.928,1.836) (0.931,1.843) (0.935,1.850) (0.938,1.857) (0.941,1.864) (0.944,1.871) (0.947,1.878) (0.950,1.885) (0.953,1.892) (0.956,1.899) (0.959,1.906) (0.962,1.913) (0.965,1.920) (0.968,1.927) (0.971,1.934) (0.974,1.941) (0.978,1.948) (0.981,1.955) (0.984,1.962) (0.987,1.969) (0.990,1.977) (0.993,1.984) (0.996,1.991) (0.999,1.998)};
+\addplot[exact] coordinates {(0.000,1.500) (0.020,1.490) (0.040,1.481) (0.060,1.473) (0.080,1.465) (0.100,1.458) (0.120,1.452) (0.140,1.447) (0.160,1.443) (0.180,1.439) (0.200,1.437) (0.220,1.436) (0.240,1.436) (0.260,1.437) (0.280,1.440) (0.300,1.444) (0.320,1.449) (0.340,1.456) (0.360,1.464) (0.380,1.474) (0.400,1.485) (0.420,1.497) (0.440,1.510) (0.460,1.525) (0.480,1.541) (0.500,1.557) (0.520,1.574) (0.540,1.591) (0.560,1.608) (0.580,1.626) (0.600,1.644) (0.620,1.662) (0.640,1.679) (0.660,1.697) (0.680,1.715) (0.700,1.733) (0.720,1.751) (0.740,1.768) (0.760,1.786) (0.780,1.804) (0.800,1.822) (0.820,1.840) (0.840,1.858) (0.860,1.875) (0.880,1.893) (0.900,1.911) (0.910,1.920) (0.913,1.923) (0.916,1.925) (0.919,1.928) (0.922,1.931) (0.925,1.934) (0.928,1.936) (0.931,1.939) (0.935,1.942) (0.938,1.944) (0.941,1.947) (0.944,1.950) (0.947,1.953) (0.950,1.955) (0.953,1.958) (0.956,1.961) (0.959,1.964) (0.962,1.966) (0.965,1.969) (0.968,1.972) (0.971,1.975) (0.974,1.977) (0.978,1.980) (0.981,1.983) (0.984,1.985) (0.987,1.988) (0.990,1.991) (0.993,1.994) (0.996,1.996) (0.999,1.999)};
+\addplot[blend,dashed,line width=1.1pt] coordinates {(0,0) (1,1)};
+\addplot[only marks,mark=*,exact,mark size=2pt] coordinates {(1,2) (1,0)};
+\addplot[only marks,mark=o,blend,mark size=2.2pt,thick] coordinates {(1,1)};
+\end{axis}
+\end{tikzpicture}
+\caption{Ví dụ~\ref{ch02:ex-hyperplane} trong một chiều với $a_1=2$, $a_2=0$, prior đều (nên $c=1$,
+$\nu=1$, $\zeta=x-t$). Các đường liền: quỹ đạo từ $x_0\in\{-1.5,-0.5,-0.05\}$ (về $a_2=0$) và
+$x_0\in\{0.05,0.5,1.5\}$ (về $a_1=2$), tích phân số. Đường đứt tím: quỹ đạo ngoại lệ từ $x_0=0$,
+nghiệm chính xác $x_t=t\to c=1$ (trung điểm). ``Siêu phẳng'' ngoại lệ là điểm $x_0=0$, kỳ vọng của
+nguồn, không phải trung điểm $1$. (Hình do người soạn vẽ; số liệu tính bằng Python.)}
+\label{ch02:fig-hyperplane}
+\end{figure}
+
+\begin{addednote}[: quan sát số trong Hình~\ref{ch02:fig-hyperplane}]
+Quỹ đạo từ $x_0=\pm0.05$ bám quỹ đạo ngoại lệ $x_t=t$ tới khoảng $t\approx0.5$ rồi tách ra; tích phân số
+trực tiếp từ $x_0=0$ cũng bị sai số làm tròn đẩy khỏi $x_t=t$ ở khoảng $t\approx0.85$ (thấy với scipy),
+nên đường đứt dùng nghiệm chính xác. Gần trung điểm, $\Theta=|\nu|^2\sech^2(\beta\zeta)\to|\nu|^2$ khi
+$\zeta=0$, nên độ dài nở theo cấp $\exp\int\beta$, đúng tinh thần Bổ đề~\ref{ch02:lem-volume}.
+\end{addednote}
+
+\begin{exercise}
+\label{ch02:ex-posmix}
+(a) Trong Ví dụ~\ref{ch02:ex-hyperplane}, chứng minh trực tiếp rằng $\pi_0(\{\nu\cdot x_0>0\})=\tfrac12$
+và suy ra phân phối điểm cuối là $\tfrac12\delta_{a_1}+\tfrac12\delta_{a_2}$, khớp với kết quả
+``điểm cuối của $v_p$ có phân phối $p$'' của chương trước.
+(b) Với $p=(p_1,p_2)\in\Ppos$ tổng quát (không đều), lặp lại Bước 1 và chứng minh
+$\dot\zeta=A_0\tanh\bigl(\beta\zeta+\tfrac12\log(p_1/p_2)\bigr)-\zeta$. \emph{Gợi ý:} tỉ số hậu nghiệm
+nhân thêm $p_1/p_2$.
+\end{exercise}
+
+% ======================================================================
+\subsection{Dẫn hướng và hai trường bất kỳ}
+\label{ch02:sec-guidance}
+\paperref{A, mục \lbl{sec:guidance}; chứng minh ở \lbl{apx:pf-guidance}}
+
+\subsubsection{Động cơ và phát biểu}
+
+Classifier-free guidance là mẹo lấy mẫu phổ biến nhất: với cường độ $w$,
+\begin{equation}
+v_w=(1+w)\vstar-wv_{\mathrm{unc}}^\star .
+\label{ch02:eq-guided}
+\end{equation}
+Nó khuếch đại phần chênh $\vstar-v^\star_{\mathrm{unc}}$ để mẫu ``bám điều kiện'' hơn. Với $w>0$, hai
+hệ số prior trái dấu, nên Định lý~\ref{ch02:thm-posmix} không áp dụng: năng lượng $W$ không còn đơn
+điệu (số hạng $-w\,\dot\alpha D_{\rm KL}$ có dấu sai), và trung bình có dấu của các vết hiệp phương sai
+có thể âm. Bài quan sát rằng lập luận không dùng gì về việc trường không điều kiện là ``không điều
+kiện'', nên phát biểu cho hai trường chính xác bất kỳ.
+
+\begin{intuition}
+Hai khó khăn, hai cách vượt qua.
+(S1) Thay vì một năng lượng đơn điệu, viết $|\dot x|^2$ như đạo hàm của các hàm log-partition (bị chặn)
+cộng phần dư khả tích; hệ số $c_k(t)$ phụ thuộc thời gian thì tích phân từng phần, trả giá bằng biến
+phân toàn phần của $c_k$.
+(S2) Vết hiệp phương sai có dấu, nhưng một đồng nhất thức đại số viết nó thành
+$r^2-|m_w|^2+w(1+w)|m_c-m_u|^2+o(1)$: số hạng $r^2>0$ là bình phương khoảng cách tới các nguyên tử
+gần nhất, $|m_w|^2$ nhỏ theo trung bình bình phương, và số hạng ``tương tác'' $w(1+w)|m_c-m_u|^2$
+\emph{không âm} khi $w\ge0$. Với ba trường, số hạng tương tác không còn dấu cố định, đó là chỗ phép
+ghép thoát ra (chương sau).
+\end{intuition}
+
+\begin{theorem}[Hai trường bất kỳ giữ nguyên tử]
+\label{ch02:thm-twofields}
+\paperref{A, Định lý \lbl{thm:twofields}}
+\emph{Bối cảnh.} Các nguyên tử $a_1,\dots,a_N$ phân biệt. Trong (a) và (c), $p,q\in\Ppos$.
+
+\emph{Kết luận.}
+\begin{enumerate}[label=(\alph*),leftmargin=2em]
+\item \emph{(Tổ hợp cố định.)} Với mọi $c\in\R$, trường $c\,v_p+(1-c)\,v_q$ có quỹ đạo Carathéodory
+  duy nhất trên $[0,1)$, mọi quỹ đạo hội tụ về một điểm của $\cand'$, và các điểm xuất phát có giới
+  hạn không phải nguyên tử tạo thành một tập có độ đo Lebesgue $0$.
+  Đặc biệt, cho $h>0$ và cố định một $w\ge0$ hữu hạn. Trường dẫn hướng $v_w$ của
+  \eqref{ch02:eq-guided} có quỹ đạo duy nhất trên $[0,1)$ từ mọi điểm xuất phát hữu hạn, và mọi quỹ đạo
+  hội tụ về một điểm $z\in\aff\nn(z)$, với $\nn(z)$ là tập nguyên tử gần nhất của nó. Với một nguồn
+  liên tục tuyệt đối, điểm cuối là một nguyên tử huấn luyện hầu chắc chắn.
+\item \emph{(Điều kiện cứng.)} Cho $h=0$ tại một nhãn định danh $y^i$ và cố định một $w\ge0$ hữu hạn.
+  Trường dẫn hướng $v_w$ có quỹ đạo duy nhất trên $[0,1)$ từ mọi điểm xuất phát hữu hạn, và mọi quỹ đạo
+  hội tụ về $a_i$, không có tập điểm xuất phát ngoại lệ.
+\item[(b$'$)] \emph{(Điều kiện cứng, lịch tăng.)} Cho $h=0$ tại một nhãn định danh $y^i$, và
+  $w:[0,1)\to[0,\infty)$ đo được và bị chặn địa phương, với $w(t)\le W_0(1-t)^{-\gamma}$ trên một
+  $[t_0,1)$, trong đó $W_0<\infty$ và $0<\gamma<2$. Mọi quỹ đạo của
+  $(1+w(t))\vstar-w(t)v_{\mathrm{unc}}^\star$ hội tụ về $a_i$.
+\item \emph{(Lịch, schedules.)} Cho $\bar w<\infty$, và $w:[0,1)\to[0,\bar w]$ đo được và có biến phân
+  bị chặn trên $[t_0,1)$ với một $t_0\in(0,1)$. Trường $(1+w(t))\,v_p-w(t)\,v_q$ có quỹ đạo
+  Carathéodory duy nhất trên $[0,1)$, mọi quỹ đạo hội tụ về một điểm của $\cand'$, và các điểm xuất
+  phát có giới hạn không phải nguyên tử tạo thành một tập có độ đo Lebesgue $0$.
+  Đặc biệt, cho $h>0$ và cố định $y$. Khi đó trường $(1+w(t))\vstar-w(t)v_{\mathrm{unc}}^\star$ có quỹ
+  đạo Carathéodory duy nhất trên $[0,1)$, mọi quỹ đạo hội tụ về một điểm của $\cand'$, và các điểm xuất
+  phát có giới hạn không phải nguyên tử tạo thành một tập có độ đo Lebesgue $0$; điểm cuối là một
+  nguyên tử hầu chắc chắn dưới mọi nguồn liên tục tuyệt đối.
+\end{enumerate}
+\end{theorem}
+
+\paragraph{Đọc phát biểu.}
+\begin{itemize}[leftmargin=2em,itemsep=1pt]
+\item Trong (a), $c\in\R$ \emph{bất kỳ}; giới hạn chỉ được biết thuộc $\cand'$ (bao affine), vì
+  $\bar m$ không còn là tổ hợp lồi.
+\item Dẫn hướng là trường hợp $q=p^{\mathrm{unc}}$ của (a) và (c). Dẫn hướng về một điều kiện với điều
+  kiện khác làm nền, và \emph{negative prompting} cài bằng cách thay trường negative-prompt vào chỗ
+  trường không điều kiện, $v_{\mathrm{neg}}+s\,(v_{\mathrm{pos}}-v_{\mathrm{neg}})$ với $s$ hằng, cũng là
+  tổ hợp của hai trường chính xác. Với prior dương (mọi $h>0$), không cái nào đẩy điểm cuối khỏi các
+  nguyên tử, trừ một tập null; dưới điều kiện cứng thì có thể; ba trường thì có thể (chương sau).
+\item (b): dưới điều kiện cứng, dẫn hướng \emph{không ngăn} được sụp đổ (collapse). Chặn của bài vượt
+  tốc độ $\eps$ của trường không dẫn hướng chỉ một thừa số cấp $\sqrt{\log(1/\eps)}$; với $w>0$ cố
+  định, Liu--Zuazua (2026, Định lý 2.5(ii), Hệ quả 3.7) cho tốc độ $O(\eps)$ sau phép đổi biến của
+  Mục~\ref{ch02:sec-comparison}, với hằng số phụ thuộc điểm xuất phát.
+\item (c): bộ lấy mẫu thường thay đổi cường độ theo thời gian: Kynkäänniemi và cộng sự (2024) chỉ áp
+  dụng dẫn hướng trên một khoảng mức nhiễu, Jain và cộng sự (2025) giữ lại hoặc đảo dấu nó ở giai đoạn
+  sớm để giảm ghi nhớ. Sự thay đổi năng lượng theo $w$ được kiểm soát bởi biến phân toàn phần của $w$ và
+  entropy tương đối của hậu nghiệm so với một prior dương cố định, nhiều nhất $\log(1/\min_jp_j)$.
+\item (b$'$): lịch $w(t)=O(\eps^{-\gamma})$, $\gamma<2$, vẫn sụp đổ; điều kiện \emph{đủ}, không sắc.
+\end{itemize}
+
+\subsubsection{Bổ đề tổ hợp prior có dấu}
+\paperref{A, Bổ đề \lbl{lem:signedconv}}
+
+Bổ đề này thay thế năng lượng đơn điệu của Định lý~\ref{ch02:thm-posmix} cho bước (S1).
+
+\begin{lemma}[Tổ hợp prior có dấu]
+\label{ch02:lem-signedconv}
+Cho $p_1,\dots,p_K\in\Ppos$, và $c:[0,1)\to\R^K$ bị chặn và đo được, với $\sum_kc_k(t)=1$ với mọi
+$t$, và có biến phân bị chặn trên $[t_0,1)$ với một $t_0\in(0,1)$. Khi đó
+$v_c(x,t)=\sum_kc_k(t)v_{p_k}(x,t)$ có quỹ đạo Carathéodory duy nhất trên $[0,1)$, và mọi quỹ đạo bị
+chặn, có $\int_{\tau_0}^\infty|\dot x|^2\,d\tau<\infty$ với $\tau_0=-\log(1-t_0)$, và hội tụ về một
+điểm của $\cand'$.
+\end{lemma}
+
+\emph{Vai trò của các giả thiết.} $p_k\in\Ppos$ (tức $p_{\min}>0$) cho chặn KL thứ hai, làm phần dư
+$r_k$ khả tích (Bước 2). Biến phân bị chặn của $c$ cho phép tích phân từng phần với chi phí hữu hạn
+(Bước 3). Tính bị chặn của $c$ cho $|\bar m|\le\bar cR$. $\sum_kc_k=1$ để trường có dạng
+$(\bar m-x)/\eps$ và các hệ số $\gamma_{n,j}$ ở Bước 4 cộng lại bằng $1$.
+
+\begin{proof}
+\pfstep{Chuẩn bị.} Đặt
+\[
+\bar c=\sup_t\sum_k|c_k(t)|,\quad p_{\min}=\min_{k,j}p_{k,j}>0,\quad
+\bar m=\sum_kc_km_{p_k},\quad h_k(\tau)=H_{p_k}\bigl(x(\tau),t(\tau),\alpha(\tau)\bigr).
+\]
+Trong thời gian $\tau$ phương trình là $\dot x=\bar m-x$, và $|\bar m|\le\sum_k|c_k||m_{p_k}|\le\bar cR$.
+
+\pfstep{Bước 1 (quỹ đạo tồn tại, duy nhất và bị chặn).}
+Theo Bổ đề~\ref{ch02:lem-basic}(a), $v_c$ là $C^1$ theo $x$, và trên $\R^d\times[0,T]$ với mọi $T<1$,
+\[
+\|D_xv_c\|_{\rm op}=\Bigl\|\frac1\eps\Bigl(\sum_kc_k\beta\Cov_{q_{p_k}}(a)-I_d\Bigr)\Bigr\|_{\rm op}
+\le\frac{\bar c\beta_TR^2+1}{1-T},\qquad \beta_T=\frac{T}{(1-T)^2}.
+\]
+Nó cũng tăng trưởng tuyến tính, nên đoạn về nghiệm áp dụng được: quỹ đạo Carathéodory tồn tại và duy
+nhất. Như trong chứng minh Bổ đề~\ref{ch02:lem-conv} (Bước 1, với $\bar M=\bar cR$),
+\[
+|x(\tau)|\le X:=\max\{|x(\tau_0)|,\bar cR\}.
+\]
+
+\pfstep{Bước 2 (phần dư do phụ thuộc thời gian $r_k$ khả tích).}
+Mỗi $h_k$ liên tục tuyệt đối địa phương (hợp của hàm $C^1$ với đường liên tục tuyệt đối). Theo quy
+tắc dây chuyền và $\nabla_xH_{p_k}=m_{p_k}$,
+\[
+\dot h_k=m_{p_k}\cdot\dot x+r_k,\qquad
+r_k=\eps\,\partial_tH_{p_k}+\dot\alpha\,\partial_\alpha H_{p_k}
+\]
+(dùng $\dot t=\eps$). Theo Bổ đề~\ref{ch02:lem-basic}(a), $|\partial_tH_{p_k}|\le\tfrac12R^2$, và theo
+chặn KL thứ hai của Bổ đề~\ref{ch02:lem-basic}(b), $|\partial_\alpha H_{p_k}|=D_{\rm KL}\le\log(1/p_{\min})$.
+Vậy
+\[
+|r_k|\le\tfrac12R^2\eps+\log(1/p_{\min})\,|\dot\alpha| .
+\]
+Vì $\eps=e^{-\tau}$ nên $\int_{\tau_0}^\infty\eps\,d\tau=\eps(\tau_0)$; vì $\alpha$ giảm về $0$ nên
+$\int_{\tau_0}^\infty|\dot\alpha|\,d\tau=\alpha(\tau_0)$. Do đó
+\[
+\int_{\tau_0}^\infty|r_k|\,d\tau\le\tfrac12R^2\eps(\tau_0)+\log(1/p_{\min})\,\alpha(\tau_0)<\infty .
+\]
+\begin{addednote}
+Đây là chỗ cần $p_{\min}>0$: nếu chỉ dùng chặn KL thứ nhất $(\max_jb_j-\min_jb_j)/\alpha$ thì
+$|r_k|$ được chặn bởi một hằng nhân $|\dot\alpha|/\alpha=|\tfrac{d}{d\tau}\log\alpha|\to2$, không khả tích.
+Trong Định lý~\ref{ch02:thm-posmix}, ngược lại, số hạng này có dấu tốt nên không cần khả tích.
+\end{addednote}
+
+\pfstep{Bước 3 (động năng hữu hạn).}
+Theo $\dot x=\bar m-x$, với hầu hết mọi $\tau$,
+\[
+|\dot x|^2=\dot x\cdot(\bar m-x)=\sum_kc_k\,m_{p_k}\cdot\dot x-x\cdot\dot x
+=\sum_kc_k\bigl(\dot h_k-r_k\bigr)-\frac{d}{d\tau}\,\frac12|x|^2 .
+\]
+Trên $[t_0,1)$, sửa mỗi $c_k$ trên tập đếm được các điểm gián đoạn của nó ở đó để nó liên tục phải;
+việc này không đổi quỹ đạo (vì quỹ đạo Carathéodory chỉ phụ thuộc trường hầu khắp nơi theo thời gian)
+hay bất kỳ tích phân Lebesgue nào, và không làm tăng biến phân. Vì $h_k$ liên tục và có biến phân bị
+chặn địa phương, công thức tích phân từng phần cho tích phân Lebesgue--Stieltjes cho, với $\tau'>\tau_0$,
+\[
+\int_{\tau_0}^{\tau'}c_k\dot h_k\,d\tau=c_k(\tau')h_k(\tau')-c_k(\tau_0)h_k(\tau_0)
+-\int_{(\tau_0,\tau']}h_k\,dc_k .
+\]
+Trên quỹ đạo, $|b_j|\le|x||a_j|+\tfrac t2|a_j|^2\le XR+\tfrac12R^2=:\bar H$. Theo
+Bổ đề~\ref{ch02:lem-basic}(b), $\min_jb_j\le h_k\le\max_jb_j$, nên $|h_k|\le\bar H$. Do đó
+\[
+\Bigl|\int_{\tau_0}^{\tau'}c_k\dot h_k\,d\tau\Bigr|\le2\bar c\bar H+\bar H\operatorname{Var}_{[t_0,1)}c_k
+\]
+(hai số hạng biên mỗi cái $\le\bar c\bar H$; tích phân Stieltjes $\le\sup|h_k|$ nhân biến phân toàn
+phần; biến phân theo $\tau$ bằng biến phân theo $t$ vì đổi biến đơn điệu). Tích phân đồng nhất thức
+cho $|\dot x|^2$ và dùng $|c_k|\le\bar c$. Khi đó, với mọi $\tau'$,
+\begin{align*}
+\int_{\tau_0}^{\tau'}|\dot x|^2\,d\tau
+&=\sum_k\int_{\tau_0}^{\tau'}c_k\dot h_k\,d\tau-\sum_k\int_{\tau_0}^{\tau'}c_kr_k\,d\tau
++\tfrac12|x(\tau_0)|^2-\tfrac12|x(\tau')|^2\\
+&\le\tfrac12|x(\tau_0)|^2+\sum_k\Bigl(2\bar c\bar H+\bar H\operatorname{Var}_{[t_0,1)}c_k
++\int_{\tau_0}^\infty|c_kr_k|\,d\tau\Bigr),
+\end{align*}
+một chặn không phụ thuộc $\tau'$; vậy động năng hữu hạn.
+
+\pfstep{Bước 4 (điểm tụ của $\bar m$ nằm trong $\aff\nn(z)$).}
+Cho $x_n\to z$ và $\tau_n\to\infty$. Viết $\bar m(x_n,\tau_n)=\sum_j\gamma_{n,j}a_j$ với
+\[
+\gamma_{n,j}=\sum_kc_k(t_n)\,q_{p_k,j}(x_n,t_n).
+\]
+Khi đó $\sum_j\gamma_{n,j}=\sum_kc_k=1$ và $|\gamma_{n,j}|\le\sum_k|c_k|\le\bar c$, và
+$\gamma_{n,j}\to0$ với $a_j\notin\nn(z)$ theo Bổ đề~\ref{ch02:lem-basic}(c) (mỗi $q_{p_k,j}\to0$, hệ số bị
+chặn). Đặt
+\[
+\sigma_n=\sum_{a_j\in\nn(z)}\gamma_{n,j}=1-\sum_{a_j\notin\nn(z)}\gamma_{n,j}\to1,\qquad
+z_n=\sum_{a_j\in\nn(z)}\frac{\gamma_{n,j}}{\sigma_n}\,a_j\in\aff\nn(z)
+\]
+($z_n$ là tổ hợp affine vì các hệ số cộng lại bằng $1$; xác định khi $\sigma_n\ne0$, tức $n$ lớn). Khi đó
+\[
+\bar m(x_n,\tau_n)-z_n=\sum_{a_j\notin\nn(z)}\gamma_{n,j}a_j+\bigl(1-\sigma_n^{-1}\bigr)\sum_{a_j\in\nn(z)}\gamma_{n,j}a_j,
+\]
+nên
+\[
+\bigl|\bar m(x_n,\tau_n)-z_n\bigr|
+\le R\sum_{a_j\notin\nn(z)}|\gamma_{n,j}|+\bigl|1-\sigma_n^{-1}\bigr|N\bar cR\to0 .
+\]
+Vì $\aff\nn(z)$ đóng, mọi điểm tụ của $\bar m(x_n,\tau_n)$ (cũng là điểm tụ của $z_n$) nằm trong
+$\aff\nn(z)$.
+
+\pfstep{Kết luận.} Bước 1 và 3 cho quỹ đạo duy nhất, bị chặn, động năng hữu hạn; theo Bước 4,
+Bổ đề~\ref{ch02:lem-conv} cho hội tụ về một điểm của $\cand'$.
+\end{proof}
+
+
+\subsubsection{Chứng minh trường hợp dẫn hướng của (c)}
+\paperref{A, \lbl{apx:pf-schedule}}
+
+\paragraph{Tổng quan.} Với hệ số hai dấu, năng lượng của Định lý~\ref{ch02:thm-posmix} không còn đơn
+điệu; Bổ đề~\ref{ch02:lem-signedconv} thay thế nó. Cho giả thiết thể tích, một đồng nhất thức chính
+xác viết vết hiệp phương sai dẫn hướng thành $r^2-|m_w|^2+w(1+w)|m_c-m_u|^2$ cộng các số hạng biến
+mất; số hạng giữa nhỏ theo trung bình bình phương dọc một quỹ đạo hội tụ, và số hạng cuối không âm khi
+$w\ge0$.
+
+\begin{proof}[Chứng minh trường hợp dẫn hướng của Định lý~\ref{ch02:thm-twofields}(c)]
+Ở đây $p=p^{(h)}(y)$, $q=p^{\mathrm{unc}}$.
+\pfstep{Chuẩn bị.} Đặt $p_c=p^{(h)}(y)$ và $p_u=p^{\mathrm{unc}}$, cả hai thuộc $\Ppos$ (vì $K_h>0$).
+Với một quỹ đạo có giới hạn $z\notin A$ đặt
+\[
+S=\nn(z),\quad r=\dist(z,A)>0,\quad
+m_c=m_{p_c}-z,\quad m_u=m_{p_u}-z,\quad m_w=(1+w)m_c-wm_u,
+\]
+(các kỳ vọng hậu nghiệm \emph{tính tương đối so với giới hạn} $z$), nên
+$m_w=(1+w)m_{p_c}-wm_{p_u}-z=\bar m-z=\dot x+x-z$ dọc quỹ đạo; và đặt
+\[
+\Theta=(1+w)\tr\Cov_{q_{p_c}}(a)-w\tr\Cov_{q_{p_u}}(a),\qquad
+f=(1+w)m_{p_c}-wm_{p_u}-x .
+\]
+Ở đây $w=w(t(\tau))$ có thể phụ thuộc thời gian.
+
+\pfstep{Bước 1 (quỹ đạo duy nhất, động năng hữu hạn, hội tụ về $\cand'$).}
+Trường là $v_c$ của Bổ đề~\ref{ch02:lem-signedconv} với $K=2$ và $c=(1+w,-w)$. Các hệ số này cộng lại
+bằng $1$, bị chặn bởi $\sum|c_k|=1+2w\le1+2\bar w$, và có biến phân bị chặn trên $[t_0,1)$ (biến phân
+của $1+w$ và $-w$ đều bằng biến phân của $w$), nên bổ đề áp dụng được. Còn lại cần kiểm tra
+\eqref{ch02:eq-divinfinity} cho Bổ đề~\ref{ch02:lem-volume}.
+
+\pfstep{Bước 2 ($\Theta\ge r^2-|m_w|^2-\bar we_{p_u}$, với $e_{p_u}\to0$).}
+Với mọi phân phối $q$ trên các nguyên tử và mọi điểm $z$, phương sai không đổi khi tịnh tiến:
+$\tr\Cov_q(a)=\sum_jq_j|a_j-z|^2-|\sum_jq_ja_j-z|^2$. Mọi nguyên tử của $S$ cách $z$ đúng $r$. Do
+đó với mỗi prior $p$,
+\begin{align*}
+\tr\Cov_{q_p}(a)
+&=\sum_jq_{p,j}|a_j-z|^2-|m_p-z|^2
+=r^2\sum_{a_j\in S}q_{p,j}+\sum_{a_j\notin S}q_{p,j}|a_j-z|^2-|m_p-z|^2\\
+&=r^2-|m_p-z|^2+e_p,\qquad
+e_p=\sum_{a_j\notin S}q_{p,j}\bigl(|a_j-z|^2-r^2\bigr)\ge0,
+\end{align*}
+trong đó bước cuối viết $\sum_{a_j\in S}q_{p,j}=1-\sum_{a_j\notin S}q_{p,j}$, và $e_p\ge0$ vì các
+nguyên tử ngoài $S$ xa $z$ hơn $r$. Theo Bổ đề~\ref{ch02:lem-basic}(c), $e_{p_c},e_{p_u}\to0$ dọc quỹ
+đạo (vì $x(\tau)\to z$, $t\to1$). Khai triển hai vế kiểm tra được, với mọi vector $u,v$,
+\begin{equation}
+(1+w)|u|^2-w|v|^2=|(1+w)u-wv|^2-w(1+w)|u-v|^2 .
+\label{ch02:eq-polar}
+\end{equation}
+(Thật vậy, vế phải bằng $(1+w)^2|u|^2-2w(1+w)u\cdot v+w^2|v|^2-w(1+w)|u|^2+2w(1+w)u\cdot v-w(1+w)|v|^2$,
+và $(1+w)^2-w(1+w)=1+w$, $w^2-w(1+w)=-w$.) Áp dụng với $u=m_c$, $v=m_u$:
+\begin{align*}
+\Theta
+&=(1+w)\bigl(r^2-|m_c|^2+e_{p_c}\bigr)-w\bigl(r^2-|m_u|^2+e_{p_u}\bigr)\\
+&=r^2-\bigl((1+w)|m_c|^2-w|m_u|^2\bigr)+(1+w)e_{p_c}-we_{p_u}\\
+&=r^2-|m_w|^2+w(1+w)|m_c-m_u|^2+(1+w)e_{p_c}-we_{p_u}
+\ \ge\ r^2-|m_w|^2-\bar we_{p_u},
+\end{align*}
+trong đó bất đẳng thức cuối bỏ đi $w(1+w)|m_c-m_u|^2\ge0$ (cần $w\ge0$!) và $(1+w)e_{p_c}\ge0$, và
+dùng $0\le w\le\bar w$, $e_{p_u}\ge0$. Theo Bổ đề~\ref{ch02:lem-basic}(a),
+$\operatorname{div}_xf=(1+w)\beta\tr\Cov_{q_{p_c}}-w\beta\tr\Cov_{q_{p_u}}-d=\beta\Theta-d$.
+
+\pfstep{Bước 3 ($m_w$ nhỏ theo trung bình bình phương trên các khoảng đơn vị, và $\beta$ tăng nhiều nhất
+một thừa số bị chặn).}
+Từ $m_w=\dot x+(x-z)$ và $|a+b|^2\le2|a|^2+2|b|^2$, sự hội tụ $x\to z$ và động năng hữu hạn cho
+\[
+\int_n^{n+1}|m_w|^2\,d\tau\le2\int_n^{n+1}\bigl(|x-z|^2+|\dot x|^2\bigr)\,d\tau\longrightarrow0 .
+\]
+Đặt $\eta_n=\bar w\sup_{[n,n+1]}e_{p_u}\to0$. Vì $\beta(\tau)=e^\tau(e^\tau-1)$, với $n\ge1$
+\[
+\frac{\beta(n+1)}{\beta(n)}=e\,\frac{e^{n+1}-1}{e^n-1}\le e\,\frac{e^{n+1}}{e^n-1}=\frac{e^2}{1-e^{-n}}
+\le\frac{e^2}{1-e^{-1}}=:C_\beta .
+\]
+
+\pfstep{Bước 4 ($\int_n^{n+1}\beta\Theta\,d\tau\ge\tfrac12r^2\beta(n)$ với $n$ lớn).}
+Lấy các số nguyên $n\ge\max\{1,\tau_0\}$ đủ lớn để
+\[
+\eta_n\le r^2/4,\qquad C_\beta\int_n^{n+1}|m_w|^2\,d\tau\le r^2/4 .
+\]
+Theo Bước 2, $\Theta\ge(r^2-\eta_n)-|m_w|^2$ trên $[n,n+1]$. Dùng tính đơn điệu của $\beta$, áp dụng cho
+thừa số dương $r^2-\eta_n$ (nên $\int\beta(r^2-\eta_n)\ge\beta(n)(r^2-\eta_n)$) và cho $|m_w|^2\ge0$
+(nên $\int\beta|m_w|^2\le\beta(n+1)\int|m_w|^2$), rồi dùng Bước 3:
+\begin{align*}
+\int_n^{n+1}\beta\Theta\,d\tau
+&\ge\int_n^{n+1}\beta\,(r^2-\eta_n)\,d\tau-\int_n^{n+1}\beta|m_w|^2\,d\tau\\
+&\ge\beta(n)(r^2-\eta_n)-\beta(n+1)\int_n^{n+1}|m_w|^2\,d\tau\\
+&\ge\beta(n)\Bigl(r^2-\frac{r^2}4\Bigr)-\beta(n)\,C_\beta\int_n^{n+1}|m_w|^2\,d\tau
+\ \ge\ \beta(n)\Bigl(\frac{3r^2}4-\frac{r^2}4\Bigr)=\tfrac12r^2\beta(n).
+\end{align*}
+
+\pfstep{Kết luận.} Trên phần bị chặn còn lại của $[\tau_0,\infty)$ (trước số nguyên $n_0$ đầu tiên
+thỏa Bước 4), $|\Theta|\le(1+2\bar w)R^2$ (mỗi vết $\le R^2$) và $\beta$ bị chặn, nên tích phân của
+$\beta\Theta$ trên đó bị chặn dưới bởi $-C_0$. Cộng Bước 4 trên các khoảng đơn vị $[k,k+1]$, $n_0\le k\le n-1$
+(mỗi khoảng đóng góp $\ge0$) và chỉ giữ khoảng cuối, có một hằng số $C_0$ với
+\[
+\int_{\tau_0}^n\operatorname{div}_xf\,d\tau\ \ge\ -C_0+\tfrac12r^2\beta(n-1)-d(n-\tau_0)
+\longrightarrow+\infty .
+\]
+Đây là \eqref{ch02:eq-divinfinity}, và Bổ đề~\ref{ch02:lem-volume} hoàn tất chứng minh.
+\end{proof}
+
+\begin{intuition}[: ý nghĩa của đồng nhất thức \eqref{ch02:eq-polar}]
+Coi $|u|^2$ như ``năng lượng'' của kỳ vọng có điều kiện và $|v|^2$ của kỳ vọng không điều kiện. Tổ
+hợp có dấu $(1+w)|u|^2-w|v|^2$ có thể âm, nhưng nó bằng năng lượng của \emph{tổ hợp} trừ đi một số
+hạng tương tác $w(1+w)|u-v|^2$. Trong $\Theta$ dấu được đảo lại (có dấu trừ trước ngoặc), nên số hạng
+tương tác \emph{cộng} vào $\Theta$. Đây là phép tính phương sai của một ``biến ngẫu nhiên'' nhận hai
+giá trị $u,v$ với ``xác suất'' $1+w$ và $-w$: phương sai của nó là $-w(1+w)|u-v|^2\le0$, ngược dấu với
+phương sai thông thường.
+\end{intuition}
+
+\subsubsection{Chứng minh (a) và (c) tổng quát}
+\paperref{A, \lbl{apx:pf-twofields}}
+
+\begin{proof}[Chứng minh Định lý~\ref{ch02:thm-twofields}(a), và (c) cho $p,q$ tổng quát]
+\pfstep{Bước 1 (mọi trường hợp quy về một lịch $(1+w(t))v_p-w(t)v_q$).}
+Trường $c\,v_p+(1-c)\,v_q$ bằng
+\[
+\begin{cases}
+v_\Pi,\quad \Pi=c\,\delta_p+(1-c)\,\delta_q, & 0\le c\le1,\\
+(1+w)v_p-wv_q,\quad w=c-1>0, & c>1,\\
+(1+w)v_q-wv_p,\quad w=-c>0, & c<0.
+\end{cases}
+\]
+(Trường hợp thứ ba: với $w=-c$, $(1+w)v_q-wv_p=(1-c)v_q+cv_p$.) Trong trường
+hợp đầu Định lý~\ref{ch02:thm-posmix} áp dụng, và tập ứng viên $\cand$ của nó chứa trong $\cand'$. Hai
+trường hợp còn lại có lịch hằng (hằng số có biến phân $0$), nên đủ xét $(1+w(t))v_p-w(t)v_q$ với $w$ như
+trong Định lý~\ref{ch02:thm-twofields}(c).
+
+\pfstep{Bước 2 (chứng minh dẫn hướng dùng các prior chỉ qua $\Ppos$).}
+Chứng minh trường hợp dẫn hướng ở trên dùng $p^{(h)}(y)$ và $p^{\mathrm{unc}}$ chỉ qua việc chúng thuộc
+$\Ppos$: Bổ đề~\ref{ch02:lem-signedconv} cần $\min_{k,j}p_{k,j}>0$, còn đồng nhất thức cho $\Theta$,
+chặn $e_p\ge0$ và giới hạn $e_p\to0$ (Bổ đề~\ref{ch02:lem-basic}(c)) đúng với mọi prior trong $\Ppos$.
+
+\pfstep{Kết luận.} Đặt $p$ và $q$ vào chỗ của chúng, chứng minh áp dụng nguyên văn, cũng như cho
+Mệnh đề~\ref{ch02:prop-bottleneck}(b) dưới đây.
+\end{proof}
+
+\paragraph{Dẫn hướng bắt đầu ở thời điểm $t_0$.} \paperref{A, \lbl{apx:delayed-guidance}}
+Cho trường là một tổ hợp cố định của các trường chính xác trên $[0,t_0]$ (chẳng hạn trường không điều
+kiện), và một lịch của Định lý~\ref{ch02:thm-twofields}(c) trên $[t_0,1)$. Với hệ số trong một tập bị
+chặn, các trường Lipschitz theo $x$ đều trên $[0,t_0]$, nên ánh xạ flow tới $t_0$ là song-Lipschitz và
+phân phối tại $t_0$ liên tục tuyệt đối. Trên $[t_0,1)$, trường là trường của lịch $w'$ bằng $0$ trên
+$[0,t_0)$ và bằng lịch đã cho trên $[t_0,1)$, được Định lý~\ref{ch02:thm-twofields}(c) chấp nhận; tập
+ngoại lệ $E$ các điểm xuất phát của nó là null, và flow của nó tới $t_0$ song-Lipschitz vì cùng lý do,
+nên tập các điểm tại $t_0$ mà quỹ đạo không kết thúc ở nguyên tử là ảnh null của $E$, và nghịch ảnh của
+nó tại thời điểm $0$ dưới flow của trường đã cho cũng null.
+
+\subsubsection{Nút cổ chai nhãn: trung bình prior chứ không trung bình trường}
+\paperref{A, Mệnh đề \lbl{prop:bottleneck}, \lbl{apx:pf-bottleneck}}
+
+Chương sau xét phép ghép, lấy trung bình các trường với trọng số không phụ thuộc vị trí. Mệnh đề sau
+cho thấy nghiệm tối ưu của một mạng chỉ thấy nhãn qua một mã thô (nút cổ chai, bottleneck) thuộc loại
+khác, và dẫn hướng trên nó không rời nguyên tử.
+
+\begin{proposition}[Nút cổ chai nhãn]
+\label{ch02:prop-bottleneck}
+Cho $h>0$, $I$ đều trên $\{1,\dots,N\}$, nhãn nhòe của ví dụ $I$ là $\widetilde Y=y^I+h\omega$ với mật
+độ $K_h(\cdot-y^I)>0$, và $Q$ là một ánh xạ đo được từ nhãn vào một tập đếm được $\mathcal Q$ với
+$\Pr(Q(\widetilde Y)=c)>0$ với mọi $c\in\mathcal Q$. Đặt
+\[
+\bar p_{c,i}=\Pr\bigl(I=i\mid Q(\widetilde Y)=c\bigr)
+=\frac{\int_{Q^{-1}(c)}K_h(y-y^i)\,dy}{\sum_j\int_{Q^{-1}(c)}K_h(y-y^j)\,dy}.
+\]
+\begin{enumerate}[label=(\alph*),leftmargin=2em]
+\item $\bar p_c\in\Ppos$ với mọi $c$, và trong các trường $u(x,t,c)$, rủi ro flow matching
+  $\E\,|u(X_t,t,Q(\widetilde Y))-(X_1-X_0)|^2$ được cực tiểu bởi $u(\cdot,\cdot,c)=v_{\bar p_c}$, duy
+  nhất sai khác các tập null theo Lebesgue của $(x,t)$.
+\item Với mọi $c$ và mọi lịch $w$ như trong Định lý~\ref{ch02:thm-twofields}(c), trường
+  $(1+w(t))v_{\bar p_c}-w(t)v_{\mathrm{unc}}^\star$ có quỹ đạo duy nhất, mọi quỹ đạo hội tụ, và các điểm
+  xuất phát có giới hạn không phải nguyên tử tạo thành một tập có độ đo Lebesgue $0$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+\pfstep{Bước 1 ($\bar p_c\in\Ppos$).} Vì
+\[
+\Pr(Q(\widetilde Y)=c)=N^{-1}\sum_j\int_{Q^{-1}(c)}K_h(y-y^j)\,dy>0,
+\]
+tập $Q^{-1}(c)$ có độ đo Lebesgue dương (tích phân trên tập null bằng $0$). Vì $K_h>0$ khắp nơi, mọi
+tích phân ở tử số của $\bar p_{c,i}$ dương, nên $\bar p_c\in\Ppos$.
+
+\pfstep{Bước 2 (rủi ro được cực tiểu từng ô bởi kỳ vọng có điều kiện).}
+Rủi ro là tổng trên $c\in\mathcal Q$ của $\Pr(Q(\widetilde Y)=c)$ nhân rủi ro có điều kiện cho
+$Q(\widetilde Y)=c$, và $u(\cdot,\cdot,c)$ chỉ xuất hiện trong số hạng thứ $c$. Số hạng đó được cực tiểu
+(theo phân rã $L^2$ của chương trước) bởi
+\[
+\E\bigl[X_1-X_0\mid X_t=x,t,\,Q(\widetilde Y)=c\bigr],
+\]
+duy nhất sai khác tập null vì $X_t$ có mật độ dương khi $t<1$.
+
+\pfstep{Bước 3 (kỳ vọng có điều kiện là $v_{\bar p_c}$).}
+Có điều kiện theo $Q(\widetilde Y)=c$, $I$ có phân phối $\bar p_c$ và $X_1=a_I$. Vì $X_0$ độc lập với
+$(I,\widetilde Y)$, dưới điều kiện này $X_0\sim\pi_0$ vẫn độc lập với $I$. Bổ đề coupling hỗn hợp đồng
+nhất kỳ vọng có điều kiện với $v_{\bar p_c}$.
+
+\pfstep{Bước 4 (dẫn hướng trên $v_{\bar p_c}$).}
+Chứng minh trường hợp dẫn hướng của Định lý~\ref{ch02:thm-twofields}(c) dùng prior có điều kiện
+$p_c=p^{(h)}(y)$ chỉ qua $p_c\in\Ppos$. Thay nó bằng $\bar p_c$, thuộc $\Ppos$ theo Bước 1.
+
+\pfstep{Kết luận.} Bước 1--3 cho (a), và Bước 4 cho (b).
+\end{proof}
+
+\paragraph{Nút cổ chai khác trung bình trường.} Trường $v_{\bar p_c}$ là một hỗn hợp trường dương
+$v_\Pi$ chỉ theo nghĩa tầm thường $\Pi=\delta_{\bar p_c}$. Nói chung nó không phải trung bình trường
+\[
+\int v_{p^{(h)}(y)}\,\nu_c(dy)
+\]
+trên các nhãn của ô, với $\nu_c$ là phân phối của $\widetilde Y$ cho $Q(\widetilde Y)=c$. Thật vậy,
+$\bar p_c$ là trung bình của các trọng số nhãn $p^{(h)}(y)$ dưới $\nu_c$, nên $v_{\bar p_c}$ lấy trung
+bình các trường $v_{p^{(h)}(y)}$ dưới $\nu_c$ được tái trọng số bởi
+\[
+\sum_j p^{(h)}_j(y)\,\pi_0\bigl((x-ta_j)/\eps\bigr),
+\]
+một thừa số phụ thuộc $(x,t)$. Vậy nút cổ chai không thỏa giả thiết của định lý ghép (chương sau) cũng
+không cho kết luận của nó: ở một truy vấn thô, dẫn hướng kết thúc ở một nguyên tử hầu chắc chắn. Phép
+ghép cần lấy trung bình các trường có điều kiện với trọng số độc lập với vị trí hiện tại.
+
+
+\subsubsection{Chứng minh (a) cho dẫn hướng, (b) và (b$'$)}
+\paperref{A, \lbl{apx:pf-cfgatom}}
+
+\begin{proof}[Chứng minh trường hợp dẫn hướng của Định lý~\ref{ch02:thm-twofields}(a), và (b)]
+\pfstep{Phần (a).} Đây là trường hợp dẫn hướng của Định lý~\ref{ch02:thm-twofields}(c), đã chứng minh ở
+trên, với lịch hằng $w(t)\equiv w$.
+
+\pfstep{Chuẩn bị cho (b).} Ở đây dấu chấm là đạo hàm theo thời gian gốc $t$. Đặt
+\[
+m=\sum_jq_ja_j,\qquad q_j\propto\exp\bigl(-|x-ta_j|^2/2\eps^2\bigr),\qquad
+D_j=|x-ta_j|^2,\qquad u=x-ta_i,\qquad Y=|u|^2 .
+\]
+($q$ là trọng số hậu nghiệm với prior đều, tức của trường không điều kiện.) Ta chứng minh, với
+$0<t_0<t<1$,
+\begin{equation}
+|x_t-ta_i|^2\le\eps^2\left[\frac{|x_{t_0}-t_0a_i|^2}{(1-t_0)^2}
++2w\log N\log\frac{t(1-t_0)}{t_0\eps}\right].
+\label{ch02:eq-guided-hard-rate}
+\end{equation}
+
+\pfstep{Bước 1 (trường dẫn hướng là $((1+w)a_i-wm-x)/\eps$ và đặt chỉnh).}
+Dưới điều kiện cứng, trường có điều kiện là $(a_i-x)/\eps$ và trường không điều kiện là $(m-x)/\eps$.
+Do đó trường dẫn hướng là
+\[
+(1+w)\frac{a_i-x}{\eps}-w\frac{m-x}{\eps}=\frac{(1+w)a_i-wm-x}{\eps},
+\]
+trơn với tăng trưởng tuyến tính trên $[0,T]$ với $T<1$, nên nghiệm tồn tại và duy nhất.
+
+\pfstep{Bước 2 (chặn Gibbs: $2t\,u\cdot(a_i-m)\le2\eps^2\log N$).}
+Đặt $Z=\sum_je^{-D_j/2\eps^2}$. Khi đó $\log q_j=-D_j/2\eps^2-\log Z$, nên entropy
+$\mathrm H(q)=-\sum_jq_j\log q_j$, vốn $\le\log N$ (entropy của phân phối trên $N$ điểm lớn nhất ở
+phân phối đều), thỏa
+\[
+\mathrm H(q)=\sum_jq_j\frac{D_j}{2\eps^2}+\log Z .
+\]
+Chỉ giữ số hạng $j=i$ của $Z$ cho $\log Z\ge-D_i/2\eps^2$. Do đó
+\[
+\sum_jq_jD_j=2\eps^2\bigl(\mathrm H(q)-\log Z\bigr)\le2\eps^2\log N+D_i .
+\]
+Vì $x-ta_j=u+t(a_i-a_j)$,
+\[
+D_j-D_i=2t\,u\cdot(a_i-a_j)+t^2|a_i-a_j|^2,\qquad
+\sum_jq_j(D_j-D_i)=2t\,u\cdot(a_i-m)+t^2\sum_jq_j|a_i-a_j|^2,
+\]
+(dùng $\sum_jq_j(a_i-a_j)=a_i-m$), và vì số hạng $t^2\sum_jq_j|a_i-a_j|^2\ge0$, màn trước cho
+\[
+2t\,u\cdot(a_i-m)\le\sum_jq_j(D_j-D_i)\le2\eps^2\log N .
+\]
+
+\pfstep{Bước 3 (bất đẳng thức vi phân cho $Y/\eps^2$).}
+Theo Bước 1 và $\eps=1-t$,
+\[
+\dot u=\dot x-a_i=\frac{(1+w)a_i-wm-x-\eps a_i}{\eps}=\frac{ta_i-x+w(a_i-m)}{\eps}=\frac{-u+w(a_i-m)}{\eps}.
+\]
+Theo Bước 2 ($u\cdot(a_i-m)\le\eps^2\log N/t$) và $w\ge0$,
+\begin{align*}
+\dot Y=2u\cdot\dot u&=-\frac{2Y}{\eps}+\frac{2w\,u\cdot(a_i-m)}{\eps}
+\le-\frac{2Y}{\eps}+\frac{2w\eps\log N}{t},\\
+\frac{d}{dt}\Bigl(\frac{Y}{\eps^2}\Bigr)&=\frac{\dot Y}{\eps^2}+\frac{2Y}{\eps^3}
+\le\frac{2w\log N}{t\eps} ,
+\end{align*}
+trong đó dòng hai dùng $\frac{d}{dt}\eps^{-2}=2\eps^{-3}$ (vì $\frac{d\eps}{dt}=-1$), và số hạng
+$-2Y/\eps^3$ triệt tiêu với $+2Y/\eps^3$.
+
+\pfstep{Bước 4 (tích phân cho \eqref{ch02:eq-guided-hard-rate}).}
+Tích phân Bước 3 từ $t_0$ tới $t$, dùng
+\[
+\int_{t_0}^t\frac{ds}{s(1-s)}=\Bigl[\log\frac{s}{1-s}\Bigr]_{t_0}^t=\log\frac{t(1-t_0)}{t_0\eps}
+\]
+(phân tích $\frac1{s(1-s)}=\frac1s+\frac1{1-s}$), rồi nhân với $\eps^2$.
+
+\pfstep{Kết luận.} Vế phải của \eqref{ch02:eq-guided-hard-rate} tiến về $0$, vì
+$\eps^2\log(1/\eps)\to0$. Vì $|x_t-a_i|\le|x_t-ta_i|+\eps|a_i|$, ta có $x_t\to a_i$ với mọi điểm xuất
+phát.
+
+\pfstep{Phần (b$'$): dẫn hướng phụ thuộc thời gian dưới điều kiện cứng.} Với $w:[0,1)\to[0,\infty)$ đo
+được và bị chặn địa phương, cùng tính toán đúng với hầu hết mọi $t$ và cho
+\[
+|x_t-ta_i|^2\le\eps^2\Bigl[\frac{|x_{t_0}-t_0a_i|^2}{(1-t_0)^2}
++2\log N\int_{t_0}^t\frac{w(s)\,ds}{s(1-s)}\Bigr].
+\]
+Nếu $w(s)\le W_0(1-s)^{-\gamma}$ trên $[t_0,1)$ với $0<\gamma<2$ thì (dùng $1/s\le1/t_0$)
+\[
+\int_{t_0}^t\frac{w(s)\,ds}{s(1-s)}\le\frac{W_0}{t_0}\int_{t_0}^t(1-s)^{-1-\gamma}\,ds
+=\frac{W_0}{t_0\gamma}\bigl(\eps^{-\gamma}-(1-t_0)^{-\gamma}\bigr)\le\frac{W_0}{t_0\gamma}\eps^{-\gamma},
+\]
+nên $|x_t-ta_i|^2=O(\eps^{2-\gamma})\to0$ với mọi điểm xuất phát. Điều kiện này chỉ là đủ.
+\end{proof}
+
+
+\begin{addednote}[: ví dụ số cho dẫn hướng trong một chiều]
+Hai nguyên tử $a_1=1$, $a_2=-1$, prior có điều kiện $p_c=(0.7,0.3)$, prior không điều kiện
+$p_u=(\tfrac12,\tfrac12)$. Trong 1 chiều, flow bảo toàn thứ tự nên có ngưỡng $x^*(w)$. Tích phân số
+(scipy, Radau trong $\tau$) cho:
+\begin{center}
+\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+$w$ & $0$ & $1$ & $2$ & $4$\\
+\midrule
+ngưỡng $x^*$ & $-0.524$ & $-1.021$ & $-1.447$ & $-2.139$\\
+$\Prob_{\pi_0}(X_1=a_1)$ & $0.700$ & $0.846$ & $0.926$ & $0.984$\\
+\bottomrule
+\end{tabular}
+\end{center}
+Với $w=0$ ta lại được $\Prob=p_{c,1}=0.7$. Dẫn hướng tăng khối lượng của nguyên tử được ưu tiên, nhưng
+mọi khối lượng vẫn trên hai nguyên tử, đúng như Định lý~\ref{ch02:thm-twofields}(a). Ứng viên duy nhất
+ngoài nguyên tử là trung điểm $0$; Hình~\ref{ch02:fig-guidance} cho thấy các quỹ đạo xuất phát sát
+ngưỡng ``do dự'' gần $0$ một lúc rồi tách ra.
+
+Kiểm tra \eqref{ch02:eq-guided-hard-rate}: nguyên tử $\{-1,1,3\}$, điều kiện cứng tại $a_i=1$, $w=3$,
+$t_0=0.1$, $x_{t_0}=-2$. Tại $t=0.9;\,0.99;\,0.999$ vế trái là
+$1.1\cdot10^{-4};\ 1.1\cdot10^{-6};\ 1.1\cdot10^{-8}$, còn vế phải là
+$0.344;\ 5.0\cdot10^{-3};\ 6.5\cdot10^{-5}$: chặn đúng nhưng không chặt, phù hợp với nhận xét rằng tốc
+độ thật là $O(\eps)$ (Liu--Zuazua).
+\end{addednote}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.8\textwidth,height=5.2cm,xmin=0,xmax=1,ymin=-2.3,ymax=2.1,
+  xlabel={$t$},ylabel={$x_t$},grid=major,grid style={gray!15},
+  every axis plot/.append style={line width=0.8pt}]
+\addplot[gray] coordinates {(0.000,-2.200) (0.020,-2.132) (0.040,-2.065) (0.060,-1.999) (0.080,-1.933) (0.100,-1.868) (0.120,-1.804) (0.140,-1.742) (0.160,-1.681) (0.180,-1.621) (0.200,-1.563) (0.220,-1.507) (0.240,-1.454) (0.260,-1.402) (0.280,-1.354) (0.300,-1.308) (0.320,-1.265) (0.340,-1.225) (0.360,-1.189) (0.380,-1.157) (0.400,-1.129) (0.420,-1.105) (0.440,-1.085) (0.460,-1.069) (0.480,-1.056) (0.500,-1.047) (0.520,-1.041) (0.540,-1.036) (0.560,-1.033) (0.580,-1.031) (0.600,-1.029) (0.620,-1.027) (0.640,-1.026) (0.660,-1.024) (0.680,-1.023) (0.700,-1.021) (0.720,-1.020) (0.740,-1.019) (0.760,-1.017) (0.780,-1.016) (0.800,-1.014) (0.820,-1.013) (0.840,-1.011) (0.860,-1.010) (0.880,-1.009) (0.900,-1.007) (0.910,-1.006) (0.913,-1.006) (0.916,-1.006) (0.919,-1.006) (0.922,-1.006) (0.925,-1.005) (0.928,-1.005) (0.931,-1.005) (0.935,-1.005) (0.938,-1.004) (0.941,-1.004) (0.944,-1.004) (0.947,-1.004) (0.950,-1.004) (0.953,-1.003) (0.956,-1.003) (0.959,-1.003) (0.962,-1.003) (0.965,-1.002) (0.968,-1.002) (0.971,-1.002) (0.974,-1.002) (0.978,-1.002) (0.981,-1.001) (0.984,-1.001) (0.987,-1.001) (0.990,-1.001) (0.993,-1.001) (0.996,-1.000) (0.999,-1.000)};
+\addplot[net] coordinates {(0.000,-1.457) (0.020,-1.404) (0.040,-1.351) (0.060,-1.299) (0.080,-1.247) (0.100,-1.196) (0.120,-1.145) (0.140,-1.095) (0.160,-1.045) (0.180,-0.997) (0.200,-0.949) (0.220,-0.901) (0.240,-0.855) (0.260,-0.810) (0.280,-0.765) (0.300,-0.722) (0.320,-0.680) (0.340,-0.639) (0.360,-0.599) (0.380,-0.560) (0.400,-0.523) (0.420,-0.487) (0.440,-0.452) (0.460,-0.419) (0.480,-0.387) (0.500,-0.357) (0.520,-0.328) (0.540,-0.301) (0.560,-0.276) (0.580,-0.253) (0.600,-0.233) (0.620,-0.216) (0.640,-0.205) (0.660,-0.200) (0.680,-0.209) (0.700,-0.235) (0.720,-0.276) (0.740,-0.326) (0.760,-0.378) (0.780,-0.430) (0.800,-0.482) (0.820,-0.533) (0.840,-0.585) (0.860,-0.637) (0.880,-0.689) (0.900,-0.741) (0.910,-0.767) (0.913,-0.775) (0.916,-0.783) (0.919,-0.791) (0.922,-0.799) (0.925,-0.806) (0.928,-0.814) (0.931,-0.822) (0.935,-0.830) (0.938,-0.838) (0.941,-0.846) (0.944,-0.854) (0.947,-0.862) (0.950,-0.870) (0.953,-0.878) (0.956,-0.886) (0.959,-0.894) (0.962,-0.902) (0.965,-0.910) (0.968,-0.918) (0.971,-0.926) (0.974,-0.934) (0.978,-0.942) (0.981,-0.950) (0.984,-0.958) (0.987,-0.966) (0.990,-0.974) (0.993,-0.981) (0.996,-0.989) (0.999,-0.997)};
+\addplot[net] coordinates {(0.000,-1.437) (0.020,-1.384) (0.040,-1.332) (0.060,-1.280) (0.080,-1.229) (0.100,-1.178) (0.120,-1.127) (0.140,-1.077) (0.160,-1.028) (0.180,-0.980) (0.200,-0.932) (0.220,-0.885) (0.240,-0.839) (0.260,-0.794) (0.280,-0.750) (0.300,-0.706) (0.320,-0.664) (0.340,-0.623) (0.360,-0.583) (0.380,-0.544) (0.400,-0.507) (0.420,-0.470) (0.440,-0.435) (0.460,-0.401) (0.480,-0.368) (0.500,-0.336) (0.520,-0.306) (0.540,-0.276) (0.560,-0.248) (0.580,-0.220) (0.600,-0.192) (0.620,-0.163) (0.640,-0.131) (0.660,-0.093) (0.680,-0.040) (0.700,0.035) (0.720,0.114) (0.740,0.182) (0.760,0.246) (0.780,0.309) (0.800,0.372) (0.820,0.435) (0.840,0.497) (0.860,0.560) (0.880,0.623) (0.900,0.686) (0.910,0.717) (0.913,0.727) (0.916,0.737) (0.919,0.746) (0.922,0.756) (0.925,0.766) (0.928,0.775) (0.931,0.785) (0.935,0.794) (0.938,0.804) (0.941,0.814) (0.944,0.823) (0.947,0.833) (0.950,0.843) (0.953,0.852) (0.956,0.862) (0.959,0.872) (0.962,0.881) (0.965,0.891) (0.968,0.900) (0.971,0.910) (0.974,0.920) (0.978,0.929) (0.981,0.939) (0.984,0.949) (0.987,0.958) (0.990,0.968) (0.993,0.978) (0.996,0.987) (0.999,0.997)};
+\addplot[exact] coordinates {(0.000,-0.800) (0.020,-0.760) (0.040,-0.720) (0.060,-0.681) (0.080,-0.641) (0.100,-0.602) (0.120,-0.563) (0.140,-0.525) (0.160,-0.486) (0.180,-0.448) (0.200,-0.409) (0.220,-0.371) (0.240,-0.333) (0.260,-0.295) (0.280,-0.257) (0.300,-0.219) (0.320,-0.181) (0.340,-0.143) (0.360,-0.104) (0.380,-0.065) (0.400,-0.025) (0.420,0.016) (0.440,0.057) (0.460,0.100) (0.480,0.143) (0.500,0.187) (0.520,0.230) (0.540,0.272) (0.560,0.312) (0.580,0.350) (0.600,0.385) (0.620,0.418) (0.640,0.450) (0.660,0.482) (0.680,0.512) (0.700,0.543) (0.720,0.573) (0.740,0.604) (0.760,0.634) (0.780,0.665) (0.800,0.695) (0.820,0.726) (0.840,0.756) (0.860,0.787) (0.880,0.817) (0.900,0.848) (0.910,0.863) (0.913,0.868) (0.916,0.872) (0.919,0.877) (0.922,0.882) (0.925,0.886) (0.928,0.891) (0.931,0.896) (0.935,0.900) (0.938,0.905) (0.941,0.910) (0.944,0.914) (0.947,0.919) (0.950,0.924) (0.953,0.928) (0.956,0.933) (0.959,0.938) (0.962,0.942) (0.965,0.947) (0.968,0.952) (0.971,0.956) (0.974,0.961) (0.978,0.966) (0.981,0.970) (0.984,0.975) (0.987,0.980) (0.990,0.984) (0.993,0.989) (0.996,0.994) (0.999,0.998)};
+\addplot[exact] coordinates {(0.000,0.000) (0.020,0.024) (0.040,0.048) (0.060,0.072) (0.080,0.096) (0.100,0.120) (0.120,0.144) (0.140,0.169) (0.160,0.193) (0.180,0.218) (0.200,0.242) (0.220,0.267) (0.240,0.292) (0.260,0.318) (0.280,0.343) (0.300,0.369) (0.320,0.395) (0.340,0.420) (0.360,0.446) (0.380,0.472) (0.400,0.497) (0.420,0.522) (0.440,0.546) (0.460,0.569) (0.480,0.591) (0.500,0.611) (0.520,0.630) (0.540,0.648) (0.560,0.665) (0.580,0.681) (0.600,0.697) (0.620,0.712) (0.640,0.728) (0.660,0.743) (0.680,0.758) (0.700,0.773) (0.720,0.788) (0.740,0.803) (0.760,0.818) (0.780,0.834) (0.800,0.849) (0.820,0.864) (0.840,0.879) (0.860,0.894) (0.880,0.909) (0.900,0.924) (0.910,0.932) (0.913,0.934) (0.916,0.937) (0.919,0.939) (0.922,0.941) (0.925,0.944) (0.928,0.946) (0.931,0.948) (0.935,0.950) (0.938,0.953) (0.941,0.955) (0.944,0.957) (0.947,0.960) (0.950,0.962) (0.953,0.964) (0.956,0.967) (0.959,0.969) (0.962,0.971) (0.965,0.974) (0.968,0.976) (0.971,0.978) (0.974,0.981) (0.978,0.983) (0.981,0.985) (0.984,0.988) (0.987,0.990) (0.990,0.992) (0.993,0.995) (0.996,0.997) (0.999,0.999)};
+\addplot[exact] coordinates {(0.000,1.000) (0.020,1.004) (0.040,1.008) (0.060,1.013) (0.080,1.018) (0.100,1.023) (0.120,1.028) (0.140,1.033) (0.160,1.039) (0.180,1.044) (0.200,1.050) (0.220,1.055) (0.240,1.061) (0.260,1.066) (0.280,1.071) (0.300,1.076) (0.320,1.080) (0.340,1.083) (0.360,1.086) (0.380,1.088) (0.400,1.089) (0.420,1.089) (0.440,1.088) (0.460,1.087) (0.480,1.085) (0.500,1.083) (0.520,1.080) (0.540,1.077) (0.560,1.074) (0.580,1.071) (0.600,1.067) (0.620,1.064) (0.640,1.061) (0.660,1.057) (0.680,1.054) (0.700,1.050) (0.720,1.047) (0.740,1.044) (0.760,1.040) (0.780,1.037) (0.800,1.034) (0.820,1.030) (0.840,1.027) (0.860,1.024) (0.880,1.020) (0.900,1.017) (0.910,1.015) (0.913,1.015) (0.916,1.014) (0.919,1.014) (0.922,1.013) (0.925,1.013) (0.928,1.012) (0.931,1.012) (0.935,1.011) (0.938,1.010) (0.941,1.010) (0.944,1.009) (0.947,1.009) (0.950,1.008) (0.953,1.008) (0.956,1.007) (0.959,1.007) (0.962,1.006) (0.965,1.006) (0.968,1.005) (0.971,1.005) (0.974,1.004) (0.978,1.004) (0.981,1.003) (0.984,1.003) (0.987,1.002) (0.990,1.002) (0.993,1.001) (0.996,1.001) (0.999,1.000)};
+\addplot[exact] coordinates {(0.000,2.000) (0.020,1.984) (0.040,1.969) (0.060,1.954) (0.080,1.939) (0.100,1.924) (0.120,1.910) (0.140,1.895) (0.160,1.881) (0.180,1.866) (0.200,1.851) (0.220,1.836) (0.240,1.820) (0.260,1.803) (0.280,1.786) (0.300,1.768) (0.320,1.750) (0.340,1.731) (0.360,1.711) (0.380,1.690) (0.400,1.669) (0.420,1.648) (0.440,1.626) (0.460,1.604) (0.480,1.582) (0.500,1.560) (0.520,1.537) (0.540,1.515) (0.560,1.493) (0.580,1.470) (0.600,1.448) (0.620,1.426) (0.640,1.403) (0.660,1.381) (0.680,1.358) (0.700,1.336) (0.720,1.314) (0.740,1.291) (0.760,1.269) (0.780,1.246) (0.800,1.224) (0.820,1.202) (0.840,1.179) (0.860,1.157) (0.880,1.134) (0.900,1.112) (0.910,1.101) (0.913,1.097) (0.916,1.094) (0.919,1.090) (0.922,1.087) (0.925,1.084) (0.928,1.080) (0.931,1.077) (0.935,1.073) (0.938,1.070) (0.941,1.066) (0.944,1.063) (0.947,1.060) (0.950,1.056) (0.953,1.053) (0.956,1.049) (0.959,1.046) (0.962,1.042) (0.965,1.039) (0.968,1.035) (0.971,1.032) (0.974,1.029) (0.978,1.025) (0.981,1.022) (0.984,1.018) (0.987,1.015) (0.990,1.011) (0.993,1.008) (0.996,1.005) (0.999,1.001)};
+\addplot[only marks,mark=*,exact,mark size=2pt] coordinates {(1,1) (1,-1)};
+\addplot[only marks,mark=o,blend,mark size=2.2pt,thick] coordinates {(1,0)};
+\end{axis}
+\end{tikzpicture}
+\caption{Dẫn hướng $w=2$ trong một chiều: $a_{1,2}=\pm1$, $p_c=(0.7,0.3)$, $p_u$ đều. Quỹ đạo từ
+$x_0\in\{-2.2,\ x^*-0.01,\ x^*+0.01,\ -0.8,\ 0,\ 1,\ 2\}$ với ngưỡng $x^*\approx-1.447$. Hai quỹ đạo sát
+ngưỡng (đỏ cam) đi gần trung điểm $0$ (vòng tím) tới khoảng $t\approx0.85$ rồi tách về hai nguyên tử.
+(Hình do người soạn vẽ; số liệu tính bằng Python.)}
+\label{ch02:fig-guidance}
+\end{figure}
+
+\begin{exercise}
+\label{ch02:ex-guidance}
+(a) Kiểm tra trường hợp $c<0$ ở Bước 1 của chứng minh Định lý~\ref{ch02:thm-twofields}(a):
+$(1+w)v_q-wv_p$ với $w=-c$ bằng $c\,v_p+(1-c)\,v_q$.
+(b) Với $w<0$ (dẫn hướng âm) thì $w(1+w)|m_c-m_u|^2$ có dấu gì khi $-1<w<0$? Giải thích vì sao
+Định lý~\ref{ch02:thm-posmix}(e) vẫn cho kết luận dù chứng minh ở Mục này không áp dụng nguyên văn.
+(c) Ba trường: viết $\sum_{k=1}^3c_k|u_k|^2$ với $\sum c_k=1$ dưới dạng $|\sum_kc_ku_k|^2$ cộng một
+dạng toàn phương của các hiệu $u_k-u_\ell$. Chỉ ra rằng khi có hai hệ số dương và một âm, dạng toàn
+phương này không có dấu cố định. (Đây là cửa ngõ của chương sau; đừng tìm cách kết luận gì thêm.)
+\end{exercise}
+
+% ======================================================================
+\subsection{So sánh với các định lý hội tụ gần nhất}
+\label{ch02:sec-comparison}
+\paperref{A, mục \lbl{apx:comparison}}
+
+Mục này đặt các kết quả dương của chương bên cạnh các định lý hội tụ gần nhất cho flow tất định và
+định lý về giá gần nhất cho bộ lấy mẫu ngẫu nhiên. Ta chỉ thuật lại những gì bài nói về các công trình
+đó.
+
+\subsubsection{Phép đổi biến sang ODE dòng nhiệt}
+
+Liu--Zuazua (\emph{A PDE perspective on generative diffusion models}, 2025; và
+\emph{Convergence of singular dynamics driven by mixed logarithmic heat gradients}, 2026) tích phân ODE
+probability-flow của \emph{dòng nhiệt} (heat flow). Bài này tích phân trường flow matching của nội suy
+tuyến tính. Hai cái liên hệ bởi một phép đổi biến chính xác (Wan và cộng sự, ICML 2025, Mệnh đề
+2.1--2.2). Đặt
+\[
+y=x/t,\qquad \varsigma=\eps/t .
+\]
+
+\pfstep{Phân phối của $X_t/t$.} Vì $X_t=\eps X_0+tX_1$, ta có $X_t/t=X_1+\varsigma X_0$ với
+$X_0\sim\N(0,I_d)$ độc lập, nên $\law(X_t/t)=\mu*\N(0,\varsigma^2I_d)$ với $\mu$ là phân phối dữ liệu.
+Gọi mật độ này là $p_\varsigma$.
+
+\pfstep{Công thức Tweedie.} Với $Y=X_1+\varsigma X_0$,
+\[
+\nabla\log p_\varsigma(y)=\frac{\E[X_1\mid X_t/t=y]-y}{\varsigma^2}.
+\]
+(Chứng minh chuẩn: $p_\varsigma(y)=\int\phi_\varsigma(y-x_1)\mu(dx_1)$ với $\phi_\varsigma$ mật độ
+Gauss; $\nabla\phi_\varsigma(y-x_1)=-\frac{y-x_1}{\varsigma^2}\phi_\varsigma(y-x_1)$; chia cho
+$p_\varsigma$ ra kỳ vọng hậu nghiệm.)
+
+\pfstep{Phương trình mới.} Đặt $m=\E[X_1\mid X_t=x]=\E[X_1\mid X_t/t=y]$. Phương trình
+$dx/dt=(m-x)/\eps$ trở thành, với $x=ty$:
+\[
+\frac{dy}{dt}=\frac{\dot x}{t}-\frac{x}{t^2}=\frac{m-ty}{\eps t}-\frac{y}{t}=\frac{m-ty-\eps y}{\eps t}
+=\frac{m-y}{\eps t}.
+\]
+Vì $\varsigma=(1-t)/t$, $d\varsigma/dt=-1/t^2$, nên
+\[
+\frac{dy}{d\varsigma}=\frac{m-y}{\eps t}\cdot(-t^2)=-\frac{t}{\eps}(m-y)=-\frac{m-y}{\varsigma}
+=-\varsigma\nabla\log p_\varsigma(y),
+\]
+đó là ODE probability-flow của dòng nhiệt. Điều này đúng với mọi phân phối thực nghiệm có trọng số,
+nên đúng với mỗi trường theo prior, và các tổ hợp trường với trọng số tổng bằng một trở thành cùng tổ
+hợp đó của các score (vì $\sum_kc_k(m_k-y)=\sum_kc_km_k-y$ khi $\sum c_k=1$). \emph{Thời gian nhiệt}
+$\varsigma^2/2$ giảm về $0$ khi $t$ tăng tới $1$, và $dy/d(\varsigma^2/2)$ bằng trừ score tổ hợp. Wan
+và cộng sự phát biểu phép đổi biến này cho lịch tổng quát và phân tích ODE flow matching qua nó; bài A
+áp dụng nó cho các tổ hợp trường theo prior.
+
+\pfstep{Khuếch tán variance-preserving và CFG.} Quá trình variance-preserving
+$x_t=\alpha_tx_0+\sigma_tz$ của khuếch tán tiềm (latent diffusion) quy về cùng phương trình: trong
+$y=x/\alpha_t$ và $\varsigma=\sigma_t/\alpha_t$, ODE probability-flow của nó là
+$dy/d\varsigma=-\varsigma\nabla\log p_\varsigma(y)$ (Karras và cộng sự 2022, mục 2), nên một bộ tích
+phân tất định của nó tích phân ODE dòng nhiệt của phân phối các mã tiềm. CFG tạo
+$(1+w)\hat\epsilon_c-w\hat\epsilon_u$ từ các dự đoán nhiễu, vốn là $-\sigma_t$ nhân score, nên các hệ
+số cộng lại bằng một và đó là cùng tổ hợp score như trường dẫn hướng $(1+w)\vstar-wv_{\mathrm{unc}}^\star$.
+
+\paragraph{Phép hội cứng ở nhãn định danh.} Cùng phép đổi biến đặt phép hội cứng (một chương sau) vào
+khuôn khổ của Liu--Zuazua (2026, Định lý 2.5, phiên bản 2), cho sự hội tụ của nó; bài có nhận xét sau
+định lý tương ứng về những gì định lý đó thêm vào.
+
+\subsubsection{Dẫn hướng cố định trên một giá hữu hạn chung: một suy diễn từ tài liệu}
+
+Bài chỉ ra rằng, với dẫn hướng cường độ cố định $w\ge0$, khẳng định nguyên tử của
+Định lý~\ref{ch02:thm-twofields}(a) cũng suy ra được từ Jiang--Ma (2026, \emph{Analytic distribution
+of classifier-free guidance for schedule design}) và Liu--Zuazua (2026). Suy diễn cần $w_+:=1+w\ge1$
+(hoặc $w_+\le0$ sau khi đổi chỗ hai prior); với $0<w_+<1$ phép so sánh thất bại, và khoảng đó chính là
+Định lý~\ref{ch02:thm-posmix} với hai prior. Lộ trình, theo bài:
+\begin{enumerate}[leftmargin=2em,itemsep=2pt]
+\item Gọi $\mu^p_s,\mu^q_s$ là mật độ nhiệt tại thời gian nhiệt $s=\varsigma^2/2$ của hai prior dương
+  trên $A$, và $H_s=(\mu^p_s)^{w_+}(\mu^q_s)^{1-w_+}$, $b_s=-\nabla\log H_s$ (trường dẫn hướng trong
+  tọa độ nhiệt). Khởi động flow dẫn hướng tại một thời gian nhiệt hữu hạn $T$ với mật độ $H_T/Z_T$,
+  $Z_T=\int H_T$, và gọi $\mu^w_s$ là mật độ của nó tại $s<T$. Jiang--Ma (Định lý 4.2, phương trình (16))
+  cho một \emph{công thức đặc trưng} (characteristic formula) cho mật độ này; các hỗn hợp Gauss trơn và
+  dương trên mọi khoảng $[s,T]$, nên công thức có nghĩa.
+\item Từ phương trình nhiệt, tích chưa chuẩn hóa thỏa
+  $\partial_sH_s+\nabla\cdot(H_sb_s)=-w_+(w_+-1)H_s|\nabla\log(\mu^p_s/\mu^q_s)|^2$. (Khai triển: với
+  $f=\log\mu^p_s$, $g=\log\mu^q_s$, ta có $\partial_sf=\Delta f+|\nabla f|^2$, $\nabla\cdot(H_sb_s)=-\Delta H_s$,
+  và $(\partial_sH_s-\Delta H_s)/H_s=w_+|\nabla f|^2+(1-w_+)|\nabla g|^2-|w_+\nabla f+(1-w_+)\nabla g|^2
+  =w_+(1-w_+)|\nabla f-\nabla g|^2$.) So với phương trình liên tục của $\mu^w_s$, dọc đặc trưng
+  $dY_u/du=b_u(Y_u)$:
+  \[
+  \frac{\mu^w_s(Y_s)}{H_s(Y_s)}=\frac{1}{Z_T}\exp\!\Bigl[-w_+(w_+-1)\int_s^T|\nabla\log(\mu^p_u/\mu^q_u)(Y_u)|^2\,du\Bigr]\le\frac1{Z_T}.
+  \]
+\item $\mu^p_s/\mu^q_s$ là trung bình có trọng số của các $p_j/q_j$, nên bị chặn bởi $M=\max_jp_j/q_j$,
+  đều theo $s,y$. Jensen cho $1\le Z_T\le M^{w_+}$. Do đó, đều xuống tới thời gian nhiệt $0$,
+  $\mu^w_s\le M^{w_+}\mu^q_s$.
+\item Với $f(y)=\min\{1,\dist(y,A)\}$: $\int f\mu^w_s\le M^{w_+}\int f\mu^q_s\to0$, vì $\mu^q_s$ hội tụ
+  yếu về prior nguyên tử. Liu--Zuazua (2026, Định lý 2.5) cho mọi quỹ đạo một giới hạn $Y_0$; hội tụ bị
+  chặn cho $\E f(Y_0)=0$. Mật độ tham chiếu dương khắp nơi, nên tập điểm xuất phát ngoại lệ tại $T$ là
+  null. Flow từ thời gian CFM $0$ tới $t_T=(1+\sqrt{2T})^{-1}$ rồi $x\mapsto x/t_T$ là vi phôi, nên tập null
+  đó kéo về một tập null cho mọi nguồn liên tục tuyệt đối. Vì $x=ty$, hai tọa độ có cùng điểm cuối. Đường
+  ngoại lệ có thể xảy ra (ví dụ trung điểm của Liu--Zuazua 2026, Nhận xét 2.7).
+\end{enumerate}
+
+\subsubsection{Các tổ hợp, giá và bộ lấy mẫu khác}
+
+\begin{itemize}[leftmargin=2em,itemsep=2pt]
+\item \emph{Lịch.} Jiang--Ma (Định lý 4.3) cũng cho công thức mật độ với khoảng cắt dương cho lịch liên tục
+  tuyệt đối; số hạng thêm vào được kiểm soát bởi $\max_j|\log(p_j/q_j)|$ nhân biến phân toàn phần của
+  $w_+$, nên vẫn kiểm soát được phân phối biên khi biến phân đó hữu hạn tới $s=0$. Để có phân phối điểm
+  cuối còn cần hội tụ dọc quỹ đạo: ước lượng nhiễu của Liu--Zuazua (2026, Mệnh đề 3.1, Nhận xét 3.2) cho
+  điều này khi độ lệch của trọng số khỏi giới hạn khả tích bình phương theo thời gian logarit (ví dụ lịch
+  hằng gần điểm cuối). Định lý~\ref{ch02:thm-twofields}(c) phủ mọi lịch không âm bị chặn có biến phân hữu
+  hạn gần điểm cuối, kể cả lịch có bước nhảy và tiến chậm tùy ý tới giới hạn; Định lý~\ref{ch02:thm-posmix}
+  lấy trung bình trên mọi độ đo xác suất trên các prior dương.
+\item \emph{Giá khác nhau} chỉ xuất hiện ở đây qua điều kiện cứng. Với $w>0$ cố định, sự hội tụ về nguyên tử
+  được gán nhãn trong Định lý~\ref{ch02:thm-twofields}(b) cũng suy ra từ Liu--Zuazua (2026, Định lý 2.5 và
+  Hệ quả 3.7). Với nhãn lớp, các kết quả đó đặt mọi điểm cuối tại một nguyên tử của lớp hoặc một điểm hòa
+  của các nguyên tử của lớp; bài không quyết định các điểm hòa đó có mang xác suất dương không. Một tổ
+  hợp affine cố định của hai trường điều kiện cứng hội tụ (Định lý 2.5(i) của họ) về một trong hữu hạn
+  cân bằng ``giá gần nhất'', nên phân phối điểm cuối có giá hữu hạn (Hệ quả 3.5 của họ); các cân bằng này
+  không nhất thiết là nguyên tử, và bài không quyết định cái nào được đạt tới. Các cặp giá tổng quát, giá
+  compact không hữu hạn và bộ lấy mẫu ngẫu nhiên, mà Liu--Zuazua xét, không được xét ở đây.
+\item \emph{Bộ lấy mẫu ngẫu nhiên.} Azangulov và cộng sự (AISTATS 2026, Định lý 3, Nhận xét 4) chứng minh
+  rằng dẫn hướng bị chặn, cường độ đều trên $-\tfrac12$, có thể phụ thuộc thời gian và trạng thái, kết thúc
+  trong giá của phân phối có điều kiện hầu chắc chắn, cho mọi phân phối dữ liệu giá compact và mọi lớp
+  có xác suất dương. Chứng minh của họ chặn entropy tương đối giữa hai phân phối đường đi bằng định lý
+  Girsanov, vốn cần nhiễu Brown. Định lý~\ref{ch02:thm-twofields}(a),(c) là bản tất định cho dữ liệu hữu
+  hạn, với ``hầu mọi điểm xuất phát'' thay cho ``hầu mọi đường mẫu''.
+\item \emph{Flow tất định, giá lồi.} Với $w\ge0$ cố định, Cao và cộng sự (2026, Định lý 3.1) chứng minh quỹ
+  đạo từ mọi điểm xuất phát tiến tới giá của thành phần mục tiêu, khi các thành phần có giá lồi rời nhau
+  có điểm trong và mật độ mục tiêu bị chặn dưới; dữ liệu hữu hạn bị loại trừ, và với chúng có thể có tập
+  ngoại lệ (Ví dụ~\ref{ch02:ex-hyperplane}).
+\end{itemize}
+
+\paragraph{Các định lý cho một trường.} Bảng so sánh của bài (\lbl{tab:comparison}) còn liệt kê ba kết
+quả cho \emph{một} trường. Baptista và cộng sự (2025, Định nghĩa 6.2, Định lý 6.4): khớp score thực nghiệm
+tại một nhãn quan sát; phân phối thực nghiệm có điều kiện gán trọng số bằng nhau cho các mẫu cùng nhãn, và
+làm trơn Gauss của nó xác định score tối ưu. Wan và cộng sự (2025, Định lý 5.3): một trường flow matching,
+nguồn Gauss, reach dương và một chặn khối lượng địa phương; hầu mọi quỹ đạo có giới hạn, và phân phối của
+nó là phân phối dữ liệu, kể cả với dữ liệu hữu hạn. Liu--Zuazua (2025, Định lý 3.7): một score nhiệt, giá
+compact; hầu mọi điểm xuất phát cho giới hạn trên giá, với dữ liệu hữu hạn sai số $O(\varsigma)$ trong thời
+gian nhiệt $\varsigma^2/2$ (thời gian nhiệt $\varsigma^2/2=\eps^2/(2t^2)$, nên $\varsigma=O(\eps)$). Bảng xếp
+bài A ở dòng cuối: giá hữu hạn chung, prior dương, trường chính xác tất định; hỗn hợp xác suất tùy ý và dẫn
+hướng không âm bị chặn có biến phân bị chặn gần điểm cuối cho giới hạn nguyên tử hầu khắp nơi, còn một tổ
+hợp có dấu của ba trường có thể hút khối lượng dương về một điểm hòa.
+
+
+\begin{exercise}
+\label{ch02:ex-comparison}
+(a) Kiểm tra $t_T=(1+\sqrt{2T})^{-1}$ từ $s=\varsigma^2/2=T$ và $\varsigma=\eps/t$.
+(b) Chứng minh rằng nếu $\sum_kc_k=1$ thì tổ hợp $\sum_kc_kv_{p_k}$ trở thành
+$dy/d\varsigma=-\varsigma\sum_kc_k\nabla\log p^{(k)}_\varsigma(y)$, với $p^{(k)}_\varsigma$ là mật độ
+nhiệt của prior $p_k$. Điều gì hỏng nếu $\sum_kc_k\ne1$?
+\end{exercise}
+
+\subsection*{Tóm tắt chương}
+\begin{itemize}[leftmargin=2em,itemsep=1pt]
+\item Mọi can thiệp là tổ hợp $\sum_kc_kv_{p_k}$, $\sum_kc_k=1$; trong $\tau=-\log\eps$ nó là
+  $\dot x=\bar m-x$, với $\operatorname{div}=\beta\Theta-d$.
+\item Giới hạn chỉ có thể là ứng viên trong tập hữu hạn $\cand'$ (nguyên tử và tâm ngoại tiếp của các
+  nhóm nguyên tử gần nhất cách đều).
+\item Khuôn: (S1) động năng hữu hạn $\Rightarrow$ hội tụ; (S2)
+  $\int\operatorname{div}\to+\infty$ gần ứng viên ngoài giá $\Rightarrow$ lưu vực null.
+\item Hỗn hợp dương: (S1) bằng năng lượng log-partition giảm; (S2) bằng $\Theta\ge0$ và bị chặn dưới
+  trên các thời điểm tốt. Tập ngoại lệ có thể là một siêu phẳng.
+\item Hai trường bất kỳ (kể cả CFG và lịch có biến phân bị chặn): (S1) bằng tích phân từng phần và chặn
+  KL $\log(1/p_{\min})$; (S2) bằng đồng nhất thức $\Theta=r^2-|m_w|^2+w(1+w)|m_c-m_u|^2+o(1)$.
+\item Prior dương là cần thiết: trung bình các trường cứng gửi mọi nguồn về một điểm trộn.
+\end{itemize}

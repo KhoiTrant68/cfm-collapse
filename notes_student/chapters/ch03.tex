@@ -1,0 +1,2175 @@
+% =====================================================================
+% Chương 03 -- Bài A (3): ghép hai can thiệp có thể rời nguyên tử; tiêu chí phổ
+% Nguồn: paper_theory/main.tex, mục sec:composition, sec:spectral (dòng 1247--1523),
+%        chứng minh apx:pf-composition, apx:pf-spectral, apx:pf-twoatom (dòng 4239--5313).
+% =====================================================================
+\section{Bài A (3): ghép hai can thiệp có thể rời nguyên tử; tiêu chí phổ}\label{ch:03}
+
+Các chương trước về bài A cho một thông điệp ``an toàn'': với prior dương, trộn dương các
+trường chính xác (\lbl{thm:posmix}) và mọi tổ hợp cố định của \emph{hai} trường chính xác, trong đó có
+dẫn hướng không cần bộ phân loại (classifier-free guidance, viết tắt CFG; \lbl{thm:twofields}),
+đều đưa điểm cuối về một nguyên tử huấn luyện hầu chắc chắn. Chương này cho thấy ranh giới của thông
+điệp đó. Chỉ cần \emph{ba} trường với hệ số có dấu, cụ thể là dẫn hướng áp lên một trung bình các
+trường có điều kiện, điểm cuối đã có thể dừng ở một điểm \emph{không phải} nguyên tử với xác suất
+dương. Ta gọi điểm như vậy là một \emph{điểm trộn} (blend).
+
+Chương gồm bốn phần.
+\begin{enumerate}[label=(\roman*)]
+\item Mục~\ref{ch03:sec-recall} nhắc lại ký hiệu và khuôn hai bước (S1)--(S2) mà mọi kết quả ``về
+  nguyên tử'' đi qua.
+\item Mục~\ref{ch03:sec-composition}: ví dụ hai nguyên tử trên $\R$ (\lbl{thm:composition}). Ta tính
+  được mọi thứ bằng tay: ngưỡng $w_c=1/\sinh^2B$, điểm hòa (tie) $0$ đổi từ đẩy sang hút, và một
+  khoảng mở các điểm xuất phát rơi vào điểm hòa.
+\item Mục~\ref{ch03:sec-spectral}: tiêu chí phổ trong số chiều bất kỳ (\lbl{thm:spectral}). Thay cho
+  đạo hàm $F_w'$ là một ma trận hiệp phương sai có dấu $\Gamma$; dấu các trị riêng của nó quyết định
+  lưu vực của điểm trộn có độ đo dương hay bằng không.
+\item Mục~\ref{ch03:sec-twoatom}: điểm hòa của hai nguyên tử trong số chiều bất kỳ
+  (\lbl{prop:twoatom}): muốn trộn hai ví dụ thì phải \emph{trừ} một trường ``lưỡng lự hơn'' nằm giữa.
+\end{enumerate}
+
+% ---------------------------------------------------------------------
+\subsection{Nhắc lại: trường theo prior, thời gian \texorpdfstring{$\tau$}{tau}, tập ứng viên, khuôn hai bước}
+\label{ch03:sec-recall}
+
+Mục này chỉ tóm tắt những gì cần dùng; mọi thứ đã có trong bài
+\paperref{A, Mục \lbl{sec:setup}, \lbl{sec:intervention-atomicity}, Phụ lục \lbl{apx:general-steps}}.
+
+\paragraph{Dữ liệu và trường theo prior.} Tập huấn luyện có $N$ \emph{nguyên tử} (atom) phân biệt
+$a_1,\dots,a_N\in\R^d$, mỗi nguyên tử kèm nhãn $y^i\in\R^k$. Nguồn là $X_0\sim\pi_0=\N(0,I_d)$, thời
+gian $t\in[0,1)$, thời gian còn lại $\eps=1-t$. Với một vector xác suất $p$ trên $\{1,\dots,N\}$
+(một \emph{prior} trên các nguyên tử), trường vận tốc của phép ghép cặp $I\sim p$, $X_1=a_I$ là
+\begin{equation}
+v_p(x,t)=\sum_j q_{p,j}(x,t)\,\frac{a_j-x}{\eps},\qquad
+q_{p,j}(x,t)=\frac{p_j\,\pi_0\big(\tfrac{x-ta_j}{\eps}\big)}{\sum_\ell p_\ell\,\pi_0\big(\tfrac{x-ta_\ell}{\eps}\big)}.
+\label{ch03:eq-prior-field}
+\end{equation}
+Trọng số $q_{p,\cdot}(x,t)$ là \emph{hậu nghiệm} (posterior) của chỉ số $I$ khi biết $X_t=x$, và
+$m_p=\sum_jq_{p,j}a_j$ là \emph{trung bình hậu nghiệm}. Ký hiệu $\Ppos$ là tập các prior có mọi thành
+phần dương. Trường chính xác ở nhãn nhòe (label noise, $h>0$) tại truy vấn $y$ là $v_{p^{(h)}(y)}$
+với $p^{(h)}_i(y)=K_h(y-y^i)/\sum_jK_h(y-y^j)$ và $K_h$ là nhân Gauss; trường không điều kiện là
+$v^\star_{\mathrm{unc}}=v_{p^{\mathrm{unc}}}$ với $p^{\mathrm{unc}}$ đều.
+
+\paragraph{Thời gian $\tau$ và hệ số $\beta$.} Đặt $\tau=-\log\eps$ (nên $d\tau=dt/\eps$ và
+$t\uparrow1\iff\tau\to\infty$) và
+\[
+\beta=\frac{t}{\eps^2}=e^{2\tau}-e^{\tau}\longrightarrow\infty .
+\]
+Với mọi tổ hợp $\sum_kc_kv_{p_k}$ có $\sum_kc_k=1$ (hệ số được phép âm), vì
+$\sum_kc_k(m_{p_k}-x)/\eps=(\bar m-x)/\eps$, phương trình quỹ đạo trong thời gian $\tau$ là
+\begin{equation}
+\frac{dx}{d\tau}=\bar m(x,\tau)-x,\qquad \bar m=\sum_kc_k\,m_{p_k}.
+\label{ch03:eq-tau}
+\end{equation}
+
+\paragraph{Đạo hàm của trung bình hậu nghiệm.} Số mũ của $\pi_0((x-ta_j)/\eps)$ là
+$-|x-ta_j|^2/2\eps^2$, có gradient theo $x$ bằng $-(x-ta_j)/\eps^2$; phần $-x/\eps^2$ chung cho mọi $j$
+nên bị triệt khi chuẩn hóa, còn lại $\nabla_x\log q_{p,j}=\beta(a_j-m_p)$. Từ đó
+\begin{equation}
+D_xm_p=\beta\,\Cov_{q_p}(a),
+\label{ch03:eq-Dm}
+\end{equation}
+và trường \eqref{ch03:eq-tau} có độ phân kỳ $\operatorname{div}_x(\bar m-x)=\beta\Theta-d$ với
+$\Theta=\sum_kc_k\tr\Cov_{q_{p_k}}(a)$ \paperref{A, Bổ đề \lbl{lem:basic}(a)}. Đây là ``vết hiệp
+phương sai có trọng số'' sẽ xuất hiện liên tục trong chương này.
+
+\paragraph{Tập ứng viên.} Gọi $\nn(z)$ là tập các nguyên tử gần $z$ nhất. Đặt
+\[
+\cand=\{z:z\in\conv\nn(z)\}\ \subseteq\ \cand'=\{z:z\in\aff\nn(z)\}.
+\]
+Cả hai tập đều hữu hạn: chúng gồm các nguyên tử và các tâm ngoại tiếp của những nhóm nguyên tử cách
+đều. Một \emph{điểm trộn} là một điểm không phải nguyên tử mà phân phối điểm cuối đặt khối lượng dương
+lên đó \paperref{A, Mục \lbl{sec:setup}, ``Terms''}.
+
+\paragraph{Khuôn hai bước.} \paperref{A, khung ``Template'' trong Mục \lbl{sec:intervention-atomicity}}
+\begin{itemize}
+\item[(S1)] \emph{Hội tụ} (\lbl{lem:conv}): nếu động năng $\int^\infty|\dot x|^2d\tau$ hữu hạn (và
+  $\bar m$ thỏa vài điều kiện liên tục), thì $x(\tau)\to z\in\cand'$.
+\item[(S2)] \emph{Lưu vực ngoài giá là null} (\lbl{lem:volume}): nếu mọi quỹ đạo hội tụ và
+  $\int^n(\beta\Theta-d)\,d\tau\to+\infty$ dọc mọi quỹ đạo có giới hạn không phải nguyên tử, thì tập
+  điểm xuất phát có giới hạn như vậy có độ đo Lebesgue $0$.
+\end{itemize}
+Chứng minh của (S2) dùng công thức Liouville: định thức Jacobi của ánh xạ flow bằng
+$\exp\int\operatorname{div}$, nên nếu thể tích bị \emph{nở} vô hạn quanh một giới hạn thì tập điểm
+xuất phát tới đó phải có thể tích $0$ (vì ảnh của nó nằm trong một quả cầu cố định).
+
+\begin{lemma}[Tổ hợp prior có dấu; \paperref{A, Bổ đề \lbl{lem:signedconv}}]\label{ch03:lem-signedconv}
+Cho $p_1,\dots,p_K\in\Ppos$ và $c:[0,1)\to\R^K$ bị chặn, đo được, $\sum_kc_k(t)=1$ với mọi $t$, có biến
+phân bị chặn trên $[t_0,1)$ với một $t_0\in(0,1)$. Khi đó $v_c=\sum_kc_k(t)v_{p_k}$ có quỹ đạo
+Carath\'eodory duy nhất trên $[0,1)$; mọi quỹ đạo bị chặn, có
+$\int_{\tau_0}^\infty|\dot x|^2d\tau<\infty$ với $\tau_0=-\log(1-t_0)$, và hội tụ về một điểm của
+$\cand'$.
+\end{lemma}
+
+Bổ đề này (chứng minh trong \paperref{A, Phụ lục \lbl{apx:pf-guidance}}) lo trọn bước (S1) cho mọi kết quả của chương này. Điều thay đổi
+là bước (S2): với ba trường, $\Theta$ có thể \emph{âm} tại một ứng viên không phải nguyên tử, khi đó
+thể tích \emph{co} lại ở gần đó và lưu vực có thể có thể tích dương.
+
+\begin{intuition}[: vì sao ``hai trường'' an toàn mà ``ba trường'' thì không]
+Với hai trường $(1+w)v_c-wv_u$ (CFG), bài A chỉ ra rằng gần một giới hạn ngoài giá, vết
+$\Theta=r^2-|m_w|^2+w(1+w)|m_c-m_u|^2+o(1)$ \paperref{A, \lbl{eq:guided-trace}}: số hạng cuối không âm
+khi $w\ge0$, nên thể tích vẫn nở. Với ba trường, cái bị trừ có thể là một trường ``nằm giữa'' hai
+trường được cộng; khi đó phần bị trừ có hiệp phương sai \emph{lớn hơn} phần được cộng, và $\Theta$ đổi
+dấu. Toàn bộ chương này là việc làm chính xác câu nói đó.
+\end{intuition}
+
+% ---------------------------------------------------------------------
+\subsection{Ghép hai can thiệp có thể rời nguyên tử: hai nguyên tử trên \texorpdfstring{$\R$}{R}}
+\label{ch03:sec-composition}
+
+\subsubsection{Động cơ: trung bình nhãn rồi dẫn hướng}
+
+Hai can thiệp đã xét ở chương trước là:
+\begin{itemize}
+\item \emph{trung bình theo nhãn} (label averaging): $v_\varphi(x,t,y)=\int\vstar(x,t,y-u)\,\varphi(du)$,
+  mô hình hóa một mạng chỉ phân biệt nhãn một cách thô, hoặc một sampler truy vấn nhiều nhãn gần nhau
+  rồi lấy trung bình; theo \lbl{thm:posmix}(d) nó vẫn về nguyên tử;
+\item \emph{dẫn hướng} (guidance): $v_w=(1+w)\vstar-wv^\star_{\mathrm{unc}}$; theo \lbl{thm:twofields}
+  nó vẫn về nguyên tử.
+\end{itemize}
+Ghép hai can thiệp, tức áp dẫn hướng lên trường đã lấy trung bình nhãn, ta được
+\begin{equation}
+v_{\varphi,w}=(1+w)\,v_\varphi-w\,v^\star_{\mathrm{unc}} .
+\label{ch03:eq-guided-average}
+\end{equation}
+Bài viết: lấy trung bình trường dẫn hướng theo nhãn cũng cho đúng $(1+w)v_\varphi-wv^\star_{\mathrm{unc}}$,
+nên đây cũng là ``dẫn hướng áp lên trường đã trung bình''. Trung bình ở đây là trung bình \emph{các
+trường}, với trọng số không phụ thuộc vị trí; nó mô hình hóa một sampler trung bình nhiều truy vấn
+nhãn, hoặc phép \emph{hội} (conjunction) của nhiều điều kiện trong sinh ảnh ghép (compositional
+generation) \paperref{A, Mục \lbl{sec:composition}, \lbl{sec:conjunction}}. (Ngược lại, một mạng
+\emph{bỏ} thông tin nhãn thì trung bình các \emph{prior} chứ không trung bình các trường; trường tối ưu
+khi đó là một trường chính xác với prior dương, và dẫn hướng lên nó về nguyên tử hầu chắc chắn,
+\lbl{prop:bottleneck}.)
+
+Không kết quả nào trước đó phủ trường \eqref{ch03:eq-guided-average}: \lbl{thm:posmix} cần hệ số không
+âm, còn \lbl{thm:twofields} chỉ ghép \emph{hai} trường. Với $\varphi$ là trung bình của hai nhãn thì
+\eqref{ch03:eq-guided-average} là tổ hợp của \emph{ba} trường chính xác với hệ số
+$\big(\tfrac{1+w}2,\tfrac{1+w}2,-w\big)$. Hai nguyên tử là đủ để thấy nó có thể rời chúng.
+
+\begin{intuition}[: điểm hòa đổi từ đẩy sang hút]
+Đặt hai nguyên tử ở $\pm1$; điểm hòa (cách đều hai nguyên tử) là $0$. Gần $t=1$, mỗi trường chính
+xác hút $x$ về nguyên tử gần nhất, nên điểm hòa $0$ \emph{đẩy}: lệch sang phải một chút là trôi hẳn về
+$+1$. Trong \eqref{ch03:eq-guided-average} có ba lực:
+\begin{itemize}
+\item hai trường có điều kiện, một trường tin chắc vào $+1$, một tin chắc vào $-1$. Gần điểm hòa,
+  chúng \emph{gần như triệt tiêu nhau}, chỉ để lại một lực đẩy yếu khỏi $0$ (độ dốc $\sech^2B$ nhỏ);
+\item trường không điều kiện \emph{lưỡng lự} (prior đều), lực đẩy khỏi $0$ của nó mạnh (độ dốc $1$).
+  Dẫn hướng \emph{trừ} đi $w$ lần lực này, tức là cộng $w$ lần một lực \emph{hút} về $0$.
+\end{itemize}
+Khi $w$ đủ lớn, lực hút thắng: điểm hòa trở thành điểm hút và một khoảng mở các điểm xuất phát kết
+thúc ở $0$, một điểm \emph{không có trong tập huấn luyện}. Hình~\ref{ch03:fig-mechanism} minh họa.
+\end{intuition}
+
+\subsubsection{Phát biểu}
+
+\begin{theorem}[Ba trường có thể trộn: trung bình nhãn có dẫn hướng; \paperref{A, Định lý \lbl{thm:composition}}]
+\label{ch03:thm-composition}
+\emph{Thiết lập cho (a) và (b).} Cho $d=k=1$ và $\D=\{(-1,-\ell),(1,\ell)\}$ với $\ell>0$. Cố định
+$h>0$, truy vấn $y=0$, độ đo lấy trung bình $\varphi=\tfrac12(\delta_{u_0}+\delta_{-u_0})$ với $u_0>0$, và
+đặt $B=u_0\ell/h^2$ và
+\begin{equation}
+w_c=\frac1{\sinh^2B}.
+\label{ch03:eq-wc}
+\end{equation}
+Với $w\ge0$, đặt $v_{\varphi,w}=(1+w)v_\varphi-wv_{\mathrm{unc}}^\star$.
+
+\emph{Kết luận.} Mọi quỹ đạo của $v_{\varphi,w}$ hội tụ về $-1$, $0$ hoặc $1$, và:
+\begin{enumerate}[label=(\alph*)]
+\item nếu $w>w_c$, tập điểm xuất phát hội tụ về $0$ chứa một khoảng mở quanh $0$, nên phân phối điểm
+  cuối từ $\pi_0$ có một nguyên tử tại $0$, điểm không phải nguyên tử huấn luyện;
+\item nếu $w\le w_c$, chỉ điểm xuất phát $0$ hội tụ về $0$, và điểm cuối là một nguyên tử huấn luyện
+  hầu chắc chắn;
+\item \emph{(Tính bền.)} Trên các nguyên tử $\{-1,1\}\subset\R$, lấy trung bình hữu hạn các prior có
+  điều kiện có log-odds $2B_k$ (nguyên tử $1$ so với nguyên tử $-1$) với trọng số $\lambda_k>0$ có tổng
+  bằng một; cho prior không điều kiện có log-odds $2B_u$; cố định $w$. Trường ghép là $(F(\zeta)-x)/\eps$
+  với $\zeta=tx/\eps^2$ và
+  \begin{equation}
+  F(\zeta)=(1+w)\sum_k\lambda_k\tanh(\zeta+B_k)-w\tanh(\zeta+B_u).
+  \label{ch03:eq-F-general}
+  \end{equation}
+  Nếu $F(\zeta_\star)=0$ và $F'(\zeta_\star)<0$ tại một $\zeta_\star$ nào đó, tập điểm xuất phát hội tụ
+  về $0$ chứa một khoảng mở khác rỗng. Với hai prior có điều kiện, giả thiết này đúng trên một tập mở
+  các tham số $(\lambda_1,B_1,B_2,B_u,w)$, với $\lambda_2=1-\lambda_1$ và $\lambda_1\in(0,1)$, chứa mọi
+  cấu hình của (a).
+\end{enumerate}
+\end{theorem}
+
+\paragraph{Đọc từng giả thiết.}
+\begin{itemize}
+\item $d=k=1$, hai nguyên tử $\pm1$ với nhãn $\pm\ell$: cấu hình nhỏ nhất có một điểm hòa. Theo
+  Nhận xét~\ref{ch03:rem-reduction} bên dưới, mọi cặp hai nguyên tử trong $\R^d$ đều quy về đúng cấu
+  hình này, nên đây không phải là một hạn chế thực sự cho trường hợp hai nguyên tử.
+\item $h>0$: prior của mỗi truy vấn đều dương (nhân Gauss không bao giờ bằng $0$). Với $h=0$ (nhãn
+  cứng), câu chuyện khác hẳn: trung bình hai trường cứng đã đưa \emph{mọi} điểm về một điểm cố định
+  \paperref{A, \lbl{eq:hard-average}}, không cần ngưỡng.
+\item Truy vấn $y=0$ và $\varphi$ đối xứng: hai truy vấn $\pm u_0$ cho hai prior với log-odds
+  $\pm2B$ đối xứng, khiến $F_w$ lẻ và điểm hòa $0$ là một nghiệm của $F_w$. Phần (c) bỏ đối xứng này.
+\item $B=u_0\ell/h^2$ đo mức ``tự tin'' của mỗi truy vấn vào nguyên tử của nó: $B$ lớn khi nhãn cách
+  xa nhau so với $h$.
+\item $w\ge0$: dẫn hướng thông thường. Với $w\in[-1,0)$ các hệ số đều không âm và \lbl{thm:posmix}
+  đã cho kết luận về nguyên tử.
+\end{itemize}
+
+\paragraph{Ngưỡng nhỏ theo hàm mũ.} Khi các nhãn xa nhau so với $h$, ví dụ $u_0=\ell\gg h$, thì
+$B=\ell^2/h^2$ lớn và $w_c=1/\sinh^2(\ell^2/h^2)\approx4e^{-2B}$ nhỏ theo hàm mũ: các điều kiện càng
+tự tin, phép hội càng dễ trộn \paperref{A, Mục \lbl{sec:composition}, \lbl{sec:conjunction}}.
+
+\subsubsection{Hàm profile \texorpdfstring{$F_w$}{F\_w} và cơ chế}
+
+Toàn bộ định lý xoay quanh một hàm một biến. Đặt
+\[
+\zeta=\frac{tx}{\eps^2}=\beta x .
+\]
+Bài A chứng minh (Bước 1--2 bên dưới) rằng trong thời gian $\tau$, flow ghép là $\dot x=F_w(\zeta)-x$ với
+\begin{equation}
+F_w(\zeta)=\tfrac{1+w}2\big[\tanh(\zeta+B)+\tanh(\zeta-B)\big]-w\tanh \zeta
+=\frac{2\tanh(\zeta)\,\big(\cosh^2\zeta-w\sinh^2B\big)}{\cosh2\zeta+\cosh2B}.
+\label{ch03:eq-Fw}
+\end{equation}
+Đây là \eqref{ch03:eq-F-general} tại $\lambda_k=\tfrac12$, $B_k=\pm B$ và $B_u=0$. Tại điểm hòa,
+\begin{equation}
+F_w'(0)=(1+w)\sech^2B-w=\sech^2B\,(1-w/w_c),
+\label{ch03:eq-Fw-prime}
+\end{equation}
+âm đúng khi $w>w_c$. Đẳng thức thứ hai: $\sech^2B-w(1-\sech^2B)=\sech^2B-w\tanh^2B
+=\sech^2B(1-w\sinh^2B)$.
+
+\begin{remark}[Vì sao gọi $F_w'(0)$ là ``vết hiệp phương sai có dẫn hướng'']\label{ch03:rem-trace}
+Với hai nguyên tử $\pm1$ và prior có log-odds $2b$, hậu nghiệm là phân phối hai điểm với trung bình
+$\tanh(\zeta+b)$, nên phương sai của nó là $1-\tanh^2(\zeta+b)=\sech^2(\zeta+b)=\frac{d}{d\zeta}\tanh(\zeta+b)$.
+Như vậy $F_w'(\zeta)$ chính là tổ hợp có dấu $\Theta$ của các phương sai hậu nghiệm, tức đại lượng
+của (S2), tại $\zeta$. Bài viết: trung bình cộng thêm $-(1+w)$ lần phương sai của các trung bình thành
+phần; tại điểm hòa, trung bình làm giảm $\Theta$ của (S2) đi $(1+w)$ lần độ phân tán của các trung bình
+hậu nghiệm thành phần \paperref{A, Mục \lbl{sec:composition}}.
+\end{remark}
+
+\begin{addednote}
+\emph{Giải thích câu ``giảm đi $(1+w)$ lần độ phân tán'' bằng định luật phương sai toàn phần.} Tại
+$\zeta=0$, hai prior có điều kiện có xác suất cho nguyên tử $1$ là $\sigma(\pm2B)$ ($\sigma$ là hàm
+logistic), và trung bình cộng của chúng là $\tfrac12(\sigma(2B)+\sigma(-2B))=\tfrac12$: đúng bằng prior
+đều. Theo định luật phương sai toàn phần cho hỗn hợp hai thành phần đó,
+\[
+\underbrace{\Var_{\text{đều}}(a)}_{=1}
+=\underbrace{\tfrac12\big(\sech^2B+\sech^2(-B)\big)}_{\text{TB các phương sai}=\sech^2B}
++\underbrace{\tfrac12\big(\tanh^2B+\tanh^2B\big)}_{\text{phương sai các trung bình}=\tanh^2B}.
+\]
+Do đó
+\[
+F_w'(0)=(1+w)\sech^2B-w\cdot1=1-(1+w)\tanh^2B .
+\]
+Nếu thay vì trung bình các trường ta dùng trường của prior đã trung bình (prior đều), thì dẫn hướng cho
+$(1+w)\cdot1-w\cdot1=1>0$. Trung bình các trường làm giảm số này đúng $(1+w)\tanh^2B$, tức $(1+w)$
+lần phương sai của các trung bình thành phần. Phân tích này là của người soạn; nó khớp với câu của bài
+nhưng không có trong bài.
+\end{addednote}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.62\textwidth,height=5.2cm,domain=-3:3,samples=161,
+  xlabel={$\zeta$},ylabel={$F_w(\zeta)$},axis lines=middle,
+  ymin=-0.45,ymax=0.45,xmin=-3.2,xmax=3.2,
+  legend style={at={(1.02,1)},anchor=north west,font=\small,draw=none},
+  every axis x label/.style={at={(current axis.right of origin)},anchor=west},
+  every axis y label/.style={at={(current axis.above origin)},anchor=south}]
+\addplot[exact,thick] {2*tanh(x)*(cosh(x)^2-0.5*sinh(1)^2/sinh(1)^2)/(cosh(2*x)+cosh(2))};
+\addlegendentry{$w=0.5\,w_c$}
+\addplot[black,dashed,thick] {2*tanh(x)*(cosh(x)^2-1)/(cosh(2*x)+cosh(2))};
+\addlegendentry{$w=w_c$}
+\addplot[blend,very thick] {2*tanh(x)*(cosh(x)^2-2)/(cosh(2*x)+cosh(2))};
+\addlegendentry{$w=2\,w_c$}
+\addplot[only marks,mark=*,blend,mark size=1.6pt] coordinates {(-0.8814,0) (0.8814,0)};
+\end{axis}
+\end{tikzpicture}
+\caption{Hàm profile $F_w$ của \eqref{ch03:eq-Fw} với $B=1$ ($w_c=1/\sinh^21\approx0.7241$). Dưới
+ngưỡng (xanh) $F_w$ cùng dấu với $\zeta$: điểm hòa $\zeta=0$ đẩy. Tại ngưỡng (đứt nét) $F_w'(0)=0$ và
+$F_w\sim\zeta^3/\cosh^2B$. Trên ngưỡng (tím) $F_w<0$ trên $(0,\zeta_u)$: điểm hòa hút, và hai nghiệm
+$\pm\zeta_u$, $\cosh\zeta_u=\sqrt{w/w_c}$ (chấm tím, $\zeta_u\approx0.881$ khi $w=2w_c$), là các
+profile đẩy. Hình do người soạn vẽ từ công thức đóng.}
+\label{ch03:fig-Fw}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.6\textwidth,height=5.2cm,xmin=0,xmax=3.2,ymin=-1.6,ymax=1.6,
+  xlabel={$w/w_c$},ylabel={$\zeta$},axis lines=left,
+  xtick={0,1,2,3},ytick={-1,0,1}]
+\addplot[fill=blend!12,draw=none,domain=-1.1848:1.1848,samples=80] ({cosh(x)^2},{x}) -- (axis cs:3.2,1.1848) -- (axis cs:3.2,-1.1848) -- cycle;
+\addplot[blend,very thick] coordinates {(1,0) (3.2,0)};
+\addplot[exact,very thick,dashed] coordinates {(0,0) (1,0)};
+\addplot[blend,thick,dashed,domain=-1.1848:1.1848,samples=80] ({cosh(x)^2},{x});
+\draw[->,thick,gray] (axis cs:0.5,0.12)--(axis cs:0.5,0.75);
+\draw[->,thick,gray] (axis cs:0.5,-0.12)--(axis cs:0.5,-0.75);
+\draw[->,thick,gray] (axis cs:2.4,0.75)--(axis cs:2.4,0.15);
+\draw[->,thick,gray] (axis cs:2.4,-0.75)--(axis cs:2.4,-0.15);
+\draw[->,thick,gray] (axis cs:2.4,1.1)--(axis cs:2.4,1.5);
+\draw[->,thick,gray] (axis cs:2.4,-1.1)--(axis cs:2.4,-1.5);
+\end{axis}
+\end{tikzpicture}
+\caption{Rẽ nhánh hình chĩa (pitchfork) tại $w=w_c$: các nghiệm của $F_w$ theo $w/w_c$. Đường liền
+tím: điểm hòa $\zeta=0$ hút ($w>w_c$); đứt nét xanh: nó đẩy ($w<w_c$); đứt nét tím: các profile đẩy
+$\pm\zeta_u$, $\cosh^2\zeta_u=w/w_c$ (vẽ tham số $(\cosh^2\zeta,\zeta)$). Mũi tên: dấu của $F_w$, tức
+chiều của $d\zeta/d\tilde\tau\approx F_w(\zeta)$. Vùng tô: lưu vực của $0$ cho phương trình profile giới
+hạn. Tương ứng với \paperref{A, Hình \lbl{fig:composition}(a)}; vẽ lại bởi người soạn.}
+\label{ch03:fig-pitchfork}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[x=2.3cm,y=1cm,>=Stealth]
+\foreach \row/\yy/\ttl/\wa/\wu/\ws in {a/0/{(a) $w=0.3<w_c$}/0.288/-0.139/0.149, b/-3.6/{(b) $w=2w_c\approx1.448$}/0.542/-0.669/-0.127}{
+  \begin{scope}[yshift=\yy cm]
+  \node[anchor=west,font=\small] at (-2.25,1.15) {\ttl};
+  \draw[gray] (-2.1,0)--(2.1,0);
+  \fill[exact] (-1.8,0) circle (2.5pt) node[below=2pt,font=\small] {$-1$};
+  \fill[exact] (1.8,0) circle (2.5pt) node[below=2pt,font=\small] {$+1$};
+  \draw[blend,thick] (0,-0.12)--(0,0.12) node[above,font=\small] {$0$};
+  % probe at zeta=+0.5 (right) and -0.5 (left, mirrored)
+  \foreach \s in {1,-1}{
+    \draw[->,very thick,exact!70!black] (\s*0.9,0.6)--++(\s*\wa*1.2,0);
+    \draw[->,very thick,net] (\s*0.9,0.25)--++(\s*\wu*1.2,0);
+    \draw[->,very thick,black] (\s*0.9,-0.45)--++(\s*\ws*1.2,0);
+  }
+  \end{scope}}
+\node[font=\scriptsize,exact!70!black,anchor=west] at (2.15,0.6) {$\tfrac{1+w}2(m_++m_-)$};
+\node[font=\scriptsize,net,anchor=west] at (2.15,0.25) {$-w\,m_{\mathrm{unc}}$};
+\node[font=\scriptsize,anchor=west] at (2.15,-0.45) {tổng $F_w$};
+\end{tikzpicture}
+\caption{Cơ chế ở $B=1$, tại hai điểm thử $\zeta=\pm0.5$ hai bên điểm hòa. Mũi tên trên: phần đóng góp
+của hai trường có điều kiện, $\tfrac{1+w}2[\tanh(\zeta+B)+\tanh(\zeta-B)]$ (đẩy khỏi $0$, yếu); giữa:
+$-w\tanh\zeta$ (hút về $0$); dưới: tổng $F_w(\zeta)$. Độ dài mũi tên tỉ lệ với giá trị (đã tính bằng
+Python); vị trí các điểm thử trên trục chỉ là sơ đồ: (a) $0.288-0.139=0.149>0$, điểm hòa đẩy; (b) $0.542-0.669=-0.127<0$, điểm hòa hút. Bài có hình
+sơ đồ tương tự \paperref{A, Hình \lbl{fig:tie-mechanism}}.}
+\label{ch03:fig-mechanism}
+\end{figure}
+
+\subsubsection{Chứng minh phần (a) và (b)}
+
+\paragraph{Tổng quan.} \paperref{A, Phụ lục \lbl{apx:pf-composition}} Trên đường thẳng, trường ghép
+quy về hàm vô hướng $F_w$. Bổ đề~\ref{ch03:lem-signedconv} cho hội tụ về $\{-1,0,1\}$, và flow trên
+đường thẳng bảo toàn thứ tự. Với (a), một \emph{rào} (barrier) $|x|<\varkappa\eps^2/t$ di chuyển vào
+trong chậm hơn flow, nên nhốt được một khoảng mở các điểm xuất phát. Với (b), $F_w\ge
+c_\star\min\{\zeta^3,1\}$ trên $\zeta\ge0$, và một rào dưới giữ mọi điểm xuất phát dương tránh xa $0$.
+
+\begin{proof}[Chứng minh Định lý~\ref{ch03:thm-composition}(a) và (b)]
+\pfstep{Thiết lập.} Dùng nhân Gauss $K_h$, đặt $\zeta=tx/\eps^2$, và gọi $p_+,p_-$ là prior của hai
+truy vấn được lấy trung bình $y'=u_0$ và $y'=-u_0$. Vì $\varphi$ là trung bình đều của hai khối Dirac,
+$v_\varphi=\tfrac12(v_{p_+}+v_{p_-})$.
+
+\pfstep{Bước 1 (prior có log-odds $2b$ cho trung bình hậu nghiệm $\tanh(\zeta+b)$).}
+\emph{(1a) Log-odds của prior.} Tại truy vấn $y'$, trọng số nhãn của nguyên tử $1$ (nhãn $\ell$) và
+nguyên tử $-1$ (nhãn $-\ell$) có tỉ số log
+\[
+\log\frac{K_h(y'-\ell)}{K_h(y'+\ell)}=\frac{(y'+\ell)^2-(y'-\ell)^2}{2h^2}=\frac{2y'\ell}{h^2},
+\]
+vì $K_h(u)\propto e^{-u^2/2h^2}$ và $(y'+\ell)^2-(y'-\ell)^2=4y'\ell$. Tại $y'=\pm u_0$ ta được
+$\pm2u_0\ell/h^2=\pm2B$. Vậy $p_+,p_-\in\Ppos$ có log-odds $+2B$ và $-2B$ cho nguyên tử $1$, còn prior
+không điều kiện là đều (log-odds $0$).
+
+\emph{(1b) Log-odds của hậu nghiệm.} Với prior có log-odds $2b$, theo \eqref{ch03:eq-prior-field}, tỉ số
+$q_{p,1}/q_{p,-1}$ bằng tỉ số prior nhân tỉ số hai mật độ Gauss $\pi_0((x\mp t)/\eps)$. Lấy log,
+\[
+2b+\frac{|x+t|^2-|x-t|^2}{2\eps^2}=2b+\frac{4tx}{2\eps^2}=2b+\frac{2tx}{\eps^2}=2(\zeta+b).
+\]
+\emph{(1c) Trung bình hậu nghiệm.} Với phân phối hai điểm $\{1,-1\}$ có log-odds $2s$ cho điểm $1$,
+xác suất của $1$ là $e^{2s}/(1+e^{2s})$, nên trung bình là
+$\frac{e^{2s}-1}{e^{2s}+1}=\tanh s$. Vậy trung bình hậu nghiệm là $\tanh(\zeta+b)$.
+
+\emph{(1d) Trường ghép.} Ba prior $p_+,p_-,p^{\mathrm{unc}}$ có $b=B,-B,0$ và hệ số
+$\tfrac{1+w}2,\tfrac{1+w}2,-w$ (tổng bằng $1$), nên
+$v_{\varphi,w}=\big(\bar m-x\big)/\eps$ với $\bar m=F_w(\zeta)$ như trong \eqref{ch03:eq-Fw}.
+
+\pfstep{Bước 2 (dạng đóng và dấu của $F_w$).} Dùng hai đồng nhất thức
+\[
+\tanh\theta+\tanh\vartheta=\frac{\sinh(\theta+\vartheta)}{\cosh\theta\cosh\vartheta},\qquad
+2\cosh(\zeta+B)\cosh(\zeta-B)=\cosh2\zeta+\cosh2B .
+\]
+(Cái thứ nhất: quy đồng $\frac{\sinh\theta\cosh\vartheta+\cosh\theta\sinh\vartheta}{\cosh\theta\cosh\vartheta}$
+và dùng công thức cộng của $\sinh$. Cái thứ hai: công thức tích thành tổng
+$2\cosh u\cosh v=\cosh(u+v)+\cosh(u-v)$.) Với $\theta=\zeta+B$, $\vartheta=\zeta-B$ ta có
+$\theta+\vartheta=2\zeta$, nên
+\[
+\tanh(\zeta+B)+\tanh(\zeta-B)=\frac{2\sinh2\zeta}{\cosh2\zeta+\cosh2B},\qquad
+\tanh \zeta=\frac{\sinh2\zeta}{\cosh2\zeta+1},
+\]
+trong đó công thức thứ hai là trường hợp $B=0$ của công thức thứ nhất (chia đôi). Thay vào
+\eqref{ch03:eq-Fw} và quy đồng mẫu:
+\begin{align*}
+F_w(\zeta)
+&=\frac{(1+w)\sinh2\zeta}{\cosh2\zeta+\cosh2B}-\frac{w\sinh2\zeta}{\cosh2\zeta+1}\\
+&=\sinh2\zeta\,\frac{(1+w)(\cosh2\zeta+1)-w(\cosh2\zeta+\cosh2B)}{(\cosh2\zeta+\cosh2B)(\cosh2\zeta+1)}.
+\end{align*}
+Ở tử số, các số hạng $w\cosh2\zeta$ triệt tiêu, còn lại $\cosh2\zeta+1-w(\cosh2B-1)$. Dùng
+$\cosh2\zeta+1=2\cosh^2\zeta$ và $\cosh2B-1=2\sinh^2B$, tử số bằng
+$2(\cosh^2\zeta-w\sinh^2B)$ và mẫu số bằng $(\cosh2\zeta+\cosh2B)\,2\cosh^2\zeta$. Do đó
+\begin{align*}
+F_w(\zeta)
+&=\frac{\sinh2\zeta}{\cosh^2\zeta}\cdot\frac{\cosh^2\zeta-w\sinh^2B}{\cosh2\zeta+\cosh2B}
+=\frac{2\tanh(\zeta)\,\bigl(\cosh^2\zeta-w\sinh^2B\bigr)}{\cosh2\zeta+\cosh2B},
+\end{align*}
+vì $\sinh2\zeta/\cosh^2\zeta=2\sinh\zeta\cosh\zeta/\cosh^2\zeta=2\tanh\zeta$. Vậy $F_w$ lẻ (tích của
+hàm lẻ $\tanh$ với một hàm chẵn), mẫu số dương, và với $\zeta>0$ dấu của $F_w(\zeta)$ là dấu của
+$\cosh^2\zeta-w\sinh^2B$.
+
+\pfstep{Bước 3 (quỹ đạo hội tụ về $\{-1,0,1\}$, bảo toàn thứ tự và lẻ).} Trường là $v_c$ của
+Bổ đề~\ref{ch03:lem-signedconv} với các prior $p_+,p_-,p^{\mathrm{unc}}$ và hệ số hằng
+$(\tfrac{1+w}2,\tfrac{1+w}2,-w)$ (hằng số thì hiển nhiên bị chặn và có biến phân bằng $0$). Do đó mọi
+quỹ đạo hội tụ về một điểm của $\cand'$. Ở đây $\cand'=\{-1,0,1\}$: các nguyên tử, và điểm $0$ là điểm
+duy nhất có hai nguyên tử gần nhất (và $0\in\aff\{-1,1\}=\R$).
+
+Hệ số là hằng nên trường trơn theo $x$ trên $\R\times[0,T]$ với mọi $T<1$, và quỹ đạo là nghiệm cổ
+điển, duy nhất theo Picard--Lindel\"of. Hai quỹ đạo của một ODE vô hướng duy nhất nghiệm không thể cắt
+nhau (nếu cắt tại một thời điểm thì theo tính duy nhất chúng trùng nhau), nên với mỗi $t<1$ ánh xạ
+flow ``điểm xuất phát $\mapsto x(t)$'' là một đồng phôi tăng của $\R$. Vì $F_w(0)=0$, $x\equiv0$ là một
+quỹ đạo ($\bar m-x=0$ tại $x=0$), nên quỹ đạo xuất phát từ $x_0>0$ luôn dương. Vì $F_w$ lẻ, trường
+$v(-x,t)=-v(x,t)$, nên quỹ đạo từ $-x_0$ là ảnh phản xạ của quỹ đạo từ $x_0$. Cuối cùng, trong thời
+gian $\tau$ và với $\zeta=\beta x$,
+\[
+\dot x=F_w(\beta x)-x .
+\]
+
+\pfstep{Bước 4 (phần (a): tại $b(t)$, flow đi vào trong nhanh hơn rào).}
+Giả sử $w\sinh^2B>1$, tức $w>w_c$. Cố định
+\[
+\cosh \zeta_u=\sqrt w\sinh B,\qquad \varkappa\in(0,\zeta_u),\qquad
+\gamma=-F_w(\varkappa)>0,\qquad b(t)=\frac{\varkappa\eps^2}{t},
+\]
+với $\zeta_u>0$ (tồn tại vì $\sqrt w\sinh B>1$). Theo Bước 2, $F_w<0$ trên $(0,\zeta_u)$, vì ở đó
+$\cosh^2\zeta<\cosh^2\zeta_u=w\sinh^2B$; nên $\gamma>0$. Tại $x=b(t)$ ta có $\zeta=tb/\eps^2=\varkappa$.
+Đạo hàm theo $t$ (nhớ $d\eps/dt=-1$):
+\[
+b'(t)=\varkappa\frac{d}{dt}\Big(\frac{\eps^2}{t}\Big)=\varkappa\Big(\frac{-2\eps}{t}-\frac{\eps^2}{t^2}\Big)
+=-\varkappa\Bigl(\frac{2\eps}t+\frac{\eps^2}{t^2}\Bigr),\qquad
+v_{\varphi,w}(b(t),t)=\frac{F_w(\varkappa)-b(t)}\eps .
+\]
+Vì $b/\eps=\varkappa\eps/t$,
+\begin{align*}
+v_{\varphi,w}(b(t),t)-b'(t)
+&=-\frac\gamma\eps-\frac{\varkappa\eps}{t}+\varkappa\Bigl(\frac{2\eps}t+\frac{\eps^2}{t^2}\Bigr)
+=-\frac\gamma\eps+\varkappa\Bigl(\frac{\eps}t+\frac{\eps^2}{t^2}\Bigr)
+=\frac1\eps\Bigl[-\gamma+\varkappa\Bigl(\frac{\eps^2}t+\frac{\eps^3}{t^2}\Bigr)\Bigr].
+\end{align*}
+Biểu thức trong ngoặc vuông giảm về $-\gamma<0$ khi $t\uparrow1$ (vì $\eps\to0$), nên có $t_1\in(0,1)$ sao
+cho ngoặc vuông âm với mọi $t\ge t_1$. Do đó
+\begin{equation}
+v_{\varphi,w}(b(t),t)<b'(t)\quad\text{và, do tính lẻ,}\quad v_{\varphi,w}(-b(t),t)>-b'(t)
+\qquad\forall\,t\in[t_1,1).
+\label{ch03:eq-barrier-sign}
+\end{equation}
+Nói bằng lời: một quỹ đạo đúng ở biên trên $b(t)$ có vận tốc nhỏ hơn vận tốc của biên, nên không thể
+vượt ra ngoài.
+
+\pfstep{Bước 5 (phần (a): nhốt; $|x(t_1)|<b(t_1)\Rightarrow x(t)\to0$).}
+Cho $|x(t_1)|<b(t_1)$ và giả sử $|x|$ chạm $b$ sau $t_1$; gọi $t_2$ là lần chạm đầu tiên, chẳng hạn
+$x(t_2)=b(t_2)$. Khi đó $x-b$ bằng $0$ tại $t_2$ sau khi âm trên $[t_1,t_2)$, nên đạo hàm trái thỏa
+$(x-b)'(t_2)\ge0$ (một hàm âm ngay trước $t_2$ và bằng $0$ tại $t_2$ không thể có đạo hàm âm tại đó).
+Điều này mâu thuẫn với
+\[
+(x-b)'(t_2)=v_{\varphi,w}(b(t_2),t_2)-b'(t_2)<0
+\]
+từ \eqref{ch03:eq-barrier-sign}; rào dưới $-b$ xử lý đối xứng. Vậy
+\[
+|x(t)|<b(t)=\frac{\varkappa\eps^2}{t}\longrightarrow0 .
+\]
+
+\pfstep{Bước 6 (phần (a): khối lượng dương tại $0$).}
+Gọi $U$ là tập điểm xuất phát mà ảnh tại thời điểm $t_1$ nằm trong $(-b(t_1),b(t_1))$. Nó là ảnh ngược
+của một khoảng mở chứa $0$ qua một đồng phôi tăng giữ $0$ cố định (Bước 3), nên là một khoảng mở chứa
+$0$, và $\pi_0(U)>0$ vì mật độ Gauss dương khắp nơi. Mọi quỹ đạo đều hội tụ, nên $\ind\{x_t\in A\}$
+hội tụ từng điểm với mọi tập $A$ thích hợp; theo hội tụ trội (bị chặn bởi $1$), như ở cuối chứng minh
+\lbl{lem:volume}, phân phối điểm cuối là
+\[
+P_{-1}\delta_{-1}+P_0\delta_0+P_1\delta_1,\qquad P_0\ge\pi_0(U)>0 .
+\]
+
+\pfstep{Bước 7 (phần (b): $F_w(\zeta)\ge c_\star\min\{\zeta^3,1\}$ với $\zeta\ge0$).}
+Giả sử $w\sinh^2B\le1$. Khi đó $\cosh^2\zeta-w\sinh^2B\ge\cosh^2\zeta-1=\sinh^2\zeta$, nên với
+$\zeta\ge0$
+\[
+F_w(\zeta)\ \ge\ \frac{2\tanh(\zeta)\sinh^2(\zeta)}{\cosh2\zeta+\cosh2B}\ \ge\ c_\star\min\{\zeta^3,1\},
+\qquad c_\star=\frac1{\cosh2+\cosh2B}.
+\]
+Bất đẳng thức thứ hai được chứng minh trên hai khoảng.
+\begin{itemize}
+\item \emph{Trên $[0,1]$.} Vì $\tanh$ lõm trên $[0,\infty)$ và $\tanh0=0$, đồ thị nằm trên dây cung:
+  $\tanh\zeta\ge\zeta\tanh1$; và $\tanh1\approx0.762\ge\tfrac12$, nên $\tanh\zeta\ge\zeta/2$. Hơn nữa
+  $\sinh\zeta\ge\zeta$ (khai triển Taylor với các hệ số dương) và $\cosh2\zeta\le\cosh2$ (vì $\cosh$ tăng
+  trên $[0,\infty)$), nên mẫu số $\le\cosh2+\cosh2B=1/c_\star$. Gộp lại,
+  $F_w(\zeta)\ge2(\zeta/2)\zeta^2c_\star=c_\star \zeta^3$.
+\item \emph{Trên $[1,\infty)$.} $\tanh\zeta\ge\tanh1$. Với $u=\sinh^2\zeta$, dùng $\cosh2\zeta=1+2u$,
+  \[
+  \frac{\sinh^2\zeta}{\cosh2\zeta+\cosh2B}=\frac{u}{1+2u+\cosh2B}
+  \]
+  tăng theo $u$ (đạo hàm theo $u$ là $(1+\cosh2B)/(\cdots)^2>0$), mà $u$ tăng theo $\zeta$; nên biểu
+  thức này $\ge$ giá trị tại $\zeta=1$, tức $\sinh^21\cdot c_\star$. Do đó
+  $F_w(\zeta)\ge2\tanh(1)\sinh^2(1)\,c_\star$, và $2\tanh(1)\sinh^2(1)>1$ (vì $\tanh1>\tfrac12$ và
+  $\sinh1>1$). Vậy $F_w(\zeta)\ge c_\star$.
+\end{itemize}
+
+\pfstep{Bước 8 (phần (b): dưới $c_\star/2$ và trên $b_0$, một quỹ đạo dương tăng).}
+Cho $x_0>0$ và làm việc trong thời gian $\tau\ge\tau_0>0$. Vì $F_w\ge0$ trên $[0,\infty)$ (Bước 7) và
+$x>0$ (Bước 3), $\dot x\ge-x$; theo bất đẳng thức Gr\"onwall (so sánh với nghiệm của $\dot y=-y$),
+$x(\tau)\ge x(\tau_0)e^{-(\tau-\tau_0)}$. Đặt
+\[
+b_0(\tau)=\bigl(c_\star\beta(\tau)^3\bigr)^{-1/2},
+\]
+hàm giảm (vì $\beta$ tăng). Vì $\beta=e^{2\tau}-e^\tau\ge e^{2\tau}/2$ khi $e^\tau\ge2$, tức $\tau\ge\log2$,
+\[
+b_0(\tau)e^\tau\le\bigl(c_\star e^{6\tau}/8\bigr)^{-1/2}e^{\tau}=(8/c_\star)^{1/2}e^{-2\tau}\to0 .
+\]
+Khẳng định: $b_0(\tau)<x\le c_\star/2\Rightarrow\dot x>0$. Thật vậy, theo Bước 7, nếu $\beta x\le1$ thì
+\[
+\dot x=F_w(\beta x)-x\ge c_\star\beta^3x^3-x=x\bigl(c_\star\beta^3x^2-1\bigr)>0,
+\]
+vì $x>b_0$ nghĩa là $c_\star\beta^3x^2>1$; còn nếu $\beta x>1$ thì $\dot x\ge c_\star-x\ge c_\star/2>0$.
+
+\pfstep{Bước 9 (phần (b): quỹ đạo dương ở trên một mức dương).}
+Vì $x(\tau)e^\tau\ge x(\tau_0)e^{\tau_0}>0$ là hằng số dương còn $b_0(\tau)e^\tau\to0$ (Bước 8), có
+$\tau_2\ge\tau_0$ với $x(\tau_2)>b_0(\tau_2)$ và $b_0(\tau_2)<c_\star/2$. Đặt
+\[
+\underline x=\min\{x(\tau_2),c_\star/2\},
+\]
+khi đó $\underline x>b_0(\tau)$ với mọi $\tau\ge\tau_2$ (vì $b_0$ giảm). Giả sử $x(\tau_3)<\underline x$
+tại một $\tau_3>\tau_2$, và đặt $\tau'=\sup\{\tau\in[\tau_2,\tau_3]:x(\tau)\ge\underline x\}$. Theo tính
+liên tục, $x(\tau')=\underline x>b_0(\tau')$ và $x<\underline x\le c_\star/2$ trên $(\tau',\tau_3]$.
+\begin{itemize}
+\item Nếu $x>b_0$ trên cả $(\tau',\tau_3]$, thì theo Bước 8 $x$ tăng ở đó, nên
+  $x(\tau_3)>x(\tau')=\underline x$, mâu thuẫn.
+\item Ngược lại, gọi $\tau''>\tau'$ là lần đầu $x=b_0$. Trên $(\tau',\tau'')$ ta có $b_0<x\le c_\star/2$,
+  nên $x$ tăng, do đó $x(\tau'')\ge\underline x>b_0(\tau'')$, mâu thuẫn với $x(\tau'')=b_0(\tau'')$.
+\end{itemize}
+Cả hai trường hợp đều mâu thuẫn, nên $x\ge\underline x>0$ trên $[\tau_2,\infty)$.
+
+\pfstep{Kết luận.} Các Bước 3--6 cho (a). Với (b): theo Bước 3 giới hạn của $x$ thuộc $\{-1,0,1\}$, và
+theo Bước 9 nó $\ge\underline x>0$, nên bằng $1$ với mọi $x_0>0$; theo tính lẻ, mọi $x_0<0$ hội tụ về
+$-1$. Chỉ còn $x_0=0$ ở lại $0$, và $\pi_0(\{0\})=0$.
+\end{proof}
+
+\begin{addednote}[: bề rộng của ``hành lang'' tới điểm trộn]
+Trong phần (a), quỹ đạo bị nhốt thỏa $|x(t)|<\varkappa\eps^2/t$: nó tới điểm hòa trong một hành lang
+bề rộng cỡ $\eps^2=(1-t)^2$, hẹp hơn nhiều so với tốc độ $\eps$ của một quỹ đạo tới nguyên tử
+($x_t=\eps x_0+ta_i$ với nhãn cứng). Điều này giải thích vì sao tọa độ đúng để nhìn điểm hòa là
+$\zeta=\beta x=tx/\eps^2$, chứ không phải $x$.
+\end{addednote}
+
+\begin{addednote}[: trường hợp ngay tại ngưỡng]
+Phần (b) bao gồm cả $w=w_c$ (bài nói rõ: rào dưới chạy cả tại $w=w_c$): khi đó $F_w'(0)=0$ (profile không hyperbolic), nhưng Bước 7 vẫn cho
+$F_w\ge c_\star\min\{\zeta^3,1\}$ và rào dưới vẫn chạy. Lực đẩy chỉ còn bậc ba, $F_w\sim\zeta^3/\cosh^2B$,
+nhưng $\beta^3$ trong $b_0$ đủ bù.
+\end{addednote}
+
+\subsubsection{Chứng minh phần (c): tính bền}
+
+\begin{intuition}[: chỉ cần một nghiệm cắt xuống]
+Chứng minh (a) thực ra chỉ dùng hai điều: $F$ có một nghiệm $\zeta_\star$ và $F$ đổi dấu \emph{từ dương
+sang âm} tại đó. Khi đó hai đường cong $\zeta=\zeta_\star\pm\nu$ (trong tọa độ $x$: $x=(\zeta_\star\pm\nu)
+\eps^2/t$) là hai rào: flow phía trên bị đẩy xuống, phía dưới bị đẩy lên, nên mọi quỹ đạo kẹp giữa hai
+rào ở lại đó và hội tụ về $0$ với tốc độ $\eps^2$. Điều kiện ``cắt xuống'' ($F'(\zeta_\star)<0$) là
+điều kiện mở, nên nó sống sót khi nhiễu nhỏ các tham số.
+\end{intuition}
+
+\begin{proof}[Chứng minh Định lý~\ref{ch03:thm-composition}(c)]
+\pfstep{Thiết lập.} Cho $\zeta_\star$ như trong phát biểu và $F$ như \eqref{ch03:eq-F-general}. Lấy
+$\nu>0$, chọn ở Bước 2, và đặt
+\[
+c_\pm=\zeta_\star\pm\nu,\qquad b_\pm(t)=\frac{c_\pm\eps^2}{t},
+\]
+nên $b_-<b_+$ và $\zeta=c_\pm$ tại $x=b_\pm(t)$.
+
+\pfstep{Bước 1 (trường ghép là $(F(\zeta)-x)/\eps$).} Theo Bước 1 của chứng minh (a)--(b), prior có
+log-odds $2B_k$ có trung bình hậu nghiệm $\tanh(\zeta+B_k)$, và prior không điều kiện có trung bình
+hậu nghiệm $\tanh(\zeta+B_u)$. Các hệ số $(1+w)\lambda_k$ và $-w$ có tổng bằng một vì
+$\sum_k\lambda_k=1$: $(1+w)\cdot1-w=1$. Nên trường ghép là $(F(\zeta)-x)/\eps$.
+
+\pfstep{Bước 2 ($b_+$ và $b_-$ là rào trên $[t_1,1)$).} Vì $F'(\zeta_\star)<0$ và $F(\zeta_\star)=0$,
+theo định nghĩa đạo hàm có $\nu>0$ với $F(c_+)<0<F(c_-)$. Như ở Bước 4 của chứng minh (a),
+\[
+b_\pm'(t)=-c_\pm\Bigl(\frac{2\eps}t+\frac{\eps^2}{t^2}\Bigr),\qquad
+v(b_\pm(t),t)=\frac{F(c_\pm)-b_\pm(t)}\eps,
+\]
+nên
+\[
+v(b_\pm(t),t)-b_\pm'(t)
+=\frac{F(c_\pm)}\eps-\frac{c_\pm\eps}{t}+c_\pm\Bigl(\frac{2\eps}t+\frac{\eps^2}{t^2}\Bigr)
+=\frac1\eps\Bigl[F(c_\pm)+c_\pm\Bigl(\frac{\eps^2}t+\frac{\eps^3}{t^2}\Bigr)\Bigr],
+\]
+và $c_\pm$ nhân với ngoặc tròn tiến về $0$ khi $t\uparrow1$, bất kể dấu của $c_\pm$ (khác với (a), ở đây
+$c_\pm$ có thể âm, nên ta chặn bằng trị tuyệt đối). Chọn $t_1\in(0,1)$ sao cho
+\[
+|c_\pm|\Bigl(\frac{\eps^2}t+\frac{\eps^3}{t^2}\Bigr)<\min\{-F(c_+),F(c_-)\}\qquad\forall\,t\ge t_1 .
+\]
+Khi đó ngoặc vuông âm với dấu $+$ và dương với dấu $-$, tức $v(b_+,t)<b_+'$ và $v(b_-,t)>b_-'$ trên
+$[t_1,1)$.
+
+\pfstep{Bước 3 (nhốt giữa hai rào).} Hệ số là hằng, nên quỹ đạo là nghiệm cổ điển, và lập luận ``lần
+chạm đầu tiên'' của Bước 5 trong chứng minh (a) giữ mọi quỹ đạo có $x(t_1)\in(b_-(t_1),b_+(t_1))$ ở giữa
+hai rào, nơi
+\[
+|x(t)|\le\max\{|c_+|,|c_-|\}\,\frac{\eps^2}{t}\longrightarrow0 .
+\]
+
+\pfstep{Bước 4 (một khoảng mở khác rỗng các điểm xuất phát hội tụ về $0$).} Vì $F'$ bị chặn (mỗi
+$\tanh'=\sech^2\le1$) và $t_1<1$, trường có
+\[
+|\partial_xv|=\frac{|F'(\zeta)\,t/\eps^2-1|}{\eps}
+\]
+bị chặn trên $\R\times[0,t_1]$ (ở đó $\eps\ge1-t_1>0$). Theo Picard--Lindel\"of, flow từ $0$ tới $t_1$
+là một đồng phôi tăng của $\R$, và ảnh ngược của khoảng mở khác rỗng $(b_-(t_1),b_+(t_1))$ là một
+khoảng mở khác rỗng các điểm xuất phát hội tụ về $0$.
+
+\pfstep{Bước 5 (giả thiết đúng trên một tập mở các tham số).} Cố định hai thành phần và tham số
+$\vartheta=(\lambda_1,B_1,B_2,B_u,w)$ với $\lambda_2=1-\lambda_1$; ánh xạ $(\vartheta,\zeta)\mapsto
+F_\vartheta(\zeta)$ trơn. Tại một cấu hình của (a), $\vartheta_0=(\tfrac12,B,-B,0,w)$ với $w\sinh^2B>1$,
+ta có $F_{\vartheta_0}=F_w$, nên $F_{\vartheta_0}(0)=0$ và
+\[
+\partial_\zeta F_{\vartheta_0}(0)=(1+w)\sech^2B-w
+=\sech^2B-w\tanh^2B
+=\sech^2B\,\bigl(1-w\sinh^2B\bigr)<0 .
+\]
+Vì $\partial_\zeta F_{\vartheta_0}(0)\ne0$, định lý hàm ẩn cho một nghiệm liên tục
+$\zeta_\star(\vartheta)$ gần $\vartheta_0$ với $\zeta_\star(\vartheta_0)=0$ và $F_\vartheta(\zeta_\star(\vartheta))=0$.
+Theo tính liên tục của $(\vartheta,\zeta)\mapsto\partial_\zeta F_\vartheta(\zeta)$, ta có
+$\partial_\zeta F_\vartheta(\zeta_\star(\vartheta))<0$ trên một lân cận nhỏ hơn, mà ta lấy giao với
+$\{\lambda_1\in(0,1)\}$.
+
+\pfstep{Kết luận.} Bước 1--4 cho khoảng mở các điểm xuất phát hội tụ về $0$. Hợp các lân cận ở Bước 5
+theo mọi $\vartheta_0$ như vậy là tập mở cần tìm.
+\end{proof}
+
+\paragraph{Những gì (c) nói và không nói.} Phép ghép không tạo ứng viên mới: giới hạn $0$ vốn thuộc
+$\cand'$; cái thay đổi là dấu của $\Theta$ tại đó. Phần (c) chỉ nhiễu prior, trọng số và $w$ ($B_u\ne0$
+mở rộng dẫn hướng chuẩn); hình học của các nguyên tử được giữ cố định \paperref{A, Mục
+\lbl{sec:composition}}. Hiệu ứng không dựa vào đối xứng chính xác.
+
+\paragraph{Liên hệ với ``phá vỡ đối xứng''.} Với score chính xác của một trường, điểm hòa là điểm đối
+xứng mà Raya--Ambrogioni (2023) và Biroli và cộng sự (2024) mô tả sự mất ổn định như một hiện tượng phá
+vỡ đối xứng (symmetry breaking). Điều mới, theo bài, là một tổ hợp có dấu của ba trường \emph{đảo
+ngược} sự mất ổn định đó, điều mà không tổ hợp cố định nào của hai trường với prior dương làm được.
+Tại $w=w_c$ phương trình profile có một rẽ nhánh hình chĩa ở điểm hòa (Hình~\ref{ch03:fig-pitchfork}):
+điểm hòa thành hút và hai profile đẩy $\pm\zeta_u$, $\cosh\zeta_u=\sqrt{w/w_c}$, xuất hiện.
+
+\subsubsection{Ví dụ số và độ lớn lưu vực gần ngưỡng}
+
+\begin{example}[Tính tay với $B=1$]\label{ch03:ex-B1}
+Lấy $B=1$. Khi đó $\sinh1\approx1.1752$ và $w_c=1/\sinh^21\approx0.7241$; với $B=2,3$ ta có
+$w_c\approx0.0760$ và $0.0100$, khớp \paperref{A, Bảng \lbl{tab:composition}}; xấp xỉ $4e^{-2B}$ cho
+$0.0733$ và $0.0099$. Chọn $w=2w_c\approx1.4481$.
+\begin{itemize}
+\item Độ dốc tại điểm hòa: theo \eqref{ch03:eq-Fw-prime}, $F_w'(0)=\sech^21\,(1-2)=-\sech^21\approx-0.4200$.
+  Điểm hòa hút.
+\item Profile đẩy: $\cosh\zeta_u=\sqrt{w}\sinh1=\sqrt2$, nên $\zeta_u=\operatorname{arcosh}\sqrt2\approx0.8814$.
+\item Chọn rào: bất kỳ $\varkappa\in(0,0.8814)$, ví dụ $\varkappa=0.5$; khi đó
+  $\gamma=-F_w(0.5)\approx0.1269$ (giá trị ở Hình~\ref{ch03:fig-mechanism}(b)).
+\item Xác suất về trung điểm: bài báo cáo $P_0=0.406$ \paperref{A, Bảng \lbl{tab:composition}}
+  (tính bằng flow chính xác với tiêu chí dừng lấy từ chứng minh, và chia đôi; không phải số học khoảng).
+\end{itemize}
+\end{example}
+
+\begin{addednote}
+\emph{Kiểm tra lại $P_0$ bằng Python.} Người soạn tích phân $\dot x=F_w(\beta x)-x$ (LSODA, sai số
+tương đối $10^{-12}$) tới $\tau=8$ (tức $\eps\approx3.4\times10^{-4}$), và xếp quỹ đạo vào $0$ nếu
+$|\zeta|=|\beta x|<\zeta_u$ tại thời điểm cuối (lúc đó rào của Bước 4--5 đã có hiệu lực); dừng ở
+$\tau=7$ cho cùng kết quả. Chia đôi theo $x_0$ cho ngưỡng tách $x^\ast\approx0.5329$, nên
+$P_0=2\Phi(x^\ast)-1\approx0.4059$, khớp giá trị $0.406$ của bài. Cùng cách tính cho cả lưới của
+\paperref{A, Bảng \lbl{tab:composition}}: với $B=1,2,3$ và $w/w_c=1.1,2,10$ ta được
+$0.0504,0.4059,0.9915$; $0.0208,0.1824,0.8093$; $0.0078,0.0694,0.3958$, khớp các số
+$0.050,0.406,0.991$; $0.021,0.182,0.809$; $0.008,0.069,0.396$ của bài.
+\end{addednote}
+
+\paragraph{Độ lớn lưu vực ngay trên ngưỡng (luật hình thức).} \paperref{A, đoạn
+\lbl{apx:threshold-scaling}} Lấy cấu hình đối xứng, nguồn $\N(0,1)$, và viết $w=(1+g)w_c$. Định lý cho
+$P_0>0$ khi $g>0$ và $P_0=0$ khi $g\le0$; một tính toán \emph{hình thức} cho tốc độ. Vì
+$w\sinh^2B=1+g$, ta có $\cosh^2\zeta-w\sinh^2B=\sinh^2\zeta-g$, nên
+\[
+F_w(\zeta)=\frac{2\tanh(\zeta)\,(\sinh^2\zeta-g)}{\cosh2\zeta+\cosh2B}
+=\frac{\zeta\,(\zeta^2-g)}{\cosh^2B}+O(|\zeta|^5+g|\zeta|^3),
+\]
+dùng $\tanh\zeta=\zeta+O(\zeta^3)$, $\sinh^2\zeta=\zeta^2+O(\zeta^4)$, $\cosh2\zeta+\cosh2B=2\cosh^2B+O(\zeta^2)$.
+Lập luận của bài đi như sau.
+\begin{enumerate}
+\item Khi $g\beta\ll1$, flow theo $x$ gần với $\dot x=-x$, nên $x\approx x_0e^{-\tau}$ và
+  $\zeta=\beta x\approx x_0e^\tau$ (vì $\beta\approx e^{2\tau}$).
+\item Đổi biến $\psi=\zeta/\sqrt g$ và $e^{2\varpi}=g\beta/\cosh^2B$. Phương trình
+  $\dot \zeta=\beta F_w(\zeta)+(1+\eps/t)\zeta$ (đây là $d\zeta/d\tau=\zeta/t+\beta F_w$, vì
+  $1/t=1+\eps/t$) tiến hình thức, khi $g\downarrow0$, tới
+  \[
+  \frac{d\psi}{d\varpi}=e^{2\varpi}\psi(\psi^2-1)+\psi,\qquad
+  \psi\sim Ce^\varpi\ (\varpi\to-\infty),\qquad C=\frac{x_0\cosh B}{g}.
+  \]
+  (Chi tiết: $d\psi/d\tau\approx\frac{g\beta}{\cosh^2B}\psi(\psi^2-1)+\psi$ và $d\varpi/d\tau=\tfrac12\,
+  d\log\beta/d\tau=\tfrac{1+t}{2t}\to1$; điều kiện đầu từ $\psi\approx x_0e^\tau/\sqrt g$ và
+  $e^\tau\approx e^\varpi\cosh B/\sqrt g$.)
+\item Đây là một phương trình Bernoulli: $z=\psi^{-2}$ thỏa
+  $dz/d\varpi=-2\psi^{-3}d\psi/d\varpi=2(e^{2\varpi}-1)z-2e^{2\varpi}$. Với $u=e^{2\varpi}$ (nên
+  $d/d\varpi=2u\,d/du$), phương trình thành $dz/du=(1-1/u)z-1$, có nghiệm $z=(Ke^u+u+1)/u$; khi
+  $u\to0$, $z\sim(K+1)/u$, nên $C^{-2}=K+1$.
+\item Nếu $K>0$ thì $z\to\infty$, $\psi\to0$ (quỹ đạo bị hút về điểm hòa); nếu $K<0$ thì $z$ triệt tiêu
+  tại một $\varpi$ hữu hạn và $\psi$ thoát; $K=0$ là đường tách, với $\psi\to1$ (tức $\zeta\to\sqrt g\approx\zeta_u$).
+  Vậy giá trị tách là $C^\ast=1$, lưu vực hình thức là $|x_0|<g/\cosh B$, và
+  \[
+  P_0=\sqrt{2/\pi}\;\frac{w/w_c-1}{\cosh B}+o\bigl(w/w_c-1\bigr),\qquad w\downarrow w_c ,
+  \]
+  vì $\Prob(|\N(0,1)|<\delta)=2\delta/\sqrt{2\pi}+O(\delta^3)$.
+\end{enumerate}
+Bài nhấn mạnh: các số hạng bị bỏ qua chưa được chặn, nên đây là một \emph{luật tiệm cận hình thức},
+không phải định lý. Tính toán chính xác của bài, tại $g\in\{0.3,0.1,0.03,0.01,0.003,0.001,0.0003\}$,
+khớp với nó: với $B=1,2,3$ tỉ số giữa $P_0$ chính xác và dự đoán là $0.928$, $0.951$ và $0.955$ tại
+$g=0.3$; $0.9975$, $0.9982$ và $0.9983$ tại $g=0.01$; và $0.99992$, $0.99995$ và $0.99995$ tại
+$g=3\times10^{-4}$; phần hụt giảm tỉ lệ với $g$. Như vậy, cả hình thức lẫn số, xác suất lưu vực tiến
+về $0$ liên tục và tuyến tính tại ngưỡng, và phân phối điểm cuối không nhảy tại $w_c$; Định
+lý~\ref{ch03:thm-composition} không chứng minh tính chất nào trong hai tính chất này.
+
+\begin{addednote}
+\emph{Kiểm tra Bernoulli và luật gần ngưỡng.} Người soạn đã kiểm bằng tay rằng $z=(Ke^u+u+1)/u$ thỏa
+$dz/du=(1-1/u)z-1$: vế trái $Ke^u/u-Ke^u/u^2-1/u^2$, vế phải
+$(1-1/u)(Ke^u/u+1+1/u)-1$, khai triển ra cùng biểu thức. Bằng Python (cùng cách tích phân như ô trên),
+với $B=1$: tại $g=0.1$ và $0.01$, ngưỡng tách là $x^\ast\approx0.06325$ và $0.006464$ (so với dự đoán
+$g/\cosh B\approx0.06481$ và $0.006481$), và tỉ số giữa $P_0$ và luật $\sqrt{2/\pi}\,g/\cosh B$ là
+$0.9753$ và $0.9975$, khớp \paperref{A, Bảng \lbl{tab:threshold-scaling}}.
+\end{addednote}
+
+\subsubsection{Hai nguyên tử trong \texorpdfstring{$\R^d$}{R\^{}d} quy về đường thẳng}
+
+Định lý~\ref{ch03:thm-composition} phát biểu cho $d=k=1$. Nhận xét sau của bài chỉ ra rằng không mất
+tổng quát: mọi cặp nguyên tử trong mọi số chiều cho đúng cùng một phương trình vô hướng, và cùng xác
+suất.
+
+\begin{remark}[Hai nguyên tử trong số chiều bất kỳ; \paperref{A, Nhận xét \lbl{rem:two-atom-reduction}}]
+\label{ch03:rem-reduction}
+\emph{Thiết lập.} Cho tập huấn luyện gồm hai nguyên tử phân biệt $a_1,a_2\in\R^d$ với nhãn trong
+$\R^k$, đặt
+\[
+z=\frac{a_1+a_2}2,\qquad r=\frac{|a_1-a_2|}2,\qquad e=\frac{a_1-a_2}{2r},\qquad u=x-tz,\qquad q=\langle u,e\rangle,
+\]
+và $P^\perp=I-ee^\top$. Xét trường $\sum_nc_nv_{p_n}$ với hữu hạn prior $p_n$ trên hai nguyên tử,
+$p_{n,1},p_{n,2}>0$, hệ số hằng có tổng bằng một, nửa log-odds $B_n=\tfrac12\log(p_{n,1}/p_{n,2})$, và
+$F(\zeta)=\sum_nc_n\tanh(\zeta+B_n)$.
+
+\emph{Khẳng định.}
+\begin{enumerate}[label=(\roman*)]
+\item Dọc mọi quỹ đạo, $P^\perp u(\tau)=\eps P^\perp x_0$, và $\tilde q=q/r$ giải
+  \begin{equation}
+  \frac{d\tilde q}{d\tau}=F\bigl(r^2\beta\,\tilde q\bigr)-\tilde q,\qquad \tilde q(0)=\langle x_0,e\rangle/r ,
+  \label{ch03:eq-two-atom-reduction}
+  \end{equation}
+  phương trình không chứa $P^\perp u$. Quỹ đạo hội tụ về $a_1$, $z$ hoặc $a_2$ đúng khi $\tilde q$ hội tụ
+  về $1$, $0$ hoặc $-1$.
+\item Với nhân nhãn Gauss, các nhãn $y^1,y^2\in\R^k$, truy vấn $\bar y=(y^1+y^2)/2$ được lấy trung bình
+  theo $\varphi=\tfrac12(\delta_{u_0}+\delta_{-u_0})$, $u_0\in\R^k$, và prior không điều kiện đều, trung bình
+  nhãn có dẫn hướng $v_{\varphi,w}$ có $F=F_w$ của \eqref{ch03:eq-Fw} với
+  $B=\langle u_0,y^1-y^2\rangle/(2h^2)$; với $d=k=1$, $a_{1,2}=\pm1$ và $y^{1,2}=\pm\ell$ đây là
+  $B=u_0\ell/h^2$ của Định lý~\ref{ch03:thm-composition}.
+\item Với mọi $r>0$, trong các biến $s=rt/\eps$ và $Y=\langle x-tz,e\rangle/\eps$,
+  \eqref{ch03:eq-two-atom-reduction} trở thành $dY/ds=F(sY)$ với $Y(0)=\langle x_0,e\rangle$, và
+  $\tilde q=Y/(r+s)$. Phương trình này không chứa $r$. Với $r=1$, \eqref{ch03:eq-two-atom-reduction} là
+  phương trình $\dot x=F(\beta x)-x$ trong chứng minh Định lý~\ref{ch03:thm-composition}, với giá trị đầu
+  $\langle x_0,e\rangle\sim\N(0,1)$ dưới $\pi_0$. Do đó, với $B\neq0$, Định
+  lý~\ref{ch03:thm-composition}(a)--(c) đúng cho mọi cặp nguyên tử, với các điểm cuối $-1,0,1$ thay bằng
+  $a_2,z,a_1$ và một tập đầu $I$ trên đường thẳng thay bằng dải (slab)
+  $\{x_0:\langle x_0,e\rangle\in I\}$, và xác suất của $z$ là xác suất một chiều, bất kể $r$ và $d$.
+\end{enumerate}
+\end{remark}
+
+\begin{proof}[Chứng minh Nhận xét~\ref{ch03:rem-reduction}]
+\pfstep{Bước 1 (trung bình hậu nghiệm nằm trên đường thẳng).} Vì $a_{1,2}=z\pm re$, ta có
+$x-ta_1=u-tre$ và $x-ta_2=u+tre$, nên
+\[
+|x-ta_2|^2-|x-ta_1|^2=|u+tre|^2-|u-tre|^2=4tr\langle u,e\rangle=4trq
+\]
+(khai triển bình phương, các số hạng $|u|^2$ và $t^2r^2$ triệt tiêu). Vậy prior $p_n$ có log-odds hậu
+nghiệm của $a_1$ so với $a_2$ là $2B_n+4trq/(2\eps^2)=2(B_n+r\beta q)$ (dùng $t/\eps^2=\beta$), và như
+Bước (1c) ở trên, trung bình hậu nghiệm là $z+r\tanh(r\beta q+B_n)\,e$ (trung điểm cộng $r$ lần trung
+bình của biến $\pm1$). Do đó $\bar m=\sum_nc_nm_{p_n}=z+rF(r\beta q)\,e$, dùng $\sum_nc_n=1$.
+
+\pfstep{Bước 2 (phần pháp tuyến và profile).} Trong thời gian $\tau$, $\dot x=\bar m-x$ và
+$\dot t=\eps$ (vì $dt/d\tau=\eps$), nên
+\[
+\dot u=\dot x-\dot t\,z=\bar m-x-\eps z=(\bar m-z)-(x-z+\eps z)=(\bar m-z)-u=rF(r\beta q)\,e-u ,
+\]
+vì $x-z+\eps z=x-tz=u$. Áp $P^\perp$ (triệt tiêu $e$): $\frac{d}{d\tau}P^\perp u=-P^\perp u$, và $u=x_0$
+tại $\tau=0$ (vì $t=0$), nên $P^\perp u=e^{-\tau}P^\perp x_0=\eps P^\perp x_0$. Lấy tích trong với $e$:
+$\dot q=rF(r\beta q)-q$, chính là \eqref{ch03:eq-two-atom-reduction} cho $\tilde q=q/r$, vì
+$r\beta q=r^2\beta\tilde q$.
+
+\pfstep{Bước 3 (điểm cuối).} $x-z=u-\eps z=r\tilde q\,e+\eps P^\perp x_0-\eps z$, và hai số hạng cuối
+tiến về $0$. Vậy $x\to z+r(\lim\tilde q)\,e$ khi $\tilde q$ hội tụ; với $\lim\tilde q=1,0,-1$ ta được
+$a_1,z,a_2$. Đây là câu cuối của (i).
+
+\pfstep{Bước 4 (phần (ii)).} Với $K_h(v)\propto e^{-|v|^2/2h^2}$ và hai truy vấn $\bar y\pm u_0$,
+\[
+\log\frac{K_h(\bar y\pm u_0-y^1)}{K_h(\bar y\pm u_0-y^2)}
+=\frac{|\bar y\pm u_0-y^2|^2-|\bar y\pm u_0-y^1|^2}{2h^2}
+=\pm\frac{\langle u_0,y^1-y^2\rangle}{h^2}=\pm2B,
+\]
+vì $|v-y^2|^2-|v-y^1|^2=2\langle v-\bar y,y^1-y^2\rangle$ (khai triển: $|v-y^2|^2-|v-y^1|^2
+=2\langle v,y^1-y^2\rangle+|y^2|^2-|y^1|^2$, và $|y^2|^2-|y^1|^2=-2\langle\bar y,y^1-y^2\rangle$), với
+$v-\bar y=\pm u_0$. Prior không điều kiện có $B_u=0$, và hệ số là $(\tfrac{1+w}2,\tfrac{1+w}2,-w)$, nên
+$F=F_w$; $F_w$ chẵn theo $B$ (đổi $B\to-B$ chỉ hoán đổi hai số hạng đầu).
+
+\pfstep{Bước 5 (phần (iii)).} Đặt $\sigma=t/\eps=e^\tau-1$ và $y=\tilde q/\eps$. Vì $\beta=t/\eps^2$,
+$r^2\beta\tilde q=r^2(t/\eps)(\tilde q/\eps)=r^2\sigma y$. Vì $d(1/\eps)/d\tau=e^\tau=1/\eps$,
+\[
+\frac{dy}{d\tau}=\frac1\eps\frac{d\tilde q}{d\tau}+\frac{\tilde q}{\eps}
+=\frac{F(r^2\sigma y)-\tilde q+\tilde q}{\eps}=e^\tau F(r^2\sigma y),
+\]
+và $d\sigma/d\tau=e^\tau$, nên $dy/d\sigma=F(r^2\sigma y)$, với $y=\langle x_0,e\rangle/r$ tại $\sigma=0$.
+Với $s=r\sigma=rt/\eps$ và $Y=ry$, đại lượng này bằng $q/\eps=\langle x-tz,e\rangle/\eps$, ta được
+$dY/ds=F(sY)$ với $Y(0)=\langle x_0,e\rangle$, và $\tilde q=\eps y=Y/(r(1+\sigma))=Y/(r+s)$ (vì
+$1/\eps=1+\sigma$). Vì $F$ bị chặn, $|Y(s)|\le|Y(0)|+s\sup|F|$, nên $Y/(r+s)-Y/s=-rY/(s(r+s))\to0$, và
+$\lim\tilde q=\lim_{s\to\infty}Y(s)/s$ khi một trong hai giới hạn tồn tại. Vế phải là một hàm của riêng
+$\langle x_0,e\rangle$, như nhau với mọi $r$. Với $r=1$, \eqref{ch03:eq-two-atom-reduction} là phương trình
+vô hướng ở Bước~3 của chứng minh Định lý~\ref{ch03:thm-composition}, và dưới $\pi_0=\N(0,I_d)$ giá trị đầu
+$\langle x_0,e\rangle$ có phân phối $\N(0,1)$ (vì $|e|=1$); Bước 3 ở trên dịch các giới hạn của nó. Sự hội
+tụ (Bước~3) suy từ Bổ đề~\ref{ch03:lem-signedconv} áp dụng cho trường trong $\R^d$, và flow của phương
+trình vô hướng bảo toàn thứ tự. Tập đầu mở của (a) và (c) là một dải, mở với khối lượng Gauss dương, và
+tập ngoại lệ của (b) là siêu phẳng $\{\langle x_0,e\rangle=0\}$.
+\end{proof}
+
+Bài cũng kiểm số đại số này (\texttt{two\_atom\_reduction\_check.py}): với các cặp ngẫu nhiên trong $d=8$
+và nhãn trong $\R^3$, một cặp có $r=1.99$ và một có $r=1$, tại $w/w_c\in\{0.5,1.1,2,5\}$, đồng nhất thức
+$\bar m-x-\eps z=rF_w(r\beta q)e-u$ đúng tại $400$ điểm ngẫu nhiên mỗi cường độ với $t\le1-10^{-4}$ tới
+sai số tương đối $1.6\times10^{-7}$, và $12$ quỹ đạo đầy đủ mỗi cường độ thỏa $P^\perp u=\eps P^\perp x_0$
+tới $2.2\times10^{-10}$ và theo \eqref{ch03:eq-two-atom-reduction} tới $3.2\times10^{-10}$ cho tới
+$\tau=6$.
+
+\begin{addednote}[: ví dụ trong $\R^2$]
+\emph{Một cặp nguyên tử trong mặt phẳng.} Lấy $a_1=(1.5,1)$, $a_2=(-0.5,-1)$. Khi đó $z=(0.5,0)$,
+$r=|(2,2)|/2=\sqrt2$, $e=(1,1)/\sqrt2$. Dùng ba prior với nửa log-odds $B,-B,0$ và hệ số
+$\tfrac{1+w}2,\tfrac{1+w}2,-w$, với $B=1$, $w=2w_c$. Theo Nhận xét~\ref{ch03:rem-reduction}(iii), lưu vực
+của $z$ là dải $\{x_0:|\langle x_0,e\rangle|<x^\ast\}$ với $x^\ast\approx0.5329$ là ngưỡng tách một
+chiều ở Ví dụ~\ref{ch03:ex-B1}, \emph{độc lập với $r$}, và xác suất là $\approx0.406$
+(Hình~\ref{ch03:fig-slab}). Người soạn đã tích phân trực tiếp flow hai chiều (không dùng phép quy về)
+từ các điểm có $\langle x_0,e\rangle\in\{0.9,0.97,1.03,1.1\}\cdot x^\ast$ và hai giá trị khác nhau của
+thành phần pháp tuyến: bốn điểm
+với hệ số $0.9$ và $0.97$ kết thúc ở $z$, bốn điểm với hệ số $1.03$ và $1.1$ kết thúc ở $a_1$, đúng như dải
+dự đoán, và đồng nhất thức $P^\perp u=\eps P^\perp x_0$ đúng tới sai số $10^{-13}$.
+\end{addednote}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[scale=1.25,>=Stealth]
+\clip (-2.6,-2.3) rectangle (2.8,2.3);
+% slab |<x,e>| < x*, e=(1,1)/sqrt2: x+y in (-sqrt2 x*, sqrt2 x*)
+\pgfmathsetmacro{\c}{1.41421*0.5329}
+\fill[blend!15] (-3,3+\c)--(3,-3+\c)--(3,-3-\c)--(-3,3-\c)--cycle;
+\draw[blend,dashed] (-3,3+\c)--(3,-3+\c);
+\draw[blend,dashed] (-3,3-\c)--(3,-3-\c);
+\draw[gray!60,->] (-2.5,0)--(2.7,0) node[below left,font=\small]{$x^{(1)}$};
+\draw[gray!60,->] (0,-2.2)--(0,2.2) node[below left,font=\small]{$x^{(2)}$};
+\foreach \r in {0.6,1.2,1.8}{\draw[gray!35] (0,0) circle (\r);}
+\draw[exact!60,thin] (-1.5,-2)--(2.5,2);
+\fill[exact] (1.5,1) circle (2.2pt) node[right=2pt,font=\small]{$a_1$};
+\fill[exact] (-0.5,-1) circle (2.2pt) node[left=2pt,font=\small]{$a_2$};
+\fill[blend] (0.5,0) circle (2.2pt) node[below right=1pt,font=\small]{$z$};
+\draw[->,thick] (0,0)--(0.5,0.5) node[above left=-1pt,font=\small]{$e$};
+\node[blend,font=\small,align=center,fill=white,inner sep=1pt] at (1.0,-1.6) {dải $|\langle x_0,e\rangle|<x^\ast$\\$\Rightarrow$ kết thúc ở $z$};
+\node[exact,font=\small,fill=white,inner sep=1pt] at (-1.45,-1.95) {$\langle x_0,e\rangle<-x^\ast\Rightarrow a_2$};
+\node[exact,font=\small,fill=white,inner sep=1pt] at (1.45,1.95) {$\langle x_0,e\rangle>x^\ast\Rightarrow a_1$};
+\end{tikzpicture}
+\caption{Hai nguyên tử trong $\R^2$, $B=1$, $w=2w_c$. Vòng tròn xám: các mức của nguồn $\pi_0=\N(0,I_2)$.
+Các nguồn trong dải tím (vuông góc với $e$, \emph{đi qua gốc} chứ không qua $z$) kết thúc ở trung điểm
+$z$, các nguồn phía trên--phải về $a_1$, phía dưới--trái về $a_2$. Dải chỉ phụ thuộc $\langle x_0,e\rangle$,
+và bề rộng của nó không phụ thuộc khoảng cách $r$. Hình của người soạn, theo Nhận
+xét~\ref{ch03:rem-reduction}; $x^\ast$ tính bằng Python.}
+\label{ch03:fig-slab}
+\end{figure}
+
+\begin{exercise}
+Kiểm tra trực tiếp rằng $F_w'(0)=1-(1+w)\tanh^2B$ và suy ra $F_w'(0)<0\iff w>1/\sinh^2B$. Rồi chứng
+minh rằng với $w>w_c$, $F_w$ có đúng ba nghiệm $0,\pm\zeta_u$, và $F_w'(\pm\zeta_u)>0$.
+
+\emph{Gợi ý.} Dùng dạng đóng \eqref{ch03:eq-Fw}: dấu của $F_w$ trên $\zeta>0$ là dấu của
+$\cosh^2\zeta-w\sinh^2B$, hàm tăng ngặt theo $\zeta>0$.
+\end{exercise}
+
+\begin{exercise}
+Trong Bước 4 của chứng minh (a), vì sao không thể lấy $\varkappa=\zeta_u$? Điều gì hỏng nếu lấy
+$\varkappa>\zeta_u$?
+
+\emph{Gợi ý.} Cần $\gamma=-F_w(\varkappa)>0$.
+\end{exercise}
+
+\begin{exercise}
+Cho hai nguyên tử $a_{1,2}\in\R^d$ và \emph{một} trường $v_p$ với $p$ đều ($F=\tanh$). Dùng Nhận
+xét~\ref{ch03:rem-reduction} để chứng minh rằng quỹ đạo về $a_1$ nếu $\langle x_0,e\rangle>0$, về $a_2$
+nếu $\langle x_0,e\rangle<0$, và về $z$ nếu $\langle x_0,e\rangle=0$ (đây là \lbl{ex:hyperplane} của bài).
+
+\emph{Gợi ý.} $dY/ds=\tanh(sY)$ giữ dấu của $Y$, và $|Y|$ tăng.
+\end{exercise}
+
+% ---------------------------------------------------------------------
+\subsection{Tiêu chí phổ trong số chiều bất kỳ}
+\label{ch03:sec-spectral}
+
+\subsubsection{Động cơ: vết không đủ, cần từng trị riêng}
+
+Trên đường thẳng, dấu của $F_w'$ tại một nghiệm đơn phân biệt hút với đẩy. Trong số chiều cao hơn, bước
+(S2) chỉ nhìn \emph{vết} $\Theta$: nếu vết dương thì thể tích nở và lưu vực null. Nhưng một vết âm có thể
+che giấu một hướng \emph{nở}: ma trận $\operatorname{diag}(-1,\tfrac12)$ có vết âm, nhưng là một điểm
+yên ngựa (saddle), và các quỹ đạo tới nó chỉ nằm trên một đường cong, tập có độ đo $0$. Bài cho một ví dụ
+cụ thể: hình chữ nhật trong \paperref{A, Bảng \lbl{tab:spectral}} có một điểm yên ngựa với vết âm. Để quyết
+định một profile hyperbolic có hút một tập mở hay không, ta xét \emph{từng trị riêng} dọc theo không gian
+sinh bởi các nguyên tử hòa nhau.
+
+\paragraph{Thiết lập.} \paperref{A, Mục \lbl{sec:spectral}} Cố định một ứng viên ngoài giá $z\in\cand'$
+(không phải nguyên tử) với tập nguyên tử gần nhất hòa nhau $S=\nn(z)$, nên $|S|\ge2$ và $z\in\aff S$; đặt
+\[
+L=\operatorname{span}\{a-z:a\in S\},\qquad m=\dim L\ge1,
+\]
+và gọi $P_L,P_{L^\perp}$ là các phép chiếu trực giao. Xét trường $\sum_kc_kv_{p_k}$ với hữu hạn
+$p_k\in\Ppos$ và hệ số hằng có tổng bằng một; dạng này bao gồm dẫn hướng, trung bình nhãn trên hữu hạn
+nhãn, và trung bình nhãn có dẫn hướng. Với $\xi\in L$, gọi $\pi_k(\xi)$ là prior $p_k$ \emph{hạn chế lên
+$S$} và \emph{nghiêng} (tilt) bởi $e^{\langle\xi,a\rangle}$:
+\[
+\pi_k(\xi)(a)=\frac{p_k(a)\,e^{\langle\xi,a\rangle}}{\sum_{a'\in S}p_k(a')\,e^{\langle\xi,a'\rangle}},\qquad a\in S,
+\]
+và đặt
+\begin{equation}
+M(\xi)=\sum_kc_k\,\E_{\pi_k(\xi)}[a],\qquad
+\Gamma(\xi)=D_LM(\xi)=\sum_kc_k\Cov_{\pi_k(\xi)}(P_La).
+\label{ch03:eq-profile-mean}
+\end{equation}
+Vị trí đã phóng to $\xi=\beta P_L(x-tz)$ tổng quát hóa $\zeta$ của Mục~\ref{ch03:sec-composition}. Một
+\emph{profile} là một nghiệm của $M(\xi)=z$, và nó \emph{hyperbolic} (không suy biến) nếu $\Gamma$ khả
+nghịch tại đó.
+
+\paragraph{Vì sao $\Gamma$ là một ma trận hiệp phương sai.} Đây là tính chất quen thuộc của họ mũ
+(exponential family). Đặt $Z_k(\xi)=\sum_{a\in S}p_k(a)e^{\langle\xi,a\rangle}$. Với $\theta\in L$,
+\[
+\partial_\theta\,\pi_k(\xi)(a)=\pi_k(\xi)(a)\big(\langle\theta,a\rangle-\E_{\pi_k(\xi)}\langle\theta,a'\rangle\big),
+\]
+nên đạo hàm theo hướng $\theta$ của $\E_{\pi_k(\xi)}[a]$ là
+$\E_{\pi_k}\big[a\,\langle\theta,a-\E a\rangle\big]=\Cov_{\pi_k}(a)\,\theta$. Khi $\theta\in L$,
+$\langle\theta,a\rangle=\langle\theta,P_La\rangle$, và hạn chế lên $L$ cho $\Cov_{\pi_k}(P_La)$. Cộng với
+trọng số $c_k$ được \eqref{ch03:eq-profile-mean}. Vì $\pi_k(\xi)$ không phụ thuộc thành phần của $\xi$
+ngoài $L$, chỉ cần đạo hàm trên $L$. Hơn nữa $\Gamma(\xi)$ là \emph{đối xứng}: mỗi hiệp phương sai đối
+xứng, và tổ hợp tuyến tính (dù hệ số âm) của các ma trận đối xứng vẫn đối xứng; vì thế nó có trị riêng
+thực và một cơ sở trực chuẩn các vector riêng. Nhưng $\Gamma$ \emph{không nhất thiết nửa xác định
+dương}, vì các $c_k$ có thể âm. Đây chính là chỗ (S2) có thể thất bại.
+
+\paragraph{So với Mục~\ref{ch03:sec-composition}.} Với hai nguyên tử $\pm1$, $z=0$, $S=\{-1,1\}$, $L=\R$,
+và prior có log-odds $2b$: $\pi(\xi)$ có log-odds $2b+\langle\xi,1-(-1)\rangle=2(b+\xi)$, nên
+$\E_{\pi(\xi)}[a]=\tanh(\xi+b)$. Vậy $M=F_w$ (với $\xi=\zeta$), profile là nghiệm của $F_w$, và
+$\Gamma=F_w'$. Trong một chiều vết và trị riêng trùng nhau.
+
+\begin{intuition}[: một hệ nhanh--chậm]
+Viết $x$ theo hai tọa độ: $\xi=\beta P_L(x-tz)\in L$ (vị trí \emph{dọc} các nguyên tử hòa nhau, phóng to
+bởi $\beta$) và $\eta=P_{L^\perp}(x-z)$ (vị trí \emph{vuông góc}). Ta sẽ thấy
+\[
+\frac{d\xi}{d\tilde\tau}=M(\xi)-z+o(1),\qquad \frac{d\eta}{d\tau}=-\eta+o(1),\qquad d\tilde\tau=\beta\,d\tau .
+\]
+Trong thời gian nhanh $\tilde\tau$, $\xi$ chạy theo trường $G(\xi)=M(\xi)-z$ trên $L$, và gần một profile
+$\xi_\star$ thì $G(\xi)\approx\Gamma(\xi_\star)(\xi-\xi_\star)$. Phần vuông góc $\eta$ co lại chậm như
+$e^{-\tau}$ bất kể điều gì. Vậy:
+\begin{itemize}
+\item mọi trị riêng của $\Gamma(\xi_\star)$ âm: $\xi_\star$ là một \emph{giếng} (sink); mọi điểm gần đó bị
+  hút, lưu vực chứa một tập mở (Hình~\ref{ch03:fig-spectral-basins}(a));
+\item có $n_+\ge1$ trị riêng dương: muốn hội tụ về $\xi_\star$, quỹ đạo phải nằm đúng trên một ``đa tạp ổn
+  định'' có đối chiều $n_+$; đó là một tập có độ đo $0$ (Hình~\ref{ch03:fig-spectral-basins}(b),(c)).
+\end{itemize}
+Vết của $\Gamma$ là tổng các trị riêng: vết dương thì có ít nhất một trị riêng dương (đây là trường hợp
+(S2) đã xử lý), nhưng vết âm thì chưa nói gì.
+\end{intuition}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[>=Stealth,scale=0.9]
+\foreach \col/\ttl/\kind in {0/{(a) giếng: $\Gamma\prec0$}/0, 5/{(b) yên ngựa: $n_+=1$}/1, 10/{(c) nguồn: $n_+=2$}/2}{
+\begin{scope}[shift={(\col,0)}]
+\node[font=\small] at (0,2.3) {\ttl};
+% plane L (ellipse) and normal axis
+\draw[gray!60] (0,0) ellipse (2 and 0.75);
+\draw[gray!60,->] (0,-1.6)--(0,1.8) node[left,font=\scriptsize]{$L^\perp$};
+\ifcase\kind
+  \fill[net!25] (0,0) ellipse (1.3 and 0.48);
+  \foreach \a in {0,45,...,315}{\draw[->,gray!70!black] ({1.8*cos(\a)},{0.68*sin(\a)})--({1.15*cos(\a)},{0.43*sin(\a)});}
+  \fill[net!25,opacity=0.6] (-1.3,-1.2) rectangle (1.3,1.2);
+\or
+  \fill[net!35] (-0.25,-1.3)--(0.25,-1.3)--(0.25,1.3)--(-0.25,1.3)--cycle;
+  \draw[net,very thick] (0,-0.7)--(0,0.7);
+  \draw[->,gray!70!black] (-1.8,0)--(-1.0,0); \draw[->,gray!70!black] (1.8,0)--(1.0,0);
+  \draw[->,gray!70!black] (0.2,0.25)--(0.2,0.6); \draw[->,gray!70!black] (-0.2,-0.25)--(-0.2,-0.6);
+  \node[font=\scriptsize,net] at (1.1,1.4) {mặt đối chiều 1};
+\or
+  \draw[net,very thick] (0,-1.3)--(0,1.3);
+  \foreach \a in {0,60,...,300}{\draw[->,gray!70!black] ({0.5*cos(\a)},{0.19*sin(\a)})--({1.5*cos(\a)},{0.56*sin(\a)});}
+  \node[font=\scriptsize,net] at (1.1,1.4) {đường đối chiều 2};
+\fi
+\fill[black] (0,0) circle (1.6pt) node[below right=-1pt,font=\scriptsize]{$\xi_\star$};
+\end{scope}}
+\end{tikzpicture}
+\caption{Sơ đồ (vẽ lại theo ý của \paperref{A, Hình \lbl{fig:spectral-basins}}): mặt phẳng $L$ (elip) quanh
+một profile hyperbolic $\xi_\star$ và hướng pháp tuyến $L^\perp$ (trục đứng), theo đó $x-z$ co lại. Mũi
+tên xám: flow profile $d\xi/d\tilde\tau=M(\xi)-z$. Màu cam: lưu vực của $z$. (a) Giếng: lưu vực chứa một
+tập mở, $\Prob(X_1=z)>0$. (b) Một trị riêng dương: yên ngựa, lưu vực là một mặt đối chiều một. (c) Hai trị
+riêng dương: nguồn, lưu vực là một đường đối chiều hai. Trong (b), (c) lưu vực null.}
+\label{ch03:fig-spectral-basins}
+\end{figure}
+
+\subsubsection{Phát biểu}
+
+\begin{theorem}[Tiêu chí phổ; \paperref{A, Định lý \lbl{thm:spectral}}]\label{ch03:thm-spectral}
+\emph{Thiết lập.} $z$, $S$, $L$, trường $\sum_kc_kv_{p_k}$, $M$ và $\Gamma$ như trên. Trong (a) và (b),
+$\xi_\star$ là một profile hyperbolic, và \emph{lưu vực} (basin) của nó là tập các điểm xuất phát có
+$x_t\to z$ và $\beta P_L(x_t-tz)\to\xi_\star$.
+
+\emph{Kết luận.}
+\begin{enumerate}[label=(\alph*)]
+\item Nếu $\Gamma(\xi_\star)\prec0$ trên $L$, lưu vực chứa một tập mở khác rỗng, nên phân phối điểm cuối từ
+  $\pi_0$ có một nguyên tử tại $z$, điểm không phải nguyên tử huấn luyện.
+\item Nếu $\Gamma(\xi_\star)$ có một trị riêng dương, lưu vực có độ đo Lebesgue $0$.
+\item Nếu mọi profile đều hyperbolic và $P_Lz\notin\aff F$ với mọi mặt thực sự (proper face) $F$ của
+  $\conv P_LS$, thì mọi quỹ đạo hội tụ về $z$ có profile hội tụ về một trong hữu hạn profile. Khi đó
+  $\Prob(X_1=z)>0$ đúng khi có một profile với $\Gamma(\xi_\star)\prec0$ trên $L$.
+\item \emph{(Ngưỡng ma trận cho trung bình nhãn có dẫn hướng.)} Cho $M_{\mathrm{av}}$ là trung bình các
+  trung bình hạn chế của hữu hạn prior có điều kiện trong $\Ppos$ và $M_{\mathrm u}$ là trung bình hạn chế
+  của prior không điều kiện, và giả sử $M_{\mathrm{av}}(\xi_\star)=M_{\mathrm u}(\xi_\star)=z$ với một
+  $\xi_\star\in L$. Gọi $C_{\mathrm{av}}$, $C_{\mathrm u}$ là đạo hàm của chúng trên $L$ tại $\xi_\star$, và giả
+  sử $D=C_{\mathrm u}-C_{\mathrm{av}}\succ0$ trên $L$. Với
+  \begin{equation}
+  w>w_c=\lambda_{\max}\big(D^{-1/2}C_{\mathrm{av}}D^{-1/2}\big),
+  \label{ch03:eq-wc-matrix}
+  \end{equation}
+  trung bình nhãn có dẫn hướng đặt xác suất dương lên $z$. Với hai nguyên tử của
+  Định lý~\ref{ch03:thm-composition}, $w_c=1/\sinh^2B$, như trong \eqref{ch03:eq-wc}.
+\end{enumerate}
+\end{theorem}
+
+\paragraph{Đọc các giả thiết.}
+\begin{itemize}
+\item \emph{$z\in\cand'$, $|S|\ge2$, $z\in\aff S$.} Nếu $z\notin\aff S$ thì phương trình $M(\xi)=z$ vô
+  nghiệm (mọi $\E_{\pi_k}[a]$, và mọi tổ hợp affine của chúng, nằm trong $\aff S$), nên không có profile.
+  Giả thiết $z\in\aff S$ biến $L$ thành không gian chỉ phương của $\aff S$.
+\item \emph{Hệ số hằng, tổng bằng một.} Cho phép dùng Bổ đề~\ref{ch03:lem-signedconv} (hội tụ, flow $C^1$).
+  Tổng bằng một là điều kiện để $\bar m$ là một tổ hợp affine các trung bình hậu nghiệm.
+\item \emph{Hyperbolic.} Cần để tuyến tính hóa quyết định dáng điệu (định lý Lyapunov--Perron ở Bước 4 cần
+  $\Gamma$ khả nghịch với khe phổ $\lambda_0>0$). Bài nói rõ: các profile không hyperbolic và các mặt có bao
+  affine chứa $P_Lz$ \emph{không} được phủ. Profile không hyperbolic là không tổng quát theo prior
+  (Nhận xét~\ref{ch03:rem-generic}), nhưng dọc theo $w$ chúng xuất hiện đúng tại các ngưỡng; tại $w=w_c$,
+  phép hội tại một điểm hòa hai nguyên tử có xác suất $0$ trong mọi tập dữ liệu (\lbl{thm:wc}, chứng
+  minh riêng).
+\item \emph{Điều kiện về mặt trong (c).} Ngăn $\xi$ trôi ra vô cùng trong khi $x_t$ vẫn tới $z$. Nó đúng khi
+  $|S|=2$, hoặc khi $z$ nằm trong phần trong tương đối của $\conv S$; mọi cấu hình của bài đều thỏa.
+\item \emph{(d): $D\succ0$.} Phần bị trừ (không điều kiện) phải ``phân tán hơn'' phần được cộng (trung bình
+  các điều kiện) theo mọi hướng trong $L$. Theo cách hiểu của người soạn, đây là phiên bản ma trận của ``trừ một trường lưỡng lự hơn'' ở
+Mục~\ref{ch03:sec-twoatom}.
+\end{itemize}
+
+\paragraph{Liên hệ với (S2) và với Định lý~\ref{ch03:thm-composition}.} \paperref{A, sau Định lý
+\lbl{thm:spectral}} Bổ đề \lbl{lem:volume} chỉ dùng $\Theta=\tr\Gamma$: một profile có $\tr\Gamma>0$ đã có
+lưu vực null. Phần (b) còn phủ các yên ngựa với $\tr\Gamma\le0$, và (a) cho phần ngược lại (độ đo dương)
+trong mọi số chiều. Trong một chiều vết và trị riêng trùng nhau, và các nghiệm $0$ và $\pm\zeta_u$ của $F_w$
+tái tạo Định lý~\ref{ch03:thm-composition}, trừ tại ngưỡng không hyperbolic $w=w_c$, mà chứng minh của
+định lý đó xử lý riêng.
+
+\paragraph{Ví dụ đơn hình đều.} Điểm cân bằng chung của (d) có trong các cấu hình đối xứng, như một đơn hình
+đều với mỗi prior có điều kiện ưu tiên một đỉnh, khi đó $w_c=(1-m^2)/m^2$ với
+$m=(e^\kappa-1)/(e^\kappa+N-1)$ và $\kappa$ là log-trọng số prior của đỉnh được ưu tiên (Bước 4 của chứng
+minh (d)). Bài kiểm phân loại này bằng số trong \paperref{A, Mục \lbl{sec:intervention-tests}} (xem
+Ví dụ~\ref{ch03:ex-triangle}).
+
+\subsubsection{Tọa độ phóng to (blow-up)}
+
+\paperref{A, Phụ lục \lbl{apx:pf-spectral}, đoạn ``Coordinates''} Trong suốt phần chứng minh, $n=d-m$, và
+trường là $\sum_kc_kv_{p_k}$ với hữu hạn $p_k\in\Ppos$ và hằng số $\sum_kc_k=1$. Theo
+Bổ đề~\ref{ch03:lem-signedconv}, quỹ đạo tồn tại, duy nhất và hội tụ, và các ánh xạ flow giữa các thời
+điểm nhỏ hơn $1$ là vi phôi $C^1$. Vì $a_j-z\in L$ với mọi $a_j\in S$,
+\[
+P_{L^\perp}a_j=P_{L^\perp}z\quad\forall a_j\in S,\qquad
+M(\xi)-z=\sum_kc_k\E_{\pi_k(\xi)}[a-z]\in L
+\]
+(đẳng thức thứ hai dùng $\sum_kc_k=1$).
+
+\paragraph{Tọa độ.} Với $t>0$ đặt
+\[
+\xi=\beta P_L(x-tz)\in L,\qquad \eta=P_{L^\perp}(x-z).
+\]
+Khi đó $P_Lx=tP_Lz+\beta^{-1}\xi$ và $P_{L^\perp}x=P_{L^\perp}z+\eta$, tức là, dùng $z=P_Lz+P_{L^\perp}z$ và
+$1-t=\eps$,
+\[
+x=tz+\beta^{-1}\xi+\eps P_{L^\perp}z+\eta,\qquad x-z=\beta^{-1}\xi-\eps P_Lz+\eta .
+\]
+Đưa vào thời gian nhanh $\tilde\tau$ với $d\tilde\tau/d\tau=\beta$. Vì $\beta=te^{2\tau}$ (do $\eps=e^{-\tau}$)
+và $t=1-e^{-\tau}$, ta có $\beta=e^{2\tau}-e^\tau$ và
+\[
+\frac{d\beta}{d\tau}=2e^{2\tau}-e^\tau=\beta\,\frac{1+t}{t}
+\]
+(kiểm tra: $\beta(1+t)/t=e^{\tau}(e^\tau-1)(2-e^{-\tau})/(1-e^{-\tau})=e^{2\tau}(2-e^{-\tau})$). Dùng
+\[
+\frac{dx}{d\tau}=\bar m-x,\qquad \frac{dt}{d\tau}=\eps,\qquad P_L(x+\eps z)=P_Lz+\beta^{-1}\xi,
+\]
+(cái cuối: $P_L(x+\eps z)=P_L(x-tz)+P_Lz$), ta được, theo quy tắc tích,
+\begin{align*}
+\frac{d\xi}{d\tau}
+&=\frac{1}{\beta}\frac{d\beta}{d\tau}\,\xi+\beta P_L\Bigl(\frac{dx}{d\tau}-\eps z\Bigr)
+=\frac{1+t}{t}\,\xi+\beta P_L(\bar m-z)-\beta P_L(x+\eps z-z)\\
+&=\frac{1+t}{t}\,\xi+\beta P_L(\bar m-z)-\xi
+=\frac{\xi}{t}+\beta P_L(\bar m-z).
+\end{align*}
+Chia cho $\beta$ và dùng $1/(t\beta)=\eps^2/t^2$:
+\[
+\frac{d\xi}{d\tilde\tau}=\frac{\eps^2}{t^2}\,\xi+P_L(\bar m-z),\qquad
+\frac{d\eta}{d\tau}=P_{L^\perp}(\bar m-x)=P_{L^\perp}(\bar m-z)-\eta .
+\]
+Đặt $G=M-z$. Vì $M(\xi)-z\in L$, ta có $P_L(\bar m-z)=G(\xi)+P_L(\bar m-M(\xi))$. Do đó
+\begin{equation}
+\frac{d\xi}{d\tilde\tau}=G(\xi)+\mathcal R,\qquad
+\frac{d\eta}{d\tau}=-\eta+\mathcal E,\qquad
+\mathcal R=\frac{\eps^2}{t^2}\xi+P_L(\bar m-M(\xi)),\quad \mathcal E=P_{L^\perp}(\bar m-z),
+\label{ch03:eq-blowup}
+\end{equation}
+trong đó $\bar m=\sum_kc_km_{p_k}$ được tính tại $x$. Vì $\beta=e^{2\tau}-e^\tau$,
+\[
+\tilde\tau=\tfrac12e^{2\tau}-e^\tau+O(1),\qquad\text{nên}\qquad \tilde\tau\sim\beta/2 .
+\]
+Hệ \eqref{ch03:eq-blowup} chính xác (chưa xấp xỉ gì); mọi công việc còn lại là chứng minh các phần dư
+$\mathcal R,\mathcal E$ nhỏ (Bước 2--3) và dùng chúng.
+
+\subsubsection{Chứng minh phần (a)--(c)}
+
+\paragraph{Lộ trình.} Bước 1--3 kiểm soát các nguyên tử ngoài điểm hòa; Bước 4 là một định lý đồ thị
+Lyapunov--Perron; Bước 5--7 chứng minh (a) và (b); Bước 8--10 chứng minh (c). Ký hiệu: với prior $p$,
+$q_{p,j}$ là trọng số hậu nghiệm của $a_j$ tại điểm $x$ ở trên, và với $a_j\notin S$, $a_i\in S$,
+\[
+\delta_j=|a_j-z|^2-|a_i-z|^2>0
+\]
+(không phụ thuộc việc chọn $a_i\in S$, vì mọi điểm của $S$ cách đều $z$; dương vì $a_j$ không thuộc tập
+gần nhất).
+
+\begin{proof}[Chứng minh Định lý~\ref{ch03:thm-spectral}(a)--(c)]
+\pfstep{Bước 1 (logit của các nguyên tử ngoài điểm hòa; hậu nghiệm điều kiện trên $S$ là $\pi(\xi)$).}
+Với mọi prior $p$, $a_j\notin S$ và $a_i\in S$,
+\begin{equation}
+\log\frac{q_{p,j}}{q_{p,i}}=\log\frac{p_j}{p_i}-\frac{\beta t}2\delta_j
++\beta\big\langle\eps P_{L^\perp}z+\eta,\,a_j-a_i\big\rangle+\langle\xi,a_j-a_i\rangle,
+\label{ch03:eq-logit}
+\end{equation}
+và với $a_i,a_{i'}\in S$ hiệu logit là $\log(p_i/p_{i'})+\langle\xi,a_i-a_{i'}\rangle$, nên hậu nghiệm điều
+kiện trên $S$ đúng bằng $\pi(\xi)$.
+
+Thật vậy, đặt $u=x-tz=\beta^{-1}\xi+\eps P_{L^\perp}z+\eta$, nên $x=tz+u$. Khi đó $x-ta_j=u-t(a_j-z)$, và
+khai triển bình phương,
+\[
+|x-ta_j|^2-|x-ta_i|^2=|u-t(a_j-z)|^2-|u-t(a_i-z)|^2=t^2\delta_j-2t\langle u,a_j-a_i\rangle .
+\]
+Vì $q_{p,j}\propto p_j\exp(-|x-ta_j|^2/2\eps^2)$, $t^2/\eps^2=\beta t$ và $t/\eps^2=\beta$,
+\begin{align*}
+\log\frac{q_{p,j}}{q_{p,i}}
+&=\log\frac{p_j}{p_i}-\frac{t^2\delta_j}{2\eps^2}+\frac{t}{\eps^2}\langle u,a_j-a_i\rangle
+=\log\frac{p_j}{p_i}-\frac{\beta t}{2}\delta_j+\beta\langle u,a_j-a_i\rangle\\
+&=\log\frac{p_j}{p_i}-\frac{\beta t}2\delta_j
++\beta\bigl\langle\eps P_{L^\perp}z+\eta,\,a_j-a_i\bigr\rangle+\langle\xi,a_j-a_i\rangle ,
+\end{align*}
+dùng $\beta\langle\beta^{-1}\xi,\cdot\rangle=\langle\xi,\cdot\rangle$; đây là \eqref{ch03:eq-logit}. Với
+$a_i,a_{i'}\in S$, vector $a_i-a_{i'}$ nằm trong $L$, nên trực giao với $\eps P_{L^\perp}z+\eta\in L^\perp$, và
+khe $|a_i-z|^2-|a_{i'}-z|^2$ bằng $0$. Vậy hiệu logit là $\log(p_i/p_{i'})+\langle\xi,a_i-a_{i'}\rangle$, và
+hậu nghiệm điều kiện trên $S$ là $\pi(\xi)$.
+
+\emph{Ý nghĩa.} Bên trong tập hòa $S$, hậu nghiệm chỉ phụ thuộc $\xi$: phép phóng to $\xi=\beta P_L(x-tz)$
+chính là tọa độ làm cho hậu nghiệm có giới hạn không tầm thường. Các nguyên tử ngoài $S$ bị phạt bởi
+$-\beta t\delta_j/2\to-\infty$.
+
+\pfstep{Bước 2 (trên tập compact, khối lượng ngoài $S$ là $O(e^{-c\beta})$ và $\mathcal R,\mathcal E\to0$
+trong $C^1$).} Với mọi compact $K\subset L$ có $r,c>0$ và $\tau_0$ sao cho, với $\xi\in K$, $|\eta|\le r$ và
+$\tau\ge\tau_0$, khối lượng hậu nghiệm ngoài $S$ là $O(e^{-c\beta})$, các đạo hàm bậc một và hai của nó
+theo $(\xi,\eta)$ là $O(\beta^2e^{-c\beta})$, và do đó $\mathcal R,\mathcal E\to0$ trong $C^1$ với đạo hàm
+Lipschitz đều.
+
+\emph{Trường hợp $S=A$} (mọi nguyên tử đều hòa; $A=\{a_1,\dots,a_N\}$), như cấu hình đơn hình và hộp của
+bài. Không có nguyên tử ngoài điểm hòa: hậu nghiệm của mỗi prior là $\pi_k(\xi)$, nên
+\[
+\bar m=M(\xi),\qquad \mathcal R=\frac{\eps^2}{t^2}\,\xi,\qquad \mathcal E=P_{L^\perp}(M(\xi)-z)=0 .
+\]
+Khối lượng ngoài $S$ triệt tiêu đồng nhất, $\mathcal R$ có đạo hàm $(\eps^2/t^2)I\to0$, và dọc một quỹ đạo
+với $x_t\to z$, $(\eps^2/t^2)\xi=o(\eps^2\beta)=o(1)$ (vì $\xi=o(\beta)$, xem Bước 3, và $\eps^2\beta=t$). Vậy
+các khẳng định của bước này và Bước 3 đúng mà không cần các đại lượng dưới đây. Từ đây giả sử
+$S\subsetneq A$.
+
+\emph{Trường hợp $S\subsetneq A$.} Trên hữu hạn prior đặt
+\[
+D_A=\max_{j,i}|a_j-a_i|,\qquad \delta_{\min}=\min_{a_j\notin S}\delta_j,\qquad
+\Lambda=\max_{j,i}|\log(p_j/p_i)| .
+\]
+Chọn $r$ với $rD_A\le\delta_{\min}/8$, rồi $\tau_0$ đủ lớn để, với $\tau\ge\tau_0$,
+\[
+t\ge\tfrac12,\qquad \eps|P_{L^\perp}z|D_A\le\delta_{\min}/16 .
+\]
+Với $\xi\in K$, $|\eta|\le r$, $\tau\ge\tau_0$, $a_j\notin S$ và $a_i\in S$, ta chặn từng số hạng của
+\eqref{ch03:eq-logit}: $\log(p_j/p_i)\le\Lambda$; $-\beta t\delta_j/2\le-\beta\delta_{\min}/4$ (vì $t\ge\tfrac12$);
+theo Cauchy--Schwarz, $\beta\langle\eps P_{L^\perp}z+\eta,a_j-a_i\rangle\le\beta(\eps|P_{L^\perp}z|+|\eta|)D_A
+\le\beta(\delta_{\min}/16+\delta_{\min}/8)$; và $\langle\xi,a_j-a_i\rangle\le D_A\max_K|\xi|$. Do đó
+\[
+\log\frac{q_{p,j}}{q_{p,i}}
+\le\Lambda-\frac{\beta}{4}\delta_{\min}+\beta\Bigl(\frac{\delta_{\min}}{16}+\frac{\delta_{\min}}{8}\Bigr)
++D_A\max_K|\xi|
+=\Lambda+D_A\max_K|\xi|-\frac{\beta}{16}\delta_{\min}.
+\]
+Khối lượng hậu nghiệm ngoài $S$ không vượt quá $\sum_{a_j\notin S}q_{p,j}/q_{p,i}$ (vì $q_{p,i}\le1$), nên với
+$c=\delta_{\min}/16$,
+\[
+\sum_{a_j\notin S}q_{p,j}\le N\exp\bigl(\Lambda+D_A\max_K|\xi|\bigr)e^{-\beta\delta_{\min}/16}=O(e^{-c\beta}).
+\]
+Các logit là affine theo $(\xi,\eta)$, với gradient theo $\eta$ là $\beta(a_j-a_i)$ và gradient theo $\xi$ là
+$a_j-a_i$. Mỗi đạo hàm của một trọng số softmax bằng chính trọng số đó nhân một tổ hợp các gradient logit
+(ví dụ $\partial q_j=q_j(\partial\ell_j-\sum_iq_i\partial\ell_i)$ với $\ell$ là logit), nên các đạo hàm bậc một
+và hai của các trọng số ngoài $S$ là $O(\beta e^{-c\beta})$ và $O(\beta^2e^{-c\beta})$.
+
+Viết $\bar q_k=\sum_{a_j\notin S}q_{p_k,j}$. Các trung bình hạn chế có thành phần $P_{L^\perp}$ bằng
+$P_{L^\perp}z$, và $\sum_kc_k=1$. Dùng $\sum_{a_j\in S}q_{p_k,j}a_j=(1-\bar q_k)\E_{\pi_k(\xi)}[a]$ (Bước 1:
+trên $S$ hậu nghiệm tỉ lệ với $\pi_k(\xi)$, tổng khối lượng $1-\bar q_k$) và $P_{L^\perp}M(\xi)=P_{L^\perp}z$,
+\begin{align*}
+\bar m-M(\xi)
+&=\sum_kc_k\Bigl(\sum_{a_j\in S}q_{p_k,j}a_j+\sum_{a_j\notin S}q_{p_k,j}a_j
+-\E_{\pi_k(\xi)}[a]\Bigr)
+=\sum_kc_k\Bigl(\sum_{a_j\notin S}q_{p_k,j}a_j-\bar q_k\,\E_{\pi_k(\xi)}[a]\Bigr),\\
+\mathcal E&=P_{L^\perp}\bigl(\bar m-M(\xi)\bigr).
+\end{align*}
+Cả $P_L(\bar m-M(\xi))$ lẫn $\mathcal E$ chỉ gồm các đóng góp ngoài $S$, nên là $O(e^{-c\beta})$ với đạo hàm
+bậc một và hai $O(\beta^2e^{-c\beta})$ (dùng quy tắc tích và việc $\E_{\pi_k(\xi)}[a]$ trơn, bị chặn cùng các
+đạo hàm trên $K$). Số hạng còn lại $(\eps^2/t^2)\xi$ của $\mathcal R$ có đạo hàm $(\eps^2/t^2)I\to0$. Vậy
+$\mathcal R,\mathcal E\to0$ trong $C^1$ trên $K\times\{|\eta|\le r\}$, với đạo hàm Lipschitz đều.
+
+\pfstep{Bước 3 (dọc một quỹ đạo với $x_t\to z$, khối lượng ngoài $S$ là $O(e^{-c\beta})$ và $\mathcal R\to0$).}
+Không cần chặn $\xi$. Với $S=A$ việc này đã làm ở Bước 2; cho $S\subsetneq A$. Dọc một quỹ đạo như vậy,
+$\beta\eps=t/\eps$ và
+\[
+\eta\to0,\qquad \xi/\beta=P_L(x-tz)\to P_L(z-z)=0,\qquad \beta\eps/\beta=\eps\to0,
+\]
+nên hai số hạng cuối của \eqref{ch03:eq-logit} là $o(\beta)$ (số hạng thứ ba là
+$\beta\cdot o(1)$, số hạng thứ tư là $|\xi|D_A=o(\beta)$), và
+\[
+\log\frac{q_{p,j}}{q_{p,i}}\le\Lambda-\frac{\beta t}{2}\delta_{\min}+o(\beta).
+\]
+Vậy khối lượng ngoài $S$ là $O(e^{-c\beta})$ mà không cần chặn $\xi$. Khi đó $P_L(\bar m-M(\xi))\to0$ theo
+phân tích ở Bước 2 (vì $|\E_{\pi_k(\xi)}[a]|\le\max_j|a_j|$ với mọi $\xi$), và
+$(\eps^2/t^2)\xi=o(\eps^2\beta)=o(1)$ vì $\eps^2\beta=t$. Do đó $\mathcal R\to0$.
+
+\pfstep{Bước 4 (đồ thị Lyapunov--Perron).} \emph{Khẳng định.} Cho $\Gamma$ đối xứng và khả nghịch trên $L$ với
+$n_+$ trị riêng dương và trị riêng nhỏ nhất về mô-đun là $\lambda_0>0$, và cho $\beta>0$ với
+$\int^\infty\beta\,d\tau=\infty$. Xét gần $(0,0)\in L\times\R^n$
+\begin{equation}
+\dot y=\beta(\tau)\{\Gamma y+f(y,\eta,\tau)\},\qquad \dot\eta=-\eta+g(y,\eta,\tau),
+\label{ch03:eq-lp}
+\end{equation}
+với $f,g$ liên tục, $C^1$ theo $(y,\eta)$ với đạo hàm liên tục đều, đều theo $\tau$, và
+$f(0,0,\tau),g(0,0,\tau)\to0$. Giả sử với mọi $\delta>0$ có $\varrho_\delta>0$ và $T_\delta$ với
+\[
+|D_{(y,\eta)}f|+|D_{(y,\eta)}g|\le\delta\quad\text{trên }
+\{|y|,|\eta|\le\varrho_\delta\}\times[T_\delta,\infty).
+\]
+Khi đó có $\varrho>0$ và $T$ sao cho, với mọi $T'\ge T$, các trạng thái tại thời điểm $T'$ trong quả cầu
+bán kính $\varrho$ mà quỹ đạo ở lại trong quả cầu và hội tụ về $(0,0)$ nằm trên một đồ thị Lipschitz đối
+chiều $n_+$ trên các tọa độ ổn định và pháp tuyến, và mọi trạng thái trên đồ thị đủ gần $(0,0)$ có quỹ đạo
+như vậy. Đặc biệt, nếu $n_+=0$, mọi trạng thái đủ gần $(0,0)$ đều có.
+
+\begin{addednote}[: ý tưởng Lyapunov--Perron trong một dòng]
+Với phương trình tuyến tính $\dot y=\lambda y$ có $\lambda>0$, nghiệm bị chặn duy nhất là $y\equiv0$; với
+$\dot y=\lambda y+h(\tau)$, nghiệm bị chặn duy nhất là $y(\tau)=-\int_\tau^\infty e^{-\lambda(s-\tau)}h(s)\,ds$,
+tức là ta \emph{tích phân ngược từ vô cùng}. Lyapunov--Perron viết mọi nghiệm bị chặn/tiến về $0$ dưới dạng:
+hướng ổn định và pháp tuyến tích phân xuôi từ dữ liệu đầu $(s_0,\eta_0)$, hướng không ổn định tích phân
+ngược từ $+\infty$. Khi đó giá trị đầu $y_u(T')$ của hướng không ổn định bị \emph{xác định} bởi
+$(s_0,\eta_0)$: đó là đồ thị. Phần phi tuyến nhỏ (Lipschitz với hằng số $\delta$) làm ánh xạ này thành
+co, theo nguyên lý ánh xạ co Banach. Đây là cách chứng minh chuẩn của định lý đa tạp ổn định.
+\end{addednote}
+
+\emph{Chặn nhân (kernel bounds).} Tách $L=L^s\oplus L^u$ thành các không gian riêng âm và dương của
+$\Gamma$, với các phép chiếu $P_s,P_u$ và các hạn chế $\Gamma_s,\Gamma_u$, và dùng chuẩn
+$\max\{|y_s|,|y_u|,|\eta|\}$. Vì $\Gamma_s\preceq-\lambda_0$ và $\Gamma_u\succeq \lambda_0$ (ma trận đối xứng,
+nên chuẩn toán tử của mũ là mũ của trị riêng lớn nhất),
+\[
+\bigl|e^{\Gamma_s\int_s^{\hat\tau}\beta}\bigr|\le e^{-\lambda_0\int_s^{\hat\tau}\beta}\quad(\hat\tau\ge s),\qquad
+\bigl|e^{-\Gamma_u\int_{\hat\tau}^s\beta}\bigr|\le e^{-\lambda_0\int_{\hat\tau}^s\beta}\quad(\hat\tau\le s).
+\]
+Vì $\frac{d}{ds}e^{-\lambda_0\int_s^{\hat\tau}\beta}=\lambda_0\beta(s)e^{-\lambda_0\int_s^{\hat\tau}\beta}$ và
+$\int^\infty\beta=\infty$, tích phân trực tiếp cho
+\begin{align*}
+\int_T^{\hat\tau}e^{-\lambda_0\int_s^{\hat\tau}\beta}\beta(s)\,ds&=\frac{1-e^{-\lambda_0\int_T^{\hat\tau}\beta}}{\lambda_0}\le \lambda_0^{-1},\qquad
+\int_{\hat\tau}^\infty e^{-\lambda_0\int_{\hat\tau}^s\beta}\beta(s)\,ds=\lambda_0^{-1},\\
+\int_T^{\hat\tau}e^{-(\hat\tau-s)}\,ds&\le1 .
+\end{align*}
+Điểm mấu chốt: hệ số $\beta(s)$ đứng trước phi tuyến trong \eqref{ch03:eq-lp} được ``hấp thụ'' bởi đúng
+nhân có $\beta$ ở số mũ, nên các chặn không phụ thuộc việc $\beta\to\infty$.
+
+\emph{Hằng số và hàm cắt.} Đặt
+\[
+K_0=\max\{\lambda_0^{-1},1\},
+\qquad
+\|(y,\eta)\|_*=\max\{|y_s|,|y_u|,|\eta|\}.
+\]
+Gọi $C_N\ge1$ là một hằng số tương đương chuẩn cố định, tính đến các phép chiếu và việc dùng chuẩn max này;
+nó chỉ phụ thuộc phép tách và các chuẩn đã chọn, không phụ thuộc $\delta,\varrho$ hay $T$. Chọn một hàm
+cắt trơn $\chi(y/\varrho,\eta/\varrho)$, bằng một trên quả cầu bán kính $\varrho/2$ và có giá trong quả cầu
+bán kính $\varrho$, và đặt
+\[
+C_\chi=\sup\|D\chi\|,\qquad C_{\mathrm{cut}}=1+2C_\chi.
+\]
+Mọi chuẩn đạo hàm ở đây hiểu theo các chuẩn tích cố định tương ứng. Chọn $\delta>0$ một lần cho tất cả sao
+cho
+\[
+\delta\le\frac{1}{16C_N C_{\mathrm{cut}}K_0}.
+\]
+Lấy $\varrho=\varrho_{\delta/C_N}/C_N$ từ giả thiết và tăng $T\ge T_{\delta/C_N}$, nếu cần, để
+\[
+\sup_{\tau\ge T}\bigl(|f(0,0,\tau)|+|g(0,0,\tau)|\bigr)\le\delta\varrho .
+\]
+Các lựa chọn này cố định cho mọi thời điểm bắt đầu $T'\ge T$. Lấy $C_N\ge2$, như ta được phép, quả cầu
+bán kính $\varrho$ theo $\|\cdot\|_*$ nằm trong $\{|y|,|\eta|\le\varrho_{\delta/C_N}\}$, và ở đó đạo hàm của
+$f,g$ theo $\|\cdot\|_*$ không quá $\delta$, vì $|(y,\eta)|\le\sqrt3\,\|(y,\eta)\|_*$.
+
+Viết $\widehat f=\chi f$ và $\widehat g=\chi g$. Trên quả cầu bán kính $\varrho$, theo định lý giá trị trung
+bình,
+\[
+|f(y,\eta,\tau)|\le |f(0,0,\tau)|+\delta\|(y,\eta)\|_*\le 2\delta\varrho,
+\]
+và tương tự cho $g$. Quy tắc tích cho
+\[
+\|D\widehat f\|\le \|Df\|+\bigl\|D[\chi(\cdot/\varrho)]\bigr\|\,|f|
+\le \delta+C_\chi\varrho^{-1}\cdot2\delta\varrho=C_{\mathrm{cut}}\delta,
+\]
+và cùng chặn cho $\widehat g$. Vậy các phi tuyến đã cắt là Lipschitz toàn cục với hằng số
+$C_{\mathrm{cut}}\delta$. (Hàm cắt cần để ánh xạ dưới đây được định nghĩa trên cả không gian hàm, không chỉ
+gần $0$.)
+
+\emph{Ánh xạ Lyapunov--Perron là co.} Với $(s_0,\eta_0)$ trong các tọa độ ổn định và pháp tuyến, xét
+\begin{align*}
+y_s(\hat\tau)
+&=e^{\Gamma_s\int_{T'}^{\hat\tau}\beta}s_0
++\int_{T'}^{\hat\tau}e^{\Gamma_s\int_s^{\hat\tau}\beta}\beta(s)P_s\widehat f\,ds,\\
+y_u(\hat\tau)
+&=-\int_{\hat\tau}^\infty e^{-\Gamma_u\int_{\hat\tau}^s\beta}\beta(s)P_u\widehat f\,ds,\\
+\eta(\hat\tau)
+&=e^{-(\hat\tau-T')}\eta_0+\int_{T'}^{\hat\tau}e^{-(\hat\tau-s)}\widehat g\,ds,
+\end{align*}
+trong đó các phi tuyến được tính dọc $(y(s),\eta(s),s)$. (Phương trình thứ nhất và thứ ba là công thức biến
+thiên hằng số; phương trình thứ hai là công thức ``tích phân ngược từ vô cùng'' của hướng không ổn định.)
+Theo các chặn nhân, ánh xạ này biến các hàm liên tục bị chặn trên $[T',\infty)$ tiến về $0$ thành chính
+chúng: đóng góp của bất kỳ khoảng thời gian đầu cố định nào triệt tiêu khi $\hat\tau\to\infty$ (nhờ nhân mũ),
+còn phần đuôi được kiểm soát bởi sup của lực trên phần đuôi đó. Nếu hai đầu vào có khoảng cách sup là
+$\Delta$, các đầu ra có khoảng cách không quá
+\[
+q\Delta,\qquad q=C_N C_{\mathrm{cut}}\delta K_0\le\frac1{16}<1,
+\]
+(mỗi số hạng tích phân: hằng Lipschitz $C_{\mathrm{cut}}\delta$ nhân chặn nhân $\le K_0$, nhân hằng chuẩn
+$C_N$). Vậy ánh xạ Lyapunov--Perron là co, và theo nguyên lý ánh xạ co Banach có điểm bất động duy nhất. Điểm
+bất động thỏa
+\[
+\|(y,\eta)\|_\infty\le |s_0|+|\eta_0|+2C_NK_0\delta\varrho.
+\]
+Vì cách chọn $\delta$ cho
+\[
+2C_NK_0\delta\varrho\le\frac{\varrho}{8C_{\mathrm{cut}}}\le\frac{\varrho}{8},
+\]
+với $|s_0|+|\eta_0|\le\varrho/4$ điểm bất động có cỡ không quá $3\varrho/8<\varrho/2$. Do đó hàm cắt không
+hoạt động (bằng $1$) và điểm bất động giải hệ gốc.
+
+\emph{Mọi nghiệm tiến về $0$ là một điểm bất động.} Một nghiệm ở lại trong quả cầu bán kính $\varrho/2$ và
+tiến về $0$ thỏa các phương trình trên: biến thiên hằng số cho phương trình ổn định và pháp tuyến, và trên
+$L^u$,
+\[
+y_u(\hat\tau)=e^{-\Gamma_u\int_{\hat\tau}^{\bar T}\beta}y_u(\bar T)-\int_{\hat\tau}^{\bar T}e^{-\Gamma_u\int_{\hat\tau}^s\beta}\beta P_uf\,ds ;
+\]
+cho $\bar T\to\infty$, tính bị chặn của $y_u$ và $|e^{-\Gamma_u\int_{\hat\tau}^{\bar T}\beta}|\le
+e^{-\lambda_0\int_{\hat\tau}^{\bar T}\beta}\to0$ buộc số hạng cuối triệt tiêu. Vậy tập các nghiệm tiến về
+$0$ là đồ thị của $y_u(T')=\Upsilon_{T'}(s_0,\eta_0)$, có đối chiều $\dim L^u=n_+$.
+
+\emph{Đồ thị là Lipschitz.} Dữ liệu $(s_0,\eta_0)$ chỉ đi vào ánh xạ Lyapunov--Perron qua các số hạng thuần
+nhất
+\[
+e^{\Gamma_s\int_{T'}^{\hat\tau}\beta}s_0,\qquad e^{-(\hat\tau-T')}\eta_0,
+\]
+có hiệu theo chuẩn sup bị chặn bởi $C_N\max\{|s_0-s_0'|,|\eta_0-\eta_0'|\}$. Ước lượng co cho thấy các điểm
+bất động tương ứng sai khác không quá $\frac{C_N}{1-q}\max\{|s_0-s_0'|,|\eta_0-\eta_0'|\}$ (nếu $\Phi,\Phi'$
+là hai ánh xạ co với cùng hằng $q$ và $\|\Phi-\Phi'\|\le\epsilon$ thì các điểm bất động cách nhau
+$\le\epsilon/(1-q)$). Đặc biệt
+\[
+|\Upsilon_{T'}(s_0,\eta_0)-\Upsilon_{T'}(s_0',\eta_0')|
+\le\frac{C_N}{1-q}\max\{|s_0-s_0'|,|\eta_0-\eta_0'|\}.
+\]
+Đối chiều của nó là $\dim L^u=n_+$. Điều này chứng minh khẳng định với $\varrho/2$ thay cho $\varrho$. (Đồ thị
+thực ra là $C^1$ theo lý thuyết chuẩn về đa tạp bất biến, nhưng dưới đây chỉ dùng tính Lipschitz.)
+
+\pfstep{Bước 5 (gần một profile hyperbolic, hệ có dạng \eqref{ch03:eq-lp}).} Đặt $y=\xi-\xi_\star$ và viết
+$G(\xi_\star+y)=\Gamma(\xi_\star)y+Q(y)$ với $Q(0)=DQ(0)=0$ (khai triển Taylor bậc một, dùng
+$G(\xi_\star)=0$ và $DG=\Gamma$). Nhân phương trình thứ nhất của \eqref{ch03:eq-blowup} với
+$d\tilde\tau/d\tau=\beta$ được, trong thời gian $\tau$,
+\[
+\frac{dy}{d\tau}=\beta\bigl\{\Gamma(\xi_\star)y+Q(y)+\mathcal R(\xi_\star+y,\eta,\tau)\bigr\},\qquad
+\frac{d\eta}{d\tau}=-\eta+\mathcal E(\xi_\star+y,\eta,\tau).
+\]
+Đây là \eqref{ch03:eq-lp} với $f=Q+\mathcal R(\xi_\star+\cdot)$ và $g=\mathcal E(\xi_\star+\cdot)$. Ta kiểm tra
+các giả thiết của Bước 4. Cố định $\delta>0$ và chọn $r_y>0$ đủ nhỏ để
+\[
+\sup_{|y|\le r_y}\|DQ(y)\|\le\frac{\delta}{3}
+\]
+(được, vì $DQ$ liên tục và $DQ(0)=0$). Áp Bước 2 trên compact $K=\overline B_L(\xi_\star,r_y)$: nó cho $r_\eta>0$,
+$c>0$ và $C_K<\infty$ sao cho, với $\tau$ đủ lớn, trên $K\times\{|\eta|\le r_\eta\}$,
+\[
+\|D_{(\xi,\eta)}\mathcal R\|+\|D_{(\xi,\eta)}\mathcal E\|\le C_K\bigl(\beta^{-1}+\beta^2e^{-c\beta}\bigr)\longrightarrow0.
+\]
+Ở đây $\beta^{-1}$ kiểm soát đạo hàm của $(\eps^2/t^2)\xi$, vì $\eps^2/t^2=1/(t\beta)$ và $t\ge1/2$ khi $\tau$ lớn;
+số hạng mũ kiểm soát đạo hàm của các đóng góp ngoài $S$; ước lượng đạo hàm bậc hai $O(\beta^2e^{-c\beta})$ ở
+Bước 2 cũng cho chặn Lipschitz đều cho các đạo hàm bậc một này. Đặt $\varrho_\delta=\min\{r_y,r_\eta\}$ và chọn
+$T_\delta$ đủ lớn để $C_K(\beta^{-1}+\beta^2e^{-c\beta})\le\delta/3$ với $\tau\ge T_\delta$. Khi đó trên lân cận
+cần thiết
+\[
+\|D_{(y,\eta)}f\|+\|D_{(y,\eta)}g\|\le \|DQ(y)\|+\|D\mathcal R\|+\|D\mathcal E\|\le \frac{2\delta}{3}\le\delta.
+\]
+Đặc biệt đạo hàm ghép (coupling) thỏa
+$\sup_{|y|,|\eta|\le\varrho_\delta}\|D_\eta f(y,\eta,\tau)\|\le\sup_{K\times\{|\eta|\le r_\eta\}}\|D_\eta\mathcal R\|\le\delta/3$
+với $\tau\ge T_\delta$. Hơn nữa Bước 2 cho tính liên tục đều của các đạo hàm, và $f(0,0,\tau)=\mathcal R(\xi_\star,0,\tau)\to0$,
+$g(0,0,\tau)=\mathcal E(\xi_\star,0,\tau)\to0$. Vậy mọi giả thiết của Bước 4 thỏa.
+
+Vì $x-z=\beta^{-1}\xi-\eps P_Lz+\eta$, một quỹ đạo có $(y,\eta)\to0$ thì có $x_t\to z$ ($\xi$ bị chặn nên
+$\beta^{-1}\xi\to0$), và lưu vực profile gồm đúng các điểm xuất phát mà $(y,\eta)$ tiến về $0$.
+
+\pfstep{Bước 6 (phần (a): $\Gamma(\xi_\star)\prec0$ $\Rightarrow$ lưu vực chứa một tập mở khác rỗng).} Nếu
+$\Gamma(\xi_\star)\prec0$ thì $n_+=0$, và theo Bước 4 mọi $(y,\eta)$ đủ nhỏ tại thời điểm $T$ hội tụ về $0$.
+Kéo ngược tập mở này qua flow từ thời điểm $0$ tới $T$ (một vi phôi $C^1$) và ánh xạ affine
+$x\mapsto(\xi,\eta)$ (khả nghịch tại mỗi $t>0$) cho một tập mở khác rỗng các điểm xuất phát, có xác suất
+$\pi_0$ dương (mật độ Gauss dương khắp nơi).
+
+\pfstep{Bước 7 (phần (b): một trị riêng dương $\Rightarrow$ lưu vực null).} Nếu $n_+\ge1$, mọi quỹ đạo của
+lưu vực nằm trong quả cầu bán kính $\varrho$ từ một thời điểm nguyên $T'\ge T$ trở đi (vì $(y,\eta)\to0$), do
+đó nằm trên đồ thị của Bước 4 tại thời điểm đó. Vậy lưu vực chứa trong một hợp đếm được (theo $T'\in\mathbb N$)
+các ảnh ngược của những đồ thị Lipschitz có đối chiều dương. Các đồ thị như vậy có độ đo $0$ theo Fubini
+(với mỗi giá trị của các tọa độ ``nền'', lát cắt của đồ thị theo các tọa độ còn lại là một điểm, có độ đo
+$0$ trong $\R^{n_+}$, $n_+\ge1$), và các vi phôi flow $C^1$ cùng ánh xạ tọa độ affine bảo toàn tập null.
+
+\pfstep{Bước 8 (phần (c): $|G|$ bị chặn dưới ở vô cùng, và có hữu hạn profile).} Đặt $b_j=P_La_j$ với
+$a_j\in S$. Vì $z\in\aff S$, $\aff\{b_j\}=P_Lz+L$, nên một vector đơn vị $v\in L$ không hằng trên $\{b_j\}$,
+và tập $F(v)$ các điểm đạt cực đại của $\langle v,b_j\rangle$ căng một mặt thực sự. Cho $|\xi_n|\to\infty$ với
+$\xi_n/|\xi_n|\to v$. Với $a_j$ có $b_j\notin F(v)$ và $a_i$ có $b_i\in F(v)$,
+\[
+\log\frac{\pi_k(\xi_n)_j}{\pi_k(\xi_n)_i}=\log\frac{p_{k,j}}{p_{k,i}}
++|\xi_n|\Bigl(\Bigl\langle\frac{\xi_n}{|\xi_n|},b_j-b_i\Bigr\rangle\Bigr)\longrightarrow-\infty,
+\]
+vì tích trong tiến về $\langle v,b_j-b_i\rangle<0$; ở đây $\langle\xi,a_j\rangle=\langle\xi,b_j\rangle$ vì
+$\xi\in L$. Do đó các trọng số $\pi_k(\xi_n)$ triệt tiêu ngoài $F(v)$. Như ở phần cuối chứng minh
+\lbl{lem:signedconv}, mọi điểm tụ của
+\[
+P_LM(\xi_n)=\sum_kc_k\E_{\pi_k(\xi_n)}[b]
+\]
+nằm trong $\aff F(v)$, kể cả với $c_k$ có dấu và tổng bằng một (mỗi $\E_{\pi_k(\xi_n)}[b]$ tiến gần
+$\conv F(v)$, và một tổ hợp affine của các điểm trong $\aff F(v)$ vẫn ở trong $\aff F(v)$). Vì $G=P_LM-P_Lz$,
+có hữu hạn mặt, và mọi dãy với $|\xi_n|\to\infty$ có một dãy con mà $\xi_n/|\xi_n|$ hội tụ (tính compact của
+mặt cầu đơn vị), ta được
+\begin{equation}
+\liminf_{|\xi|\to\infty}|G(\xi)|\ \ge\ \min_F\dist\big(P_Lz,\aff F\big)=:2\delta_0>0 ,
+\label{ch03:eq-escape}
+\end{equation}
+trong đó cực tiểu lấy trên các mặt thực sự của $\conv P_LS$ và dương theo giả thiết. Đặc biệt mọi profile
+nằm trong một quả cầu. Chúng là các không điểm của ánh xạ liên tục $G$, một tập đóng, và mỗi profile cô lập
+vì nó hyperbolic (định lý hàm ngược: $G$ là vi phôi địa phương gần một không điểm có $DG$ khả nghịch). Một
+tập đóng bị chặn gồm các điểm cô lập là hữu hạn (theo Bolzano--Weierstrass, nếu vô hạn nó có một điểm tụ,
+thuộc tập vì tập đóng, và không cô lập), nên có hữu hạn profile.
+
+\pfstep{Bước 9 (phần (c): dọc một quỹ đạo với $x_t\to z$, $\xi$ bị chặn).} Đặt
+\[
+\Psi(\xi)=\sum_kc_k\log\sum_{a_j\in S}p_{k,j}e^{\langle\xi,a_j\rangle}-\langle\xi,z\rangle .
+\]
+Gradient của một log-sum-exp là trung bình nghiêng, nên
+\[
+\nabla_L\Psi=\sum_kc_k\E_{\pi_k(\xi)}[P_La]-P_Lz=G .
+\]
+Hơn nữa $G$ bị chặn, và $|\Psi(\xi)|\le C(1+|\xi|)$ vì mỗi log-sum-exp nằm giữa
+$\min_j\langle\xi,a_j\rangle+\log\min_jp_{k,j}$ và $\max_j\langle\xi,a_j\rangle$ (tổng các trọng số $p_{k,j}$
+bằng một).
+
+Lấy một quỹ đạo với $x_t\to z$. Theo Bước 3, $\mathcal R\to0$, nên $d\xi/d\tilde\tau=G+\mathcal R$ bị chặn bởi
+một $K_v$ sau một $\tilde\tau_1$; và $\xi/\tilde\tau\to0$ vì $\xi=o(\beta)$ và $\tilde\tau\sim\beta/2$. Theo
+\eqref{ch03:eq-escape} có $R_0$ với $|G|\ge\delta_0$ ngoài $B_{R_0}$. Tăng $\tilde\tau_1$ để $|\mathcal R|\le\delta_0/2$
+với $\tilde\tau\ge\tilde\tau_1$; khi đó
+\[
+\frac{d}{d\tilde\tau}\Psi(\xi)=\langle G,\,G+\mathcal R\rangle\ \ge\ |G|^2-|G||\mathcal R|
+\ \ge\ \tfrac12|G|^2\ \ge\ c_0:=\tfrac12\delta_0^2
+\quad\text{khi }|\xi|\ge R_0
+\]
+(bất đẳng thức giữa dùng $|\mathcal R|\le\delta_0/2\le|G|/2$). Gọi $\overline B$ là quả cầu đóng bán kính
+$\max\{R_0,|\xi(\tilde\tau_1)|\}$. Một chuyến đi ra ngoài $B_{R_0}$ sau $\tilde\tau_1$, bắt đầu trên
+$\partial B_{R_0}$ hoặc tại $\xi(\tilde\tau_1)$ và trở về $\partial B_{R_0}$, làm $\Psi$ tăng với tốc độ ít nhất
+$c_0$, mà $\Psi$ ở đầu và cuối chuyến đi đều nằm trong $[\min_{\overline B}\Psi,\max_{\overline B}\Psi]$. Vậy
+chuyến đi kéo dài không quá $(\max_{\overline B}\Psi-\min_{\overline B}\Psi)/c_0$ và, với tốc độ không quá $K_v$,
+chỉ đi xa một khoảng bị chặn. Nếu $\xi$ không bị chặn, nó phải ở ngoài $B_{R_0}$ từ một thời điểm nào đó trở
+đi, và khi đó
+\[
+\Psi(\xi(\tilde\tau))\ge c_0\tilde\tau-O(1),\qquad\text{mâu thuẫn với}\qquad
+|\Psi(\xi)|\le C(1+|\xi|)=o(\tilde\tau).
+\]
+Vậy $\xi$ bị chặn.
+
+\begin{addednote}
+\emph{Vì sao cần điều kiện về mặt ở Bước 8--9.} Nếu $P_Lz$ nằm trên bao affine của một mặt $F$, thì khi
+$\xi\to\infty$ theo hướng làm hậu nghiệm dồn về $F$, $G(\xi)$ có thể tiến về $0$: ``profile ở vô cùng''. Khi
+đó quỹ đạo có thể tới $z$ với $\xi$ trôi ra vô cùng (chậm hơn $\beta$), và phân loại bằng các profile hữu hạn
+không còn đủ. Ví dụ: $S$ là ba đỉnh của một tam giác vuông và $z$ là trung điểm cạnh huyền (tâm ngoại tiếp của tam
+giác vuông nằm trên cạnh huyền); khi đó $z$ nằm trên bao affine của mặt ``cạnh huyền''. Trường hợp $|S|=2$ thì các
+mặt thực sự là hai đầu mút và $P_Lz$ là trung điểm, nên điều kiện luôn đúng. Đây là diễn giải của người soạn; bài chỉ nói các mặt có bao affine
+chứa $P_Lz$ không được phủ.
+\end{addednote}
+
+\pfstep{Bước 10 (phần (c): $\xi$ hội tụ về một profile).} Vì $\xi$ bị chặn,
+$\mathcal R=O(\eps^2)+O(e^{-c\beta})=O(\beta^{-1})+O(e^{-c\beta})$ (dùng $\eps^2=t/\beta$), và
+\[
+\int^\infty|\mathcal R|^2\,d\tilde\tau=\int^\infty|\mathcal R|^2\beta\,d\tau
+\le C\int^\infty\bigl(\beta^{-1}+\beta e^{-2c\beta}\bigr)\,d\tau<\infty
+\]
+(hội tụ vì $\beta\sim e^{2\tau}$). Vì, theo bất đẳng thức $ab\le\tfrac12a^2+\tfrac12b^2$,
+\[
+\frac{d}{d\tilde\tau}\Psi\ge|G|^2-|G||\mathcal R|\ge\tfrac12|G|^2-\tfrac12|\mathcal R|^2
+\]
+và $\Psi(\xi)$ bị chặn (vì $\xi$ bị chặn), tích phân hai vế cho $\int^\infty|G(\xi)|^2\,d\tilde\tau<\infty$. Vì $G$
+Lipschitz trên miền bị chặn mà quỹ đạo đi qua và $d\xi/d\tilde\tau$ bị chặn, hàm
+$\tilde\tau\mapsto|G(\xi(\tilde\tau))|^2$ liên tục đều; một hàm không âm, liên tục đều, khả tích trên
+$[\tilde\tau_1,\infty)$ phải tiến về $0$ (bổ đề Barbalat), nên $G(\xi(\tilde\tau))\to0$. Tập $\omega$-giới hạn của
+$\xi$ khác rỗng, compact, liên thông, và theo tính liên tục của $G$ nằm trong tập hữu hạn các profile
+(Bước 8). Một tập liên thông khác rỗng trong một tập hữu hạn là một điểm, nên nó là một profile
+$\xi_\star$, $\xi\to\xi_\star$, và quỹ đạo nằm trong lưu vực của nó.
+
+\pfstep{Kết luận.} Bước 6 và 7 là (a) và (b). Theo Bước 8--10, kết hợp với (a) và (b), lưu vực điểm cuối của
+$z$ là hợp hữu hạn các lưu vực profile, tập này null nếu không profile nào là giếng (mỗi profile có một trị
+riêng dương, vì hyperbolic và không $\prec0$) và chứa một tập mở nếu ngược lại; đây là (c).
+\end{proof}
+
+\subsubsection{Chứng minh phần (d): ngưỡng ma trận}
+
+\begin{proof}[Chứng minh Định lý~\ref{ch03:thm-spectral}(d)]
+\pfstep{Thiết lập.} Trung bình nhãn có dẫn hướng là $\sum_kc_kv_{p_k}$ với hệ số $(1+w)\lambda_k$ trên các
+prior có điều kiện và $-w$ trên prior đều. Trung bình hạn chế và đạo hàm của nó là
+\[
+M_w=(1+w)M_{\mathrm{av}}-wM_{\mathrm u},\qquad \Gamma_w=D_LM_w .
+\]
+
+\pfstep{Bước 1 ($\xi_\star$ là profile và $\Gamma_w(\xi_\star)=C_{\mathrm{av}}-wD$).} Các hệ số có tổng bằng
+một, nên phần (a) áp dụng được với $M_w$. Khi đó $M_w(\xi_\star)=(1+w)z-wz=z$, nên $\xi_\star$ là một profile, và
+\[
+\Gamma_w(\xi_\star)=(1+w)C_{\mathrm{av}}-wC_{\mathrm u}=C_{\mathrm{av}}-w\,(C_{\mathrm u}-C_{\mathrm{av}})
+=C_{\mathrm{av}}-wD .
+\]
+
+\pfstep{Bước 2 ($\Gamma_w(\xi_\star)\prec0$ trên $L$ $\iff$ $w>w_c$).} Phép đồng dạng (congruence) bởi
+$D^{-1/2}$ bảo toàn tính xác định (định luật quán tính Sylvester: $v^\top Av<0\ \forall v\ne0$ tương đương
+$u^\top D^{-1/2}AD^{-1/2}u<0\ \forall u\ne0$, với $v=D^{-1/2}u$), và
+\[
+D^{-1/2}\Gamma_w(\xi_\star)D^{-1/2}=D^{-1/2}C_{\mathrm{av}}D^{-1/2}-wI_L .
+\]
+Ma trận đối xứng bên phải xác định âm đúng khi mọi trị riêng của $D^{-1/2}C_{\mathrm{av}}D^{-1/2}$ nhỏ hơn $w$,
+tức $w>w_c$. Khi đó $\xi_\star$ hyperbolic, và phần (a) cho xác suất dương.
+
+\pfstep{Bước 3 (hai nguyên tử: $w_c=1/\sinh^2B$).} Với hai nguyên tử của Định lý~\ref{ch03:thm-composition},
+$S=\{-1,1\}$, $z=0$, $L=\R$ và $\xi=\zeta$. Các trung bình hạn chế là $\tanh(\xi\pm B)$ cho hai prior có điều
+kiện và $\tanh\xi$ cho prior đều, nên $M_{\mathrm{av}}(0)=\tfrac12(\tanh B+\tanh(-B))=0=M_{\mathrm u}(0)$ và
+\[
+C_{\mathrm{av}}=\tfrac12\bigl(\sech^2B+\sech^2(-B)\bigr)=\sech^2B,
+\qquad C_{\mathrm u}=1,\qquad D=1-\sech^2B=\tanh^2B .
+\]
+Do đó $w_c=\sech^2B/\tanh^2B=1/\sinh^2B$.
+
+\pfstep{Bước 4 (đơn hình đều: $w_c=(1-m^2)/m^2$).} Với một đơn hình đều gồm $N$ nguyên tử đơn vị quanh $z=0$,
+$L$ là không gian sinh bởi chúng và
+\[
+\sum_ja_j=0,\qquad \sum_ja_ja_j^\top=\frac{N}{N-1}I_L .
+\]
+Lấy các prior $p_{k,j}\propto e^{\kappa\ind\{j=k\}}$, lấy trung bình đều. Tại $\xi=0$, dùng
+$\sum_{j\ne k}a_j=-a_k$, trung bình hạn chế của prior $k$ là
+\[
+\E_{p_k}[a]=\frac{e^\kappa a_k+\sum_{j\ne k}a_j}{e^\kappa +N-1}=\frac{e^\kappa -1}{e^\kappa +N-1}\,a_k=m\,a_k ,
+\]
+nên $M_{\mathrm{av}}(0)=\frac mN\sum_ka_k=0=M_{\mathrm u}(0)$. Hơn nữa
+\[
+\E_{p_k}[aa^\top]=\frac{(e^\kappa -1)a_ka_k^\top+\frac{N}{N-1}I_L}{e^\kappa +N-1},
+\]
+(viết $e^\kappa a_ka_k^\top+\sum_{j\ne k}a_ja_j^\top=(e^\kappa-1)a_ka_k^\top+\sum_ja_ja_j^\top$), và lấy trung bình
+theo $k$ với $\frac1N\sum_ka_ka_k^\top=\frac1{N-1}I_L$ cho
+\begin{align*}
+C_{\mathrm{av}}&=\frac1N\sum_k\Bigl(\E_{p_k}[aa^\top]-m^2a_ka_k^\top\Bigr)\\
+&=\frac{1}{e^\kappa +N-1}\Bigl(\frac{e^\kappa -1}{N-1}+\frac{N}{N-1}\Bigr)I_L-\frac{m^2}{N-1}I_L
+=\frac{1-m^2}{N-1}\,I_L,\\
+C_{\mathrm u}&=\frac1N\sum_ka_ka_k^\top=\frac1{N-1}\,I_L,\qquad D=\frac{m^2}{N-1}\,I_L .
+\end{align*}
+(Ở dòng đầu, $\frac{e^\kappa-1+N}{(N-1)(e^\kappa+N-1)}=\frac1{N-1}$.) Với $\kappa\ne0$ thì $m\ne0$ và $D\succ0$, và
+$w_c=\frac{(1-m^2)/(N-1)}{m^2/(N-1)}=(1-m^2)/m^2$.
+
+\pfstep{Kết luận.} Bước 1 và 2 cho ngưỡng \eqref{ch03:eq-wc-matrix} và xác suất dương khi $w>w_c$; Bước 3 cho
+$w_c=1/\sinh^2B$ với hai nguyên tử, và Bước 4 cho giá trị với đơn hình đều.
+\end{proof}
+
+\begin{addednote}[: một lỗi đánh máy nhỏ]
+Ở Bước 4, bài viết ``For $B\ne0$, $m\ne0$''; trong ngữ cảnh đơn hình, tham số là $\kappa$, nên ghi chú này đọc là
+$\kappa\ne0$ (đã báo cho tác giả).
+\end{addednote}
+
+\subsubsection{Các giả thiết của (c) chặt đến mức nào}
+
+\begin{remark}[\paperref{A, Nhận xét \lbl{rem:generic}}]\label{ch03:rem-generic}
+Điều kiện về mặt chỉ liên quan đến các nguyên tử. Vì $a-z\in L$ với $a\in S$, tập $P_LS=P_Lz+(S-z)$ là một
+tịnh tiến của $S$, và điều kiện nói rằng $z$ không nằm trên bao affine của mặt thực sự nào của $\conv S$. Nó
+đúng khi $|S|=2$, và khi $z$ nằm trong phần trong tương đối của $\conv S$, vì bao affine của một mặt thực sự
+nằm trong một siêu phẳng tựa của $\conv S$ bên trong $\aff S$; điều này phủ mọi cấu hình trong
+\paperref{A, Mục \lbl{sec:intervention-tests}}.
+
+Với hệ số cố định, tính hyperbolic đúng với hầu hết prior khi ít nhất một prior có hệ số khác không được phép
+thay đổi tự do trên đơn hình mở. Độ đo ở đây là độ đo Lebesgue trong tọa độ đơn hình. Một họ prior được quy
+định trước, đối xứng hoặc liên kết theo cách khác, có thể nằm trong một tập tham số ngoại lệ. Do đó các
+profile không hyperbolic là ngoại lệ theo prior (trong Định lý~\ref{ch03:thm-composition} chúng chỉ xuất hiện
+tại $w=w_c$, mà \lbl{thm:wc} giải quyết trong mọi tập dữ liệu), mặc dù điều gì xảy ra tại các profile không
+hyperbolic khác, và tại các mặt đi qua $z$, vẫn còn mở.
+\end{remark}
+
+\begin{proof}[Lập luận cho tính tổng quát (Nhận xét~\ref{ch03:rem-generic})]
+\pfstep{Thiết lập.} Viết trường là $\sum_{k=1}^Kc_kv_{p_k}$, gồm $K$ trường, với hệ số cố
+định. Cố định $a_0\in S$ và
+đặt
+\[
+\lambda_{k,a}=\log\bigl(p_k(a)/p_k(a_0)\bigr),\qquad a\in S\setminus\{a_0\}.
+\]
+Ánh xạ $G(\xi;\lambda)=M(\xi)-z$ từ $L\times\R^{K(|S|-1)}$ vào $L$ chỉ phụ thuộc prior qua $\lambda$, và
+\[
+\frac{\partial G}{\partial\lambda_{k,a}}=c_k\,\pi_k(\xi)(a)\,\bigl(a-\E_{\pi_k(\xi)}[a]\bigr)
+\]
+(đạo hàm của trung bình nghiêng theo log-trọng số của một điểm $a$: tương tự phép tính hiệp phương sai ở trên,
+với $\partial_{\lambda_{k,a}}\log\pi_k(a')=\ind\{a'=a\}-\pi_k(a)$).
+
+\pfstep{Bước 1 ($G$ là một submersion).} Với bất kỳ $k$ nào có $c_k\neq0$, các vector này căng $L$: cùng với
+vector ứng với $a_0$ chúng có tổng bằng không, và không gian chúng căng chứa mọi hiệu của hai điểm của $S$;
+các hiệu này căng $L$ vì $z\in\aff S$.
+
+\pfstep{Bước 2 (với hầu hết $\lambda$ mọi profile đều hyperbolic).} Theo Bước 1 và định lý hoành tính tham số
+(parametric transversality; Guillemin--Pollack, Ch.~2, \S3), với hầu hết $\lambda$, $0$ là giá trị chính quy
+của $G(\cdot;\lambda)$: mọi profile đều hyperbolic.
+
+\pfstep{Bước 3 (chỉ cần thay đổi một prior).} Chỉ thay đổi khối của một prior $p_{k_0}$ với $c_{k_0}\ne0$ đã cho
+một submersion (Bước 1), và ánh xạ log-tỉ số từ $\Ppos$ vào khối đó là một submersion. Vậy với hệ số cố định,
+bất kỳ $p_k$ ($k\ne k_0$) cố định nào và hầu hết $p_{k_0}\in\Ppos$, mọi profile đều hyperbolic; đặc biệt
+$p^{\mathrm{unc}}$ có thể giữ là đều.
+
+\pfstep{Kết luận.} Vì $\cand'$ hữu hạn, Bước 3 đúng đồng thời tại mọi ứng viên ngoài giá.
+\end{proof}
+
+\begin{addednote}[: về Bước 1 của lập luận tổng quát]
+Chi tiết ``tổng bằng không'': $\sum_{a\in S}\pi_k(a)(a-\E a)=0$. Ở đây vector ứng với $a_0$ không có trong
+họ đạo hàm (vì $\lambda_{k,a_0}$ không là biến), nhưng nó bằng trừ tổng các vector còn lại, nên span của họ
+bằng span của toàn bộ $\{\pi_k(a)(a-\E a):a\in S\}$. Vì các $\pi_k(a)>0$ và $\sum_a\pi_k(a)(a-\E a)=0$, span
+này là span của $\{a-\E a\}$, tức là không gian chỉ phương của $\aff S$, bằng $L$. Người soạn thêm dòng này
+để làm rõ câu ``chứa mọi hiệu của hai điểm của $S$''.
+\end{addednote}
+
+\subsubsection{Ví dụ trong \texorpdfstring{$\R^2$}{R2}: tam giác đều và hình chữ nhật}
+
+\begin{example}[Tam giác đều; \paperref{A, Bảng \lbl{tab:spectral}}]\label{ch03:ex-triangle}
+Ba nguyên tử đơn vị ở các đỉnh của một tam giác đều quanh $z=0$ trong $\R^2$ (ta lấy các góc
+$90^\circ,210^\circ,330^\circ$). Mọi nguyên tử đều hòa tại $z=0$, nên $S=A$, $L=\R^2$, và $z$ nằm trong phần
+trong của $\conv S$: điều kiện về mặt của (c) thỏa. Ba prior có điều kiện, prior $k$ đặt trọng số tỉ lệ $e^\kappa$
+lên đỉnh $a_k$ và $1$ lên hai đỉnh kia, với $\kappa=2$; phép hội là
+$\frac{1+w}3\sum_{k=1}^3v_{p_k}-w\,v_{p^{\mathrm{unc}}}$. Theo Bước 4 của chứng minh (d) với $N=3$:
+\[
+m=\frac{e^2-1}{e^2+2}\approx0.6805,\qquad w_c=\frac{1-m^2}{m^2}\approx1.160,
+\]
+khớp giá trị $1.160$ của bài. Tại profile $\xi=0$,
+\[
+\Gamma_w(0)=C_{\mathrm{av}}-wD=\frac{(1-m^2)-wm^2}{2}\,I_2=\frac{m^2(w_c-w)}{2}\,I_2 ,
+\]
+nên $\tr\Gamma_w(0)=m^2(w_c-w)$. Với $w/w_c=0.5$, $0.9$, $1.1$, $2$, $5$ điều này cho $\tr\Gamma\approx0.268$, $0.054$, $-0.054$,
+$-0.537$, $-2.148$, đúng như cột $\tr\Gamma$ của bài. Vì $\Gamma_w(0)$ là bội của $I_2$, vết và trị riêng cùng dấu:
+$\xi=0$ là nguồn khi $w<w_c$ và giếng khi $w>w_c$. Bài báo cáo tỉ lệ nguồn Gauss có profile ở lại trong
+$\{|\xi|<5\}$ tại $\tilde\tau=10^4$ (một xấp xỉ cho $\Prob(X_1=z)$, trên $2048$ nguồn): $0.0000$ tại $0.5w_c$ và
+$0.9w_c$, $0.0015$ tại $1.1w_c$, $0.1406$ tại $2w_c$, $0.6777$ tại $5w_c$.
+
+Tâm không phải điểm trộn duy nhất. Trung điểm mỗi cạnh là một điểm hòa của \emph{hai} nguyên tử; tại đó prior
+của hai đỉnh của cạnh có nửa log-odds $\pm\kappa/2$, còn prior thứ ba và prior đều có nửa log-odds $0$ và được
+gộp lại (xem Mục~\ref{ch03:sec-twoatom}). Đó là phép hội của Mệnh đề~\ref{ch03:prop-twoatom}(c) với $\kappa/2$ thay
+$B$ và $w'=2(1+w)/3-1$ thay $w$, nên trung điểm cạnh hút khi $w'>1/\sinh^2(\kappa/2)$, tức
+$w>\tfrac32(1+1/\sinh^21)-1\approx1.586\approx1.368\,w_c$, đúng giá trị $1.368\,w_c$ của bài. Với $32768$
+nguồn, mỗi nguồn được xếp theo ứng viên nó hội tụ tới, flow chính xác kết thúc $0.131$, $0.409$ và $0.460$
+khối lượng tại tâm, các trung điểm cạnh và các nguyên tử ở $2w_c$; $0.681$, $0.294$ và $0.025$ ở $5w_c$
+\paperref{A, Mục \lbl{sec:intervention-tests}, Phụ lục ``All blends in the spectral configurations''}.
+\end{example}
+
+\begin{addednote}[: các profile khác của tâm tam giác]
+Người soạn đã tìm mọi nghiệm của $M(\xi)=0$ trong $[-6,6]^2$ bằng \texttt{fsolve} từ một lưới điểm đầu, và tính
+trị riêng của $\Gamma$ tại mỗi nghiệm (Hình~\ref{ch03:fig-triangle}).
+\begin{itemize}
+\item Tại $w=0.5w_c$: chỉ có profile $\xi=0$, với $\Gamma=0.134\,I_2$ (nguồn). Theo (c), $\Prob(X_1=0)=0$.
+\item Tại $w=2w_c$: ngoài giếng $\xi=0$ ($\Gamma=-0.268\,I_2$) còn sáu profile: ba yên ngựa tại
+  $|\xi|\approx0.950$ theo hướng các trung điểm cạnh (trị riêng $-0.410$ và $0.255$), và ba nguồn tại
+  $|\xi|\approx1.496$ theo hướng các đỉnh (trị riêng $0.287$ và $0.555$). Cả bảy đều hyperbolic. Theo (c),
+  lưu vực của $z=0$ là hợp của lưu vực giếng (chứa một tập mở) và các lưu vực null của sáu profile kia.
+\end{itemize}
+Các quỹ đạo mà $\xi$ chạy ra vô cùng thì không tới tâm; chúng tới một ứng viên khác (một đỉnh hoặc một trung
+điểm cạnh).
+\end{addednote}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[x=0.75cm,y=0.75cm,>={Stealth[length=2.6pt]}]
+\begin{scope}
+\draw[gray!40] (-3.2,-3.2) rectangle (3.2,3.2);
+\node[font=\small] at (0,3.6) {(a) $w=0.5\,w_c$};
+\draw[->,gray!70!black,thin] (-2.85,-2.91)--++(-0.309,-0.185);
+\draw[->,gray!70!black,thin] (-2.85,-2.41)--++(-0.309,-0.184);
+\draw[->,gray!70!black,thin] (-2.84,-1.91)--++(-0.311,-0.182);
+\draw[->,gray!70!black,thin] (-2.84,-1.41)--++(-0.313,-0.178);
+\draw[->,gray!70!black,thin] (-2.84,-0.92)--++(-0.318,-0.169);
+\draw[->,gray!70!black,thin] (-2.84,-0.43)--++(-0.327,-0.150);
+\draw[->,gray!70!black,thin] (-2.83,0.06)--++(-0.342,-0.112);
+\draw[->,gray!70!black,thin] (-2.82,0.52)--++(-0.357,-0.045);
+\draw[->,gray!70!black,thin] (-2.82,0.98)--++(-0.357,0.049);
+\draw[->,gray!70!black,thin] (-2.83,1.43)--++(-0.331,0.142);
+\draw[->,gray!70!black,thin] (-2.86,1.89)--++(-0.284,0.221);
+\draw[->,gray!70!black,thin] (-2.89,2.36)--++(-0.216,0.288);
+\draw[->,gray!70!black,thin] (-2.93,2.83)--++(-0.138,0.332);
+\draw[->,gray!70!black,thin] (-2.35,-2.90)--++(-0.304,-0.192);
+\draw[->,gray!70!black,thin] (-2.35,-2.40)--++(-0.305,-0.191);
+\draw[->,gray!70!black,thin] (-2.35,-1.91)--++(-0.307,-0.188);
+\draw[->,gray!70!black,thin] (-2.34,-1.41)--++(-0.311,-0.181);
+\draw[->,gray!70!black,thin] (-2.34,-0.92)--++(-0.319,-0.167);
+\draw[->,gray!70!black,thin] (-2.33,-0.43)--++(-0.332,-0.139);
+\draw[->,gray!70!black,thin] (-2.32,0.04)--++(-0.350,-0.084);
+\draw[->,gray!70!black,thin] (-2.32,0.50)--++(-0.360,0.003);
+\draw[->,gray!70!black,thin] (-2.33,0.95)--++(-0.345,0.103);
+\draw[->,gray!70!black,thin] (-2.35,1.41)--++(-0.306,0.189);
+\draw[->,gray!70!black,thin] (-2.38,1.87)--++(-0.247,0.262);
+\draw[->,gray!70!black,thin] (-2.42,2.34)--++(-0.170,0.318);
+\draw[->,gray!70!black,thin] (-2.45,2.83)--++(-0.098,0.346);
+\draw[->,gray!70!black,thin] (-1.85,-2.90)--++(-0.293,-0.209);
+\draw[->,gray!70!black,thin] (-1.85,-2.40)--++(-0.295,-0.206);
+\draw[->,gray!70!black,thin] (-1.85,-1.90)--++(-0.298,-0.202);
+\draw[->,gray!70!black,thin] (-1.85,-1.40)--++(-0.304,-0.192);
+\draw[->,gray!70!black,thin] (-1.84,-0.91)--++(-0.316,-0.172);
+\draw[->,gray!70!black,thin] (-1.83,-0.44)--++(-0.336,-0.130);
+\draw[->,gray!70!black,thin] (-1.82,0.03)--++(-0.356,-0.051);
+\draw[->,gray!70!black,thin] (-1.82,0.47)--++(-0.356,0.056);
+\draw[->,gray!70!black,thin] (-1.84,0.92)--++(-0.325,0.154);
+\draw[->,gray!70!black,thin] (-1.86,1.38)--++(-0.274,0.233);
+\draw[->,gray!70!black,thin] (-1.90,1.85)--++(-0.201,0.298);
+\draw[->,gray!70!black,thin] (-1.94,2.33)--++(-0.124,0.338);
+\draw[->,gray!70!black,thin] (-1.97,2.82)--++(-0.067,0.354);
+\draw[->,gray!70!black,thin] (-1.37,-2.88)--++(-0.266,-0.242);
+\draw[->,gray!70!black,thin] (-1.37,-2.38)--++(-0.269,-0.240);
+\draw[->,gray!70!black,thin] (-1.36,-1.88)--++(-0.274,-0.234);
+\draw[->,gray!70!black,thin] (-1.36,-1.39)--++(-0.284,-0.221);
+\draw[->,gray!70!black,thin] (-1.35,-0.90)--++(-0.304,-0.192);
+\draw[->,gray!70!black,thin] (-1.33,-0.44)--++(-0.336,-0.130);
+\draw[->,gray!70!black,thin] (-1.32,0.01)--++(-0.360,-0.016);
+\draw[->,gray!70!black,thin] (-1.33,0.45)--++(-0.343,0.109);
+\draw[->,gray!70!black,thin] (-1.35,0.90)--++(-0.298,0.203);
+\draw[->,gray!70!black,thin] (-1.38,1.36)--++(-0.230,0.277);
+\draw[->,gray!70!black,thin] (-1.42,1.84)--++(-0.150,0.327);
+\draw[->,gray!70!black,thin] (-1.46,2.32)--++(-0.084,0.350);
+\draw[->,gray!70!black,thin] (-1.48,2.82)--++(-0.043,0.357);
+\draw[->,gray!70!black,thin] (-0.90,-2.85)--++(-0.206,-0.295);
+\draw[->,gray!70!black,thin] (-0.90,-2.35)--++(-0.209,-0.293);
+\draw[->,gray!70!black,thin] (-0.89,-1.86)--++(-0.216,-0.288);
+\draw[->,gray!70!black,thin] (-0.88,-1.36)--++(-0.231,-0.276);
+\draw[->,gray!70!black,thin] (-0.87,-0.88)--++(-0.263,-0.246);
+\draw[->,gray!70!black,thin] (-0.84,-0.42)--++(-0.322,-0.161);
+\draw[->,gray!70!black,thin] (-0.82,-0.01)--++(-0.360,0.014);
+\draw[->,gray!70!black,thin] (-0.84,0.42)--++(-0.321,0.163);
+\draw[->,gray!70!black,thin] (-0.87,0.87)--++(-0.254,0.255);
+\draw[->,gray!70!black,thin] (-0.91,1.34)--++(-0.171,0.317);
+\draw[->,gray!70!black,thin] (-0.95,1.83)--++(-0.098,0.346);
+\draw[->,gray!70!black,thin] (-0.97,2.32)--++(-0.051,0.356);
+\draw[->,gray!70!black,thin] (-0.99,2.82)--++(-0.025,0.359);
+\draw[->,gray!70!black,thin] (-0.45,-2.83)--++(-0.108,-0.344);
+\draw[->,gray!70!black,thin] (-0.45,-2.33)--++(-0.110,-0.343);
+\draw[->,gray!70!black,thin] (-0.44,-1.83)--++(-0.114,-0.342);
+\draw[->,gray!70!black,thin] (-0.44,-1.33)--++(-0.124,-0.338);
+\draw[->,gray!70!black,thin] (-0.42,-0.84)--++(-0.153,-0.326);
+\draw[->,gray!70!black,thin] (-0.38,-0.37)--++(-0.243,-0.266);
+\draw[->,gray!70!black,thin] (-0.32,-0.01)--++(-0.359,0.024);
+\draw[->,gray!70!black,thin] (-0.37,0.38)--++(-0.266,0.242);
+\draw[->,gray!70!black,thin] (-0.42,0.84)--++(-0.167,0.319);
+\draw[->,gray!70!black,thin] (-0.45,1.33)--++(-0.092,0.348);
+\draw[->,gray!70!black,thin] (-0.48,1.82)--++(-0.048,0.357);
+\draw[->,gray!70!black,thin] (-0.49,2.32)--++(-0.024,0.359);
+\draw[->,gray!70!black,thin] (-0.49,2.82)--++(-0.012,0.360);
+\draw[->,gray!70!black,thin] (-0.00,-2.82)--++(0.000,-0.360);
+\draw[->,gray!70!black,thin] (-0.00,-2.32)--++(0.000,-0.360);
+\draw[->,gray!70!black,thin] (0.00,-1.82)--++(-0.000,-0.360);
+\draw[->,gray!70!black,thin] (-0.00,-1.32)--++(0.000,-0.360);
+\draw[->,gray!70!black,thin] (0.00,-0.82)--++(-0.000,-0.360);
+\draw[->,gray!70!black,thin] (0.00,-0.32)--++(-0.000,-0.360);
+\draw[->,gray!70!black,thin] (-0.00,0.32)--++(0.000,0.360);
+\draw[->,gray!70!black,thin] (0.00,0.82)--++(-0.000,0.360);
+\draw[->,gray!70!black,thin] (0.00,1.32)--++(-0.000,0.360);
+\draw[->,gray!70!black,thin] (0.00,1.82)--++(-0.000,0.360);
+\draw[->,gray!70!black,thin] (0.00,2.32)--++(-0.000,0.360);
+\draw[->,gray!70!black,thin] (-0.00,2.82)--++(0.000,0.360);
+\draw[->,gray!70!black,thin] (0.45,-2.83)--++(0.108,-0.344);
+\draw[->,gray!70!black,thin] (0.45,-2.33)--++(0.110,-0.343);
+\draw[->,gray!70!black,thin] (0.44,-1.83)--++(0.114,-0.342);
+\draw[->,gray!70!black,thin] (0.44,-1.33)--++(0.124,-0.338);
+\draw[->,gray!70!black,thin] (0.42,-0.84)--++(0.153,-0.326);
+\draw[->,gray!70!black,thin] (0.38,-0.37)--++(0.243,-0.266);
+\draw[->,gray!70!black,thin] (0.32,-0.01)--++(0.359,0.024);
+\draw[->,gray!70!black,thin] (0.37,0.38)--++(0.266,0.242);
+\draw[->,gray!70!black,thin] (0.42,0.84)--++(0.167,0.319);
+\draw[->,gray!70!black,thin] (0.45,1.33)--++(0.092,0.348);
+\draw[->,gray!70!black,thin] (0.48,1.82)--++(0.048,0.357);
+\draw[->,gray!70!black,thin] (0.49,2.32)--++(0.024,0.359);
+\draw[->,gray!70!black,thin] (0.49,2.82)--++(0.012,0.360);
+\draw[->,gray!70!black,thin] (0.90,-2.85)--++(0.206,-0.295);
+\draw[->,gray!70!black,thin] (0.90,-2.35)--++(0.209,-0.293);
+\draw[->,gray!70!black,thin] (0.89,-1.86)--++(0.216,-0.288);
+\draw[->,gray!70!black,thin] (0.88,-1.36)--++(0.231,-0.276);
+\draw[->,gray!70!black,thin] (0.87,-0.88)--++(0.263,-0.246);
+\draw[->,gray!70!black,thin] (0.84,-0.42)--++(0.322,-0.161);
+\draw[->,gray!70!black,thin] (0.82,-0.01)--++(0.360,0.014);
+\draw[->,gray!70!black,thin] (0.84,0.42)--++(0.321,0.163);
+\draw[->,gray!70!black,thin] (0.87,0.87)--++(0.254,0.255);
+\draw[->,gray!70!black,thin] (0.91,1.34)--++(0.171,0.317);
+\draw[->,gray!70!black,thin] (0.95,1.83)--++(0.098,0.346);
+\draw[->,gray!70!black,thin] (0.97,2.32)--++(0.051,0.356);
+\draw[->,gray!70!black,thin] (0.99,2.82)--++(0.025,0.359);
+\draw[->,gray!70!black,thin] (1.37,-2.88)--++(0.266,-0.242);
+\draw[->,gray!70!black,thin] (1.37,-2.38)--++(0.269,-0.240);
+\draw[->,gray!70!black,thin] (1.36,-1.88)--++(0.274,-0.234);
+\draw[->,gray!70!black,thin] (1.36,-1.39)--++(0.284,-0.221);
+\draw[->,gray!70!black,thin] (1.35,-0.90)--++(0.304,-0.192);
+\draw[->,gray!70!black,thin] (1.33,-0.44)--++(0.336,-0.130);
+\draw[->,gray!70!black,thin] (1.32,0.01)--++(0.360,-0.016);
+\draw[->,gray!70!black,thin] (1.33,0.45)--++(0.343,0.109);
+\draw[->,gray!70!black,thin] (1.35,0.90)--++(0.298,0.203);
+\draw[->,gray!70!black,thin] (1.38,1.36)--++(0.230,0.277);
+\draw[->,gray!70!black,thin] (1.42,1.84)--++(0.150,0.327);
+\draw[->,gray!70!black,thin] (1.46,2.32)--++(0.084,0.350);
+\draw[->,gray!70!black,thin] (1.48,2.82)--++(0.043,0.357);
+\draw[->,gray!70!black,thin] (1.85,-2.90)--++(0.293,-0.209);
+\draw[->,gray!70!black,thin] (1.85,-2.40)--++(0.295,-0.206);
+\draw[->,gray!70!black,thin] (1.85,-1.90)--++(0.298,-0.202);
+\draw[->,gray!70!black,thin] (1.85,-1.40)--++(0.304,-0.192);
+\draw[->,gray!70!black,thin] (1.84,-0.91)--++(0.316,-0.172);
+\draw[->,gray!70!black,thin] (1.83,-0.44)--++(0.336,-0.130);
+\draw[->,gray!70!black,thin] (1.82,0.03)--++(0.356,-0.051);
+\draw[->,gray!70!black,thin] (1.82,0.47)--++(0.356,0.056);
+\draw[->,gray!70!black,thin] (1.84,0.92)--++(0.325,0.154);
+\draw[->,gray!70!black,thin] (1.86,1.38)--++(0.274,0.233);
+\draw[->,gray!70!black,thin] (1.90,1.85)--++(0.201,0.298);
+\draw[->,gray!70!black,thin] (1.94,2.33)--++(0.124,0.338);
+\draw[->,gray!70!black,thin] (1.97,2.82)--++(0.067,0.354);
+\draw[->,gray!70!black,thin] (2.35,-2.90)--++(0.304,-0.192);
+\draw[->,gray!70!black,thin] (2.35,-2.40)--++(0.305,-0.191);
+\draw[->,gray!70!black,thin] (2.35,-1.91)--++(0.307,-0.188);
+\draw[->,gray!70!black,thin] (2.34,-1.41)--++(0.311,-0.181);
+\draw[->,gray!70!black,thin] (2.34,-0.92)--++(0.319,-0.167);
+\draw[->,gray!70!black,thin] (2.33,-0.43)--++(0.332,-0.139);
+\draw[->,gray!70!black,thin] (2.32,0.04)--++(0.350,-0.084);
+\draw[->,gray!70!black,thin] (2.32,0.50)--++(0.360,0.003);
+\draw[->,gray!70!black,thin] (2.33,0.95)--++(0.345,0.103);
+\draw[->,gray!70!black,thin] (2.35,1.41)--++(0.306,0.189);
+\draw[->,gray!70!black,thin] (2.38,1.87)--++(0.247,0.262);
+\draw[->,gray!70!black,thin] (2.42,2.34)--++(0.170,0.318);
+\draw[->,gray!70!black,thin] (2.45,2.83)--++(0.098,0.346);
+\draw[->,gray!70!black,thin] (2.85,-2.91)--++(0.309,-0.185);
+\draw[->,gray!70!black,thin] (2.85,-2.41)--++(0.309,-0.184);
+\draw[->,gray!70!black,thin] (2.84,-1.91)--++(0.311,-0.182);
+\draw[->,gray!70!black,thin] (2.84,-1.41)--++(0.313,-0.178);
+\draw[->,gray!70!black,thin] (2.84,-0.92)--++(0.318,-0.169);
+\draw[->,gray!70!black,thin] (2.84,-0.43)--++(0.327,-0.150);
+\draw[->,gray!70!black,thin] (2.83,0.06)--++(0.342,-0.112);
+\draw[->,gray!70!black,thin] (2.82,0.52)--++(0.357,-0.045);
+\draw[->,gray!70!black,thin] (2.82,0.98)--++(0.357,0.049);
+\draw[->,gray!70!black,thin] (2.83,1.43)--++(0.331,0.142);
+\draw[->,gray!70!black,thin] (2.86,1.89)--++(0.284,0.221);
+\draw[->,gray!70!black,thin] (2.89,2.36)--++(0.216,0.288);
+\draw[->,gray!70!black,thin] (2.93,2.83)--++(0.138,0.332);
+\draw[net,very thick,fill=white] (0.000,0.000) circle (3pt);
+\end{scope}
+\begin{scope}[shift={(7.6,0)}]
+\draw[gray!40] (-3.2,-3.2) rectangle (3.2,3.2);
+\node[font=\small] at (0,3.6) {(b) $w=2\,w_c$};
+\draw[->,gray!70!black,thin] (-2.85,-2.91)--++(-0.306,-0.189);
+\draw[->,gray!70!black,thin] (-2.85,-2.41)--++(-0.307,-0.187);
+\draw[->,gray!70!black,thin] (-2.85,-1.91)--++(-0.310,-0.184);
+\draw[->,gray!70!black,thin] (-2.84,-1.41)--++(-0.314,-0.175);
+\draw[->,gray!70!black,thin] (-2.84,-0.92)--++(-0.324,-0.157);
+\draw[->,gray!70!black,thin] (-2.83,-0.44)--++(-0.341,-0.115);
+\draw[->,gray!70!black,thin] (-2.82,0.01)--++(-0.360,-0.017);
+\draw[->,gray!70!black,thin] (-2.83,0.43)--++(-0.334,0.135);
+\draw[->,gray!70!black,thin] (-2.86,0.89)--++(-0.284,0.222);
+\draw[->,gray!70!black,thin] (-2.85,1.40)--++(-0.294,0.207);
+\draw[->,gray!70!black,thin] (-2.84,1.93)--++(-0.328,0.149);
+\draw[->,gray!70!black,thin] (-2.84,2.43)--++(-0.330,0.145);
+\draw[->,gray!70!black,thin] (-2.86,2.88)--++(-0.273,0.235);
+\draw[->,gray!70!black,thin] (-2.35,-2.90)--++(-0.297,-0.203);
+\draw[->,gray!70!black,thin] (-2.35,-2.40)--++(-0.299,-0.200);
+\draw[->,gray!70!black,thin] (-2.35,-1.90)--++(-0.303,-0.195);
+\draw[->,gray!70!black,thin] (-2.34,-1.41)--++(-0.310,-0.182);
+\draw[->,gray!70!black,thin] (-2.34,-0.92)--++(-0.326,-0.153);
+\draw[->,gray!70!black,thin] (-2.32,-0.46)--++(-0.351,-0.080);
+\draw[->,gray!70!black,thin] (-2.32,-0.04)--++(-0.352,0.074);
+\draw[->,gray!70!black,thin] (-2.35,0.39)--++(-0.290,0.213);
+\draw[->,gray!70!black,thin] (-2.36,0.88)--++(-0.275,0.232);
+\draw[->,gray!70!black,thin] (-2.34,1.41)--++(-0.316,0.172);
+\draw[->,gray!70!black,thin] (-2.33,1.94)--++(-0.336,0.129);
+\draw[->,gray!70!black,thin] (-2.35,2.41)--++(-0.308,0.186);
+\draw[->,gray!70!black,thin] (-2.40,2.85)--++(-0.209,0.293);
+\draw[->,gray!70!black,thin] (-1.86,-2.88)--++(-0.271,-0.236);
+\draw[->,gray!70!black,thin] (-1.86,-2.38)--++(-0.274,-0.233);
+\draw[->,gray!70!black,thin] (-1.86,-1.89)--++(-0.281,-0.226);
+\draw[->,gray!70!black,thin] (-1.85,-1.40)--++(-0.294,-0.208);
+\draw[->,gray!70!black,thin] (-1.84,-0.92)--++(-0.323,-0.159);
+\draw[->,gray!70!black,thin] (-1.82,-0.49)--++(-0.360,-0.017);
+\draw[->,gray!70!black,thin] (-1.85,-0.10)--++(-0.295,0.206);
+\draw[->,gray!70!black,thin] (-1.88,0.37)--++(-0.240,0.268);
+\draw[->,gray!70!black,thin] (-1.85,0.89)--++(-0.292,0.211);
+\draw[->,gray!70!black,thin] (-1.83,1.44)--++(-0.337,0.125);
+\draw[->,gray!70!black,thin] (-1.83,1.93)--++(-0.332,0.139);
+\draw[->,gray!70!black,thin] (-1.87,2.38)--++(-0.259,0.250);
+\draw[->,gray!70!black,thin] (-1.93,2.83)--++(-0.143,0.330);
+\draw[->,gray!70!black,thin] (-1.40,-2.85)--++(-0.193,-0.304);
+\draw[->,gray!70!black,thin] (-1.40,-2.35)--++(-0.195,-0.302);
+\draw[->,gray!70!black,thin] (-1.40,-1.85)--++(-0.201,-0.298);
+\draw[->,gray!70!black,thin] (-1.39,-1.36)--++(-0.218,-0.287);
+\draw[->,gray!70!black,thin] (-1.36,-0.88)--++(-0.276,-0.232);
+\draw[->,gray!70!black,thin] (-1.36,-0.62)--++(-0.273,0.235);
+\draw[->,gray!70!black,thin] (-1.45,-0.17)--++(-0.093,0.348);
+\draw[->,gray!70!black,thin] (-1.40,0.35)--++(-0.194,0.303);
+\draw[->,gray!70!black,thin] (-1.33,0.93)--++(-0.334,0.135);
+\draw[->,gray!70!black,thin] (-1.32,1.46)--++(-0.351,0.081);
+\draw[->,gray!70!black,thin] (-1.35,1.91)--++(-0.309,0.185);
+\draw[->,gray!70!black,thin] (-1.41,2.35)--++(-0.189,0.307);
+\draw[->,gray!70!black,thin] (-1.46,2.83)--++(-0.090,0.349);
+\draw[->,gray!70!black,thin] (-0.99,-2.82)--++(-0.029,-0.359);
+\draw[->,gray!70!black,thin] (-0.99,-2.32)--++(-0.020,-0.359);
+\draw[->,gray!70!black,thin] (-1.00,-1.82)--++(0.004,-0.360);
+\draw[->,gray!70!black,thin] (-1.04,-1.32)--++(0.073,-0.352);
+\draw[->,gray!70!black,thin] (-1.16,-0.91)--++(0.313,-0.177);
+\draw[->,gray!70!black,thin] (-1.15,-0.60)--++(0.294,0.208);
+\draw[->,gray!70!black,thin] (-1.10,-0.15)--++(0.209,0.293);
+\draw[->,gray!70!black,thin] (-0.91,0.34)--++(-0.182,0.311);
+\draw[->,gray!70!black,thin] (-0.82,1.03)--++(-0.353,-0.070);
+\draw[->,gray!70!black,thin] (-0.82,1.48)--++(-0.357,0.047);
+\draw[->,gray!70!black,thin] (-0.88,1.87)--++(-0.250,0.259);
+\draw[->,gray!70!black,thin] (-0.94,2.33)--++(-0.116,0.341);
+\draw[->,gray!70!black,thin] (-0.97,2.82)--++(-0.052,0.356);
+\draw[->,gray!70!black,thin] (-0.53,-2.82)--++(0.059,-0.355);
+\draw[->,gray!70!black,thin] (-0.54,-2.32)--++(0.074,-0.352);
+\draw[->,gray!70!black,thin] (-0.56,-1.83)--++(0.110,-0.343);
+\draw[->,gray!70!black,thin] (-0.60,-1.35)--++(0.208,-0.294);
+\draw[->,gray!70!black,thin] (-0.68,-0.97)--++(0.356,-0.051);
+\draw[->,gray!70!black,thin] (-0.66,-0.58)--++(0.321,0.163);
+\draw[->,gray!70!black,thin] (-0.67,-0.07)--++(0.334,0.134);
+\draw[->,gray!70!black,thin] (-0.52,0.68)--++(0.039,-0.358);
+\draw[->,gray!70!black,thin] (-0.40,1.15)--++(-0.193,-0.304);
+\draw[->,gray!70!black,thin] (-0.32,1.49)--++(-0.359,0.025);
+\draw[->,gray!70!black,thin] (-0.43,1.83)--++(-0.142,0.331);
+\draw[->,gray!70!black,thin] (-0.47,2.32)--++(-0.054,0.356);
+\draw[->,gray!70!black,thin] (-0.49,2.82)--++(-0.023,0.359);
+\draw[->,gray!70!black,thin] (0.00,-2.82)--++(-0.000,-0.360);
+\draw[->,gray!70!black,thin] (0.00,-2.32)--++(-0.000,-0.360);
+\draw[->,gray!70!black,thin] (0.00,-1.82)--++(-0.000,-0.360);
+\draw[->,gray!70!black,thin] (0.00,-1.32)--++(-0.000,-0.360);
+\draw[->,gray!70!black,thin] (0.00,-0.82)--++(-0.000,-0.360);
+\draw[->,gray!70!black,thin] (0.00,-0.68)--++(-0.000,0.360);
+\draw[->,gray!70!black,thin] (-0.00,0.68)--++(0.000,-0.360);
+\draw[->,gray!70!black,thin] (0.00,1.18)--++(-0.000,-0.360);
+\draw[->,gray!70!black,thin] (0.00,1.32)--++(-0.000,0.360);
+\draw[->,gray!70!black,thin] (0.00,1.82)--++(-0.000,0.360);
+\draw[->,gray!70!black,thin] (0.00,2.32)--++(-0.000,0.360);
+\draw[->,gray!70!black,thin] (0.00,2.82)--++(-0.000,0.360);
+\draw[->,gray!70!black,thin] (0.53,-2.82)--++(-0.059,-0.355);
+\draw[->,gray!70!black,thin] (0.54,-2.32)--++(-0.074,-0.352);
+\draw[->,gray!70!black,thin] (0.56,-1.83)--++(-0.110,-0.343);
+\draw[->,gray!70!black,thin] (0.60,-1.35)--++(-0.208,-0.294);
+\draw[->,gray!70!black,thin] (0.68,-0.97)--++(-0.356,-0.051);
+\draw[->,gray!70!black,thin] (0.66,-0.58)--++(-0.321,0.163);
+\draw[->,gray!70!black,thin] (0.67,-0.07)--++(-0.334,0.134);
+\draw[->,gray!70!black,thin] (0.52,0.68)--++(-0.039,-0.358);
+\draw[->,gray!70!black,thin] (0.40,1.15)--++(0.193,-0.304);
+\draw[->,gray!70!black,thin] (0.32,1.49)--++(0.359,0.025);
+\draw[->,gray!70!black,thin] (0.43,1.83)--++(0.142,0.331);
+\draw[->,gray!70!black,thin] (0.47,2.32)--++(0.054,0.356);
+\draw[->,gray!70!black,thin] (0.49,2.82)--++(0.023,0.359);
+\draw[->,gray!70!black,thin] (0.99,-2.82)--++(0.029,-0.359);
+\draw[->,gray!70!black,thin] (0.99,-2.32)--++(0.020,-0.359);
+\draw[->,gray!70!black,thin] (1.00,-1.82)--++(-0.004,-0.360);
+\draw[->,gray!70!black,thin] (1.04,-1.32)--++(-0.073,-0.352);
+\draw[->,gray!70!black,thin] (1.16,-0.91)--++(-0.313,-0.177);
+\draw[->,gray!70!black,thin] (1.15,-0.60)--++(-0.294,0.208);
+\draw[->,gray!70!black,thin] (1.10,-0.15)--++(-0.209,0.293);
+\draw[->,gray!70!black,thin] (0.91,0.34)--++(0.182,0.311);
+\draw[->,gray!70!black,thin] (0.82,1.03)--++(0.353,-0.070);
+\draw[->,gray!70!black,thin] (0.82,1.48)--++(0.357,0.047);
+\draw[->,gray!70!black,thin] (0.88,1.87)--++(0.250,0.259);
+\draw[->,gray!70!black,thin] (0.94,2.33)--++(0.116,0.341);
+\draw[->,gray!70!black,thin] (0.97,2.82)--++(0.052,0.356);
+\draw[->,gray!70!black,thin] (1.40,-2.85)--++(0.193,-0.304);
+\draw[->,gray!70!black,thin] (1.40,-2.35)--++(0.195,-0.302);
+\draw[->,gray!70!black,thin] (1.40,-1.85)--++(0.201,-0.298);
+\draw[->,gray!70!black,thin] (1.39,-1.36)--++(0.218,-0.287);
+\draw[->,gray!70!black,thin] (1.36,-0.88)--++(0.276,-0.232);
+\draw[->,gray!70!black,thin] (1.36,-0.62)--++(0.273,0.235);
+\draw[->,gray!70!black,thin] (1.45,-0.17)--++(0.093,0.348);
+\draw[->,gray!70!black,thin] (1.40,0.35)--++(0.194,0.303);
+\draw[->,gray!70!black,thin] (1.33,0.93)--++(0.334,0.135);
+\draw[->,gray!70!black,thin] (1.32,1.46)--++(0.351,0.081);
+\draw[->,gray!70!black,thin] (1.35,1.91)--++(0.309,0.185);
+\draw[->,gray!70!black,thin] (1.41,2.35)--++(0.189,0.307);
+\draw[->,gray!70!black,thin] (1.46,2.83)--++(0.090,0.349);
+\draw[->,gray!70!black,thin] (1.86,-2.88)--++(0.271,-0.236);
+\draw[->,gray!70!black,thin] (1.86,-2.38)--++(0.274,-0.233);
+\draw[->,gray!70!black,thin] (1.86,-1.89)--++(0.281,-0.226);
+\draw[->,gray!70!black,thin] (1.85,-1.40)--++(0.294,-0.208);
+\draw[->,gray!70!black,thin] (1.84,-0.92)--++(0.323,-0.159);
+\draw[->,gray!70!black,thin] (1.82,-0.49)--++(0.360,-0.017);
+\draw[->,gray!70!black,thin] (1.85,-0.10)--++(0.295,0.206);
+\draw[->,gray!70!black,thin] (1.88,0.37)--++(0.240,0.268);
+\draw[->,gray!70!black,thin] (1.85,0.89)--++(0.292,0.211);
+\draw[->,gray!70!black,thin] (1.83,1.44)--++(0.337,0.125);
+\draw[->,gray!70!black,thin] (1.83,1.93)--++(0.332,0.139);
+\draw[->,gray!70!black,thin] (1.87,2.38)--++(0.259,0.250);
+\draw[->,gray!70!black,thin] (1.93,2.83)--++(0.143,0.330);
+\draw[->,gray!70!black,thin] (2.35,-2.90)--++(0.297,-0.203);
+\draw[->,gray!70!black,thin] (2.35,-2.40)--++(0.299,-0.200);
+\draw[->,gray!70!black,thin] (2.35,-1.90)--++(0.303,-0.195);
+\draw[->,gray!70!black,thin] (2.34,-1.41)--++(0.310,-0.182);
+\draw[->,gray!70!black,thin] (2.34,-0.92)--++(0.326,-0.153);
+\draw[->,gray!70!black,thin] (2.32,-0.46)--++(0.351,-0.080);
+\draw[->,gray!70!black,thin] (2.32,-0.04)--++(0.352,0.074);
+\draw[->,gray!70!black,thin] (2.35,0.39)--++(0.290,0.213);
+\draw[->,gray!70!black,thin] (2.36,0.88)--++(0.275,0.232);
+\draw[->,gray!70!black,thin] (2.34,1.41)--++(0.316,0.172);
+\draw[->,gray!70!black,thin] (2.33,1.94)--++(0.336,0.129);
+\draw[->,gray!70!black,thin] (2.35,2.41)--++(0.308,0.186);
+\draw[->,gray!70!black,thin] (2.40,2.85)--++(0.209,0.293);
+\draw[->,gray!70!black,thin] (2.85,-2.91)--++(0.306,-0.189);
+\draw[->,gray!70!black,thin] (2.85,-2.41)--++(0.307,-0.187);
+\draw[->,gray!70!black,thin] (2.85,-1.91)--++(0.310,-0.184);
+\draw[->,gray!70!black,thin] (2.84,-1.41)--++(0.314,-0.175);
+\draw[->,gray!70!black,thin] (2.84,-0.92)--++(0.324,-0.157);
+\draw[->,gray!70!black,thin] (2.83,-0.44)--++(0.341,-0.115);
+\draw[->,gray!70!black,thin] (2.82,0.01)--++(0.360,-0.017);
+\draw[->,gray!70!black,thin] (2.83,0.43)--++(0.334,0.135);
+\draw[->,gray!70!black,thin] (2.86,0.89)--++(0.284,0.222);
+\draw[->,gray!70!black,thin] (2.85,1.40)--++(0.294,0.207);
+\draw[->,gray!70!black,thin] (2.84,1.93)--++(0.328,0.149);
+\draw[->,gray!70!black,thin] (2.84,2.43)--++(0.330,0.145);
+\draw[->,gray!70!black,thin] (2.86,2.88)--++(0.273,0.235);
+\fill[blend] (0.000,0.000) circle (3.2pt);
+\draw[net,very thick,fill=white] (-1.296,-0.748) circle (3pt);
+\draw[net,very thick,fill=white] (0.000,1.496) circle (3pt);
+\draw[net,very thick,fill=white] (1.296,-0.748) circle (3pt);
+\draw[black,thick,fill=white] (-0.822,0.475) +(-3pt,-3pt) rectangle +(3pt,3pt);
+\draw[black,thick,fill=white] (0.822,0.475) +(-3pt,-3pt) rectangle +(3pt,3pt);
+\draw[black,thick,fill=white] (0.000,-0.950) +(-3pt,-3pt) rectangle +(3pt,3pt);
+\end{scope}
+\end{tikzpicture}
+\caption{Flow profile $d\xi/d\tilde\tau=M(\xi)-z$ trên $L=\R^2$ cho tâm tam giác đều ($\kappa=2$), $\xi\in[-3,3]^2$;
+mũi tên đã chuẩn hóa độ dài, chỉ cho hướng. (a) $w=0.5w_c$: profile duy nhất $\xi=0$ là nguồn (vòng tròn cam),
+mọi $\xi$ bị đẩy ra xa, $\Prob(X_1=z)=0$. (b) $w=2w_c$: $\xi=0$ là giếng (chấm tím); ba yên ngựa (ô vuông)
+hướng về trung điểm các cạnh, ba nguồn hướng về các đỉnh. Hình và các profile do người soạn tính bằng Python.}
+\label{ch03:fig-triangle}
+\end{figure}
+
+\begin{addednote}[: hình chữ nhật, một yên ngựa có vết âm]
+Bài nói hình chữ nhật trong $d=2$ tại $w=1$ có profile $\xi=0$ là một yên ngựa với $\tr\Gamma=-0.572$, và tại
+$w=5$ là giếng với $\tr\Gamma=-3.717$ \paperref{A, Bảng \lbl{tab:spectral}}. Bài cho các nguyên tử
+$a_\sigma=(\sigma\odot\upsilon)/|\upsilon|$, $\sigma\in\{\pm1\}^2$, hai prior có điều kiện tỉ lệ với
+$e^{\pm\langle\sigma,b\rangle}$, với $B(p)=\pm2$ trên trục dài và $\pm\tfrac12$ trên trục ngắn \paperref{A,
+Bổ đề \lbl{lem:sym-equilibrium}}. Lấy nửa cạnh $\upsilon=(2,1)$ (như trong script
+\texttt{spectral\_criterion\_check.py} của repo) và $b=(2,\tfrac12)$. Vì các prior là tích theo trục, $\Gamma(0)$ là
+đường chéo, với
+\[
+\Gamma_{ii}(0)=\alpha_i\big((1+w)\sech^2b_i-w\big),\qquad \alpha_i=\upsilon_i^2/|\upsilon|^2,\ \alpha=(0.8,0.2).
+\]
+Tại $w=1$: $\Gamma(0)=\operatorname{diag}(-0.687,\,0.115)$, vết $-0.572$: một trị riêng dương, nên theo (b) lưu
+vực của tâm là null, dù (S2) im lặng vì vết âm. Tại $w=5$: $\operatorname{diag}(-3.661,\,-0.056)$, vết $-3.717$:
+giếng. Hai vết khớp bảng của bài; trị riêng do người soạn tính (Python). Bài cũng ghi: tại $w=1$ tâm không có
+nguồn nào, nhưng trục dài kết thúc ở $0$ với xác suất dương (vì $1>1/\sinh^22=0.076$), nên trung điểm các
+cạnh dài là điểm trộn.
+\end{addednote}
+
+\begin{exercise}
+Chứng minh công thức $\Gamma_w(0)=\frac{m^2(w_c-w)}{N-1}I_L$ cho đơn hình đều $N$ đỉnh, và suy ra rằng với đơn
+hình đều, $w_c$ của (d) đúng là ngưỡng mà $\xi=0$ đổi từ nguồn sang giếng.
+\end{exercise}
+
+\begin{exercise}
+Cho $\Gamma=\operatorname{diag}(\lambda_1,\lambda_2)$ với $\lambda_1<0<\lambda_2$ và $\lambda_1+\lambda_2<0$. Với hệ
+tuyến tính $\dot y=\Gamma y$ trong $\R^2$, mô tả tập các điểm đầu có $y(\tau)\to0$ và chứng minh nó có độ đo $0$.
+Giải thích vì sao điều này cho thấy (S2), chỉ nhìn vết, không đủ.
+\end{exercise}
+
+\begin{exercise}
+Kiểm tra công thức $\Gamma_{ii}(0)$ trong hộp hình chữ nhật ở trên, bằng cách viết $\pi_k(\xi)$ dưới dạng tích của
+hai phân phối hai điểm.
+
+\emph{Gợi ý.} Dọc trục $i$ tọa độ của nguyên tử là $\sigma_i\upsilon_i/|\upsilon|$; phân phối hai điểm $\pm c$ với
+log-odds $2s$ có phương sai $c^2\sech^2s$.
+\end{exercise}
+
+% ---------------------------------------------------------------------
+\subsection{Điểm hòa của hai nguyên tử: cần trừ một trường nằm giữa}
+\label{ch03:sec-twoatom}
+
+\subsubsection{Động cơ và phát biểu}
+
+Định lý~\ref{ch03:thm-composition} cho một tổ hợp ba trường trộn được. Câu hỏi tự nhiên: \emph{những tổ hợp nào}
+trộn được hai ví dụ? \lbl{thm:twofields} loại mọi tổ hợp cố định của hai trường với prior dương; tại một điểm
+hòa hai nguyên tử, câu trả lời cho ba trường trở lên rất ngắn \paperref{A, Mục \lbl{sec:conjunction}, đoạn
+``Which combinations blend two examples''}.
+
+Cho $z$ là trung điểm của hai nguyên tử $a,b$ với $\nn(z)=\{a,b\}$, trong số chiều bất kỳ. Với $p\in\Ppos$, định
+nghĩa nửa log-odds của nó tại điểm hòa,
+\begin{equation}
+B(p)=\tfrac12\log\frac{p(a)}{p(b)} .
+\label{ch03:eq-tie-logodds}
+\end{equation}
+Hai prior được lấy trung bình trong Định lý~\ref{ch03:thm-composition} có $B(p_\pm)=\pm B$ với $B=u_0\ell/h^2$, nên
+hai cách dùng ký hiệu $B$ khớp nhau. Chỉ các hạn chế lên $\{a,b\}$ đi vào $M$ và $\Gamma$ của
+\eqref{ch03:eq-profile-mean}, nên các prior có cùng $B$ tác động giống hệt nhau tại điểm hòa này, và ta cộng
+hệ số của chúng. Trong tọa độ $\zeta=\langle\xi,(a-b)/2\rangle$ phương trình profile là
+\begin{equation}
+F(\zeta)=\sum_kc_k\tanh\bigl(\zeta+B(p_k)\bigr)=0,
+\label{ch03:eq-tie-profile}
+\end{equation}
+và $\Gamma$ cùng dấu với $F'(\zeta)$.
+
+\begin{intuition}[: ``trường nằm giữa bị trừ'']
+Sắp các trường theo $B$: trường có $B$ lớn ``thích'' $a$, $B$ nhỏ ``thích'' $b$. Tại một profile,
+$m_k=\tanh(\zeta_\star+B_k)$ là trung bình hậu nghiệm (theo tọa độ $\pm1$) của trường $k$, và
+$F'=1-\sum_kc_km_k^2$. Nếu mọi trường ở giữa có hệ số không âm, thì $\sum_kc_km_k^2$ (một ``moment bậc hai'' có
+dấu với kỳ vọng $0$) bị chặn bởi $|m_-m_+|<1$, giống như phương sai của một biến nằm trong $[m_-,m_+]$ với kỳ
+vọng $0$ không vượt quá $-m_-m_+$. Muốn $F'<0$, phải có một trường \emph{ở giữa} với hệ số \emph{âm}: trừ đi một
+trường lưỡng lự hơn. Phép hội làm đúng điều đó: trường không điều kiện ($B=0$) nằm giữa hai điều kiện ($\pm B$)
+và bị trừ.
+\end{intuition}
+
+\begin{proposition}[Trộn hai ví dụ cần trừ một trường nằm giữa; \paperref{A, Mệnh đề \lbl{prop:twoatom}}]
+\label{ch03:prop-twoatom}
+\emph{Thiết lập.} Xét $\sum_kc_kv_{p_k}$ với hữu hạn $p_k\in\Ppos$ và hệ số hằng có tổng bằng một, tại trung điểm $z$
+của hai nguyên tử $a,b$ với $\nn(z)=\{a,b\}$, với các prior có cùng $B(p_k)$ đã gộp; $B$ và $F$ như trong
+\eqref{ch03:eq-tie-logodds} và \eqref{ch03:eq-tie-profile}.
+
+\emph{Kết luận.}
+\begin{enumerate}[label=(\alph*)]
+\item Tại một profile $\zeta_\star$, $F'(\zeta_\star)=1-\sum_kc_k\tanh^2\bigl(\zeta_\star+B(p_k)\bigr)$. Nếu mọi prior có
+  $B(p_k)$ nằm ngặt giữa $\min_kB(p_k)$ và $\max_kB(p_k)$ đều có hệ số không âm, thì $F'>0$ tại mọi profile, và
+  $\Prob(X_1=z)=0$.
+\item Với ba giá trị phân biệt $B(p_1)>B(p_2)>B(p_3)$, nếu $c_2\ge0$, hoặc $c_1\le0$, hoặc $c_3\le0$, thì $F'>0$
+  tại mọi profile, và $\Prob(X_1=z)=0$.
+\item Phép hội, $c_1=c_3=\tfrac{1+w}2$, $c_2=-w$, $B(p_1)=-B(p_3)=B>0$, $B(p_2)=0$, có một profile với $F'<0$ đúng
+  khi $w>1/\sinh^2B$.
+\end{enumerate}
+\end{proposition}
+
+\paragraph{Đọc mệnh đề.}
+\begin{itemize}
+\item (a) không đặt điều kiện gì lên hệ số của hai trường \emph{cực} (có $B$ nhỏ nhất và lớn nhất): chúng có thể
+  âm. Chỉ các trường ở giữa bị ràng buộc. Với hai trường (không có trường ở giữa) ta được lại kết luận của
+  \lbl{thm:twofields} tại điểm hòa.
+\item (b) nói với ba trường, sign pattern duy nhất có thể trộn là $c_1>0$, $c_2<0$, $c_3>0$: hai trường cực được
+  cộng, trường giữa bị trừ.
+\item Điều kiện ``trừ trường nằm giữa'' là \emph{cần}, không \emph{đủ}: ví dụ ``ưu tiên ngược nhau'' ở Chương~\ref{ch:04} có
+  trường giữa bị trừ nhưng không trộn. Bài cũng kiểm bằng số: trong $3841$ tổ hợp ngẫu nhiên của hai tới năm
+  prior, $143$ tổ hợp có profile với $F'<0$ đều trừ một prior nằm giữa, và trong $1583$ tổ hợp trừ một prior nằm
+  giữa, $1440$ tổ hợp không có profile như vậy \paperref{A, đoạn ``Signed combinations at a two-atom tie''}.
+\item Không cần $d=1$ hay chỉ hai nguyên tử trong tập dữ liệu: chỉ cần $\nn(z)=\{a,b\}$. Các nguyên tử khác bị
+  phạt mũ bởi Bước 2--3 của chứng minh định lý phổ.
+\end{itemize}
+
+\subsubsection{Chứng minh, ví dụ và hệ quả}
+Chứng minh đầy đủ của Mệnh đề~\ref{ch03:prop-twoatom} (năm bước: rút gọn $M(\xi)-z=\nu F(\zeta)$; đồng nhất thức
+$F'=1-V$; phần (a) qua một bất đẳng thức kiểu phương sai; phần (b); phần (c) cho phép hội), ví dụ ``hai sở thích
+đối lập chưa đủ, Hệ quả \lbl{cor:wc-exact} về ngưỡng chính xác trong mọi tập huấn luyện, và các bài tập được trình
+bày ở Chương~\ref{ch:04}, nơi mệnh đề này là công cụ chính để phân tích phép hội và negative prompt.

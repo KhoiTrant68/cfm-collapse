@@ -1,0 +1,909 @@
+% =====================================================================
+% Chương 08 -- Bài B (2): sai số tương đối, bẫy gần nguyên tử và sampler Heun
+% Nguồn: paper_mechanism/main.tex, mục "When a learned trajectory lands" (thm:relerr),
+% phụ lục app:relerr (apx:pf-relerr, apx:pf-trap, apx:pf-heun), sec:contraction,
+% khối "certificate", app:measured-transfer, app:relerr-exp.
+% =====================================================================
+\section{Bài B (2): sai số tương đối, bẫy gần nguyên tử và sampler Heun}
+\label{ch:08}
+
+Chương~\ref{ch:07} đã trình bày hai kết quả lý thuyết về một quỹ đạo học được: điểm cuối có thể
+nằm cách nguyên tử (atom, tức một ảnh huấn luyện) bao xa, và định lý hạ cánh dưới sai số tương đối:
+quỹ đạo \emph{hạ cánh} (land) lên một nguyên tử hay không được quyết định không phải bởi độ lớn của
+sai số mà bởi \emph{sai số tương đối} (relative error) so với khoảng cách tới nguyên tử. Chương này
+đưa định lý đó về hệ tọa độ và sampler mà các thí nghiệm thực sự dùng (EDM), rồi xem các đo đạc. Ta sẽ đi qua bốn kết quả:
+\begin{enumerate}[leftmargin=2em]
+\item Nhắc lại ngắn định lý hạ cánh dưới sai số tương đối (\lbl{thm:relerr}); chứng minh đầy đủ ở
+  chương~\ref{ch:07} (mục~\ref{ch08:sec-relerr}).
+\item Tọa độ EDM (mức nhiễu $\sigma$, bộ khử nhiễu $D$), được giải thích từ đầu
+  (mục~\ref{ch08:sec-edm}).
+\item Mệnh đề bẫy (\lbl{prop:trap}): định lý trên viết lại trong tọa độ EDM, với một quả cầu bẫy
+  tường minh quanh nguyên tử (mục~\ref{ch08:sec-trap}).
+\item Mệnh đề về bước Heun (\lbl{prop:heun}): phiên bản rời rạc cho sampler Heun tất định mà EDM
+  dùng trong thực tế (mục~\ref{ch08:sec-heun}).
+\end{enumerate}
+Cuối chương ta tóm tắt các đo đạc của bài trên mô hình EDM CIFAR-10 (mục~\ref{ch08:sec-measure}) và
+mục ``Measured transfer'' (mục~\ref{ch08:sec-transfer}).
+
+% ---------------------------------------------------------------------
+\subsection{Nhắc lại: trung bình hậu nghiệm và sai số của trường học được}
+\label{ch08:sec-setup}
+
+Ta dùng lại ký hiệu của các chương trước về bài B (xem chương~\ref{ch:07}). Có $N$ nguyên tử phân biệt
+$a_1,\dots,a_N\in\R^d$ (các ảnh huấn luyện). Thời gian $t\in[0,1]$, $\eps_t=1-t$ là thời gian còn lại.
+Trong mọi trường hợp mà bài xét (nhãn xác định, độ rộng nhãn $h>0$, hay hậu nghiệm theo lớp của EDM),
+trường chính xác có dạng
+\[
+v^\star(x,t)=\frac{m^\star(x,t)-x}{\eps_t},\qquad m^\star=\sum_j q_j\,a_j,
+\]
+với các trọng số $q_j\ge0$ liên tục, $\sum_jq_j=1$: $m^\star$ là \emph{trung bình hậu nghiệm}
+(posterior mean) trên các nguyên tử. Một mạng ``dự đoán dữ liệu'' (predicts data) cho trường
+\[
+v_\theta(x,t)=\frac{\hat x_1(x,t)-x}{\eps_t},
+\]
+trong đó $\hat x_1$ là dự đoán của mạng về điểm cuối. Hiệu của hai trường là
+$\Delta=v_\theta-v^\star$, và $\eps\Delta=\hat x_1-m^\star$. \paperref{B, mục ``The posterior mean
+and the error of a learned field''}
+
+\paragraph{Ký hiệu cố định.} Cố định một nguyên tử $a=a_i$. Đặt
+\[
+g=\min_{k\ne i}|a_k-a|\quad(g=\infty\text{ nếu }N=1),\qquad \delta_i=\max_k|a_k-a| .
+\]
+$g$ là khoảng cách từ $a$ tới nguyên tử gần nhất khác nó (``khe'', gap), $\delta_i$ là khoảng cách tới
+nguyên tử xa nhất.
+
+\begin{lemma}[Khối lượng lệch nguyên tử; \paperref{B, phương trình \textup{(eq:offmass)}}]
+\label{ch08:lem-offmass}
+Với mọi trọng số $q_j\ge0$, $\sum_jq_j=1$,
+\begin{equation}
+|m^\star-a|=\Big|\sum_{j\ne i}q_j(a_j-a)\Big|\le(1-q_i)\,\delta_i .
+\label{ch08:eq-offmass}
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+Vì $\sum_jq_j=1$ nên $a=\sum_jq_ja$, do đó $m^\star-a=\sum_jq_j(a_j-a)$, và số hạng $j=i$ bằng $0$.
+Bất đẳng thức tam giác cho
+$|m^\star-a|\le\sum_{j\ne i}q_j|a_j-a|\le\delta_i\sum_{j\ne i}q_j=\delta_i(1-q_i)$.
+\end{proof}
+
+Bài nhấn mạnh rằng \eqref{ch08:eq-offmass} là \emph{tính chất duy nhất của $m^\star$} được dùng trong
+toàn bộ các chứng minh của chương này. Ý nghĩa: khi hậu nghiệm tập trung vào $a$ ($q_i\to1$), trung
+bình hậu nghiệm tiến về $a$, với tốc độ khống chế bởi khối lượng ``lệch nguyên tử'' $1-q_i$.
+
+% ---------------------------------------------------------------------
+\subsection{Nhắc lại: định lý hạ cánh dưới sai số tương đối}
+\label{ch08:sec-relerr}
+
+Chương~\ref{ch:07} đã trình bày đầy đủ định lý dưới đây: động cơ, hình học của điều kiện hạ cánh,
+ba chế độ trong một chiều, và \emph{chứng minh chi tiết} các phần (a)--(d). Ở đây ta chỉ nhắc lại
+phát biểu để dùng trong tọa độ EDM; người đọc xem chứng minh ở chương~\ref{ch:07}.
+
+\begin{theorem}[Hạ cánh dưới sai số tương đối; \paperref{B, Định lý~\textup{(thm:relerr)}}]
+\label{ch08:thm-relerr}
+\emph{Bối cảnh.} Cho $\hat x_1$ liên tục trên $\R^d\times[t_1,1)$, và $Z\in C^1([t_1,1);\R^d)$ là
+nghiệm của
+\[
+\dot Z_t=\frac{\hat x_1(Z_t,t)-Z_t}{\eps_t}\qquad\text{trên }[t_1,1).
+\]
+Cố định nguyên tử $a=a_i$ và đặt
+\begin{equation}
+n_t=|Z_t-a|,\qquad e_t=|\hat x_1(Z_t,t)-m^\star(Z_t,t)|,\qquad
+\zeta_t=\bigl(1-q_i(Z_t,t)\bigr)\max_k|a_k-a| .
+\label{ch08:eq-quantities}
+\end{equation}
+\begin{enumerate}[label=(\alph*),leftmargin=2em]
+\item \emph{Đồng nhất thức xuyên tâm (radial identity).} $n$ Lipschitz địa phương. Tại nơi $n_t>0$,
+  đặt $\hat e_t=(Z_t-a)/n_t$; khi đó
+  \[
+  \eps_t\dot n_t=\langle\hat e_t,\hat x_1(Z_t,t)-a\rangle-n_t .
+  \]
+  Với hầu hết $t$,
+  \[
+  \eps_t\dot n_t\le e_t+\zeta_t-n_t .
+  \]
+\item \emph{Hạ cánh.} Giả sử với một hằng số $\bar\varrho<1$ và một hàm liên tục $\gamma\ge0$,
+  \[
+  e_t\le\bar\varrho\,n_t+\gamma_t\qquad\text{và}\qquad\gamma_t+\zeta_t\to0\ \text{ khi }t\uparrow1 .
+  \]
+  Khi đó $Z_t\to a$.
+\item \emph{Không hạ cánh.} Cho $\lambda$ liên tục với $\int_{t_1}^1\lambda_t^+/\eps_t\,dt<\infty$.
+  Giả sử $n_{t_1}>0$ và
+  \[
+  \langle\hat e_t,\hat x_1(Z_t,t)-a\rangle\ge(1-\lambda_t)\,n_t\qquad\text{mỗi khi }n_t>0 .
+  \]
+  Khi đó $\inf_tn_t>0$: quỹ đạo không tới được $a$.
+\item \emph{Tính sắc.} Hằng số $\bar\varrho<1$ trong (b) không thể thay bằng $1$.
+\end{enumerate}
+\end{theorem}
+
+\paragraph{Những gì ta sẽ dùng lại.} Đọc nhanh: $n_t$ là khoảng cách tới nguyên tử; $e_t=\eps_t|\Delta(Z_t,t)|$
+là sai số \emph{tuyệt đối} của dự đoán điểm cuối, đo dọc quỹ đạo của chính mạng; $\zeta_t$ là cận của
+$|m^\star-a|$ theo \eqref{ch08:eq-offmass}; $\varrho_t=e_t/n_t$ là \emph{sai số tương đối}, còn
+$\langle\hat e_t,\hat x_1-a\rangle/n_t$ là \emph{tỉ số xuyên tâm} (radial ratio). Ba ý của chứng
+minh (chương~\ref{ch:07}) sẽ được dùng lại trong mục~\ref{ch08:sec-trap}:
+\begin{enumerate}[label=(\roman*),leftmargin=2em]
+\item \emph{Cận của tỉ số xuyên tâm:} theo Cauchy--Schwarz, bất đẳng thức tam giác và
+  \eqref{ch08:eq-offmass}, $\langle\hat e,\hat x_1-a\rangle\le|\hat x_1-m^\star|+|m^\star-a|\le e+\zeta$.
+\item \emph{Điểm $n=0$:} $n$ Lipschitz nên khả vi hầu khắp nơi; tại điểm khả vi mà $n=0$, $n$ đạt cực
+  tiểu nên đạo hàm bằng $0$. Vì thế các bất đẳng thức vi phân của $n$ đúng hầu khắp nơi.
+\item \emph{Nhiễu loạn tắt dần:} nếu $\eps\dot n\le-\nu n+\eta$ h.k.n. với $\nu>0$, $\eta\ge0$ liên tục và
+  $\eta\to0$, thì (thừa số tích phân $\eps^{-\nu}$)
+  $n_t\le(\eps_t/\eps_{t_1})^\nu n_{t_1}+\int_{t_1}^t(\eta_s/\eps_s)(\eps_t/\eps_s)^\nu ds$, và vế phải
+  $\to0$: tách tích phân tại $\tau$ với $\eta\le\kappa$ trên $[\tau,1)$, phần sau $\le\kappa/\nu$.
+\end{enumerate}
+Bài lưu ý: ngưỡng $\bar\varrho<1$ chỉ sắc \emph{trong số các hằng số}; một trường vừa quay $Z-a$ vừa
+co có thể hạ cánh với $e_t=n_t$, vì cái quyết định là tỉ số xuyên tâm.
+
+
+\subsection{Tọa độ EDM: mức nhiễu $\sigma$ và bộ khử nhiễu $D$}
+\label{ch08:sec-edm}
+
+Các thí nghiệm của bài B dùng mô hình EDM (Karras và cộng sự, 2022) trên CIFAR-10. EDM không viết
+theo thời gian $t\in[0,1]$ mà theo \emph{mức nhiễu} $\sigma\ge0$. Mục này giải thích hệ tọa độ đó từ
+đầu.
+
+\paragraph{Dữ liệu nhiễu và bộ khử nhiễu.} Ở mức nhiễu $\sigma$, một ``trạng thái nhiễu'' là
+\[
+x=a_I+\sigma\xi,\qquad I\text{ là chỉ số ảnh huấn luyện},\ \xi\sim\N(0,I_d).
+\]
+Khi $\sigma$ lớn ($\sigma_{\max}=80$ trong EDM), $x$ gần như nhiễu thuần; khi $\sigma\to0$, $x$ là một
+ảnh huấn luyện. Một \emph{bộ khử nhiễu} (denoiser) $D(x,\sigma)$ là hàm dự đoán ảnh sạch từ ảnh nhiễu.
+Bộ khử nhiễu tối ưu theo bình phương sai số là kỳ vọng có điều kiện $\E[a_I\mid x]$, và với luật thực
+nghiệm trên các nguyên tử thì theo định lý Bayes,
+\[
+D^\star(x,\sigma)=m^\star(x,\sigma)=\sum_jq_j(x,\sigma)a_j,\qquad
+q_j(x,\sigma)\propto\exp\Big(-\frac{|x-a_j|^2}{2\sigma^2}\Big),
+\]
+(trọng số đều; trong bài, với mô hình có điều kiện lớp, tổng chạy trên các ảnh huấn luyện của lớp
+$c$). Đây đúng là công thức trong dòng~3 của thuật toán \lbl{alg:swap} của bài.
+
+\paragraph{ODE dòng xác suất.} EDM lấy mẫu bằng cách giải ngược ODE
+\[
+\frac{dx}{d\sigma}=\frac{x-D(x,\sigma)}{\sigma},
+\]
+chạy từ $\sigma_{\max}$ xuống $0$ \paperref{B, mục \lbl{apx:pf-trap}}. Kiểm tra nhanh với một nguyên
+tử: nếu $D\equiv a$, nghiệm là $x(\sigma)=a+\sigma\xi$ (đường thẳng), vì $dx/d\sigma=\xi=(x-a)/\sigma$.
+
+\paragraph{Tham số hóa của mạng.} EDM viết $D_\theta=c_{\rm skip}(\sigma)\,x+c_{\rm out}(\sigma)\,F_\theta$
+với $c_{\rm skip}=\sigma_{\rm d}^2/(\sigma^2+\sigma_{\rm d}^2)\to1$ và $c_{\rm out}\approx\sigma\to0$
+khi $\sigma\to0$ \paperref{B, đoạn ``What the parameterisation gives''}. Hệ quả: mọi mạng EDM đều
+``nhất quán ở nhiễu nhỏ'', $D_\theta(x;\sigma)\to x$.
+
+\paragraph{Liên hệ với tọa độ flow matching.} Bài dùng phép đổi biến $t=1/(1+\sigma)$, $Z=tx$
+\paperref{B, khung ``Measurement protocol''}.
+
+\begin{addednote}[: kiểm tra phép đổi biến]
+Với $t=1/(1+\sigma)$ ta có $\sigma=1/t-1$, $\eps=1-t=\sigma/(1+\sigma)=t\sigma$, và $d\sigma/dt=-1/t^2$.
+Nếu $x$ giải ODE EDM và $Z=tx$, thì
+\[
+\dot Z=x+t\,\frac{dx}{d\sigma}\frac{d\sigma}{dt}=x-\frac{x-D}{t\sigma}=x-\frac{x-D}{1-t}
+=\frac{D-tx}{1-t}=\frac{D-Z}{\eps},
+\]
+đúng là ODE của Định lý~\ref{ch08:thm-relerr} với $\hat x_1=D$. Trọng số hậu nghiệm cũng khớp:
+$\pi_0\big((Z-ta_j)/\eps\big)\propto\exp(-t^2|x-a_j|^2/(2t^2\sigma^2))=\exp(-|x-a_j|^2/(2\sigma^2))$. Một
+mẫu EDM $x=a+\sigma\xi$ ứng với $Z=ta+t\sigma\xi=ta+\eps\xi$: đúng nội suy tuyến tính của flow
+matching. (Đã kiểm bằng sympy.)
+
+Chú ý: khoảng cách trong hai hệ tọa độ \emph{khác nhau}: $|Z-a|=|tx-a|$, không phải $|x-a|$. Bài nói
+rõ: các đo đạc trên EDM dùng $n=|x-a|$ (qua Mệnh đề bẫy bên dưới), \emph{không} phải đại lượng
+$n_t=|tx-a|$ của Định lý~\ref{ch08:thm-relerr}, và bài không ghi lại các đại lượng sau.
+\end{addednote}
+
+\paragraph{Đồng nhất thức xuyên tâm trong tọa độ EDM.} Đặt $n(\sigma)=|x(\sigma)-a|$ và
+$\hat e=(x-a)/n$. Tại $n>0$,
+\[
+\frac{dn}{d\sigma}=\Big\langle\hat e,\frac{x-D}{\sigma}\Big\rangle
+=\frac{n-\langle\hat e,D-a\rangle}{\sigma},
+\quad\text{tức}\quad
+\sigma\frac{dn}{d\sigma}=n-\langle\hat e,D-a\rangle .
+\]
+(Quy tắc dây chuyền cho $n=|x-a|$, với $\langle\hat e,x-a\rangle=n$.) Vì $\sigma$ \emph{giảm} theo chiều lấy
+mẫu, $n$ giảm dọc quỹ đạo khi $dn/d\sigma>0$, tức khi tỉ số xuyên tâm $\langle\hat e,D-a\rangle/n<1$.
+
+\begin{addednote}[: dạng tích phân và ``độ co muộn'']
+Viết $\rho_{\rm rad}=\langle\hat e,D-a\rangle/n$. Đồng nhất thức trên là
+$d\log n/d\log\sigma=1-\rho_{\rm rad}$, nên giữa hai mức $\sigma_{\rm lo}<\sigma_{\rm hi}$,
+\[
+\log n(\sigma_{\rm hi})-\log n(\sigma_{\rm lo})=\int_{\sigma_{\rm lo}}^{\sigma_{\rm hi}}(1-\rho_{\rm rad})\,d\log\sigma .
+\]
+Vế trái là lượng giảm của $\log n$ khi đi từ $\sigma_{\rm hi}$ xuống $\sigma_{\rm lo}$. Đây là lý do
+bài đo ``độ co muộn'' (late contraction) $C=\int(1-\varrho)\,d\log(1/\sigma)$ và so lượng giảm của
+$\log n$ với tích phân của một trừ tỉ số xuyên tâm (mục~\ref{ch08:sec-measure}). Vì
+$\rho_{\rm rad}\le\varrho+\zeta/n$ (Cauchy--Schwarz và \eqref{ch08:eq-offmass}), khi $\zeta/n\approx0$
+thì $C$ là cận dưới của lượng giảm của $\log n$.
+\end{addednote}
+
+% ---------------------------------------------------------------------
+\subsection{Bẫy gần nguyên tử}
+\label{ch08:sec-trap}
+
+\subsubsection{Động cơ}
+
+Định lý~\ref{ch08:thm-relerr}(b) cần $\zeta_t\to0$, nhưng không nói \emph{ở đâu} và \emph{khi nào}
+điều đó xảy ra. Mệnh đề bẫy trả lời cụ thể: trong một quả cầu bán kính $R\le g/4$ quanh $a$, khối
+lượng lệch nguyên tử bị chặn bởi một hàm tường minh $\bar\zeta(\sigma)$ giảm siêu nhanh khi
+$\sigma\to0$; và nếu sai số tương đối của mạng nhỏ hơn hẳn $1$ trên quả cầu đó, quỹ đạo không thoát
+ra được và hội tụ về $a$.
+
+\begin{intuition}
+Hai nguyên tử trên đường thẳng, $a=0$ và $a_2=4$. Ở mức nhiễu nhỏ, một trạng thái $x$ trong $[-1,1]$
+gần $a$ hơn hẳn $a_2$, và trọng số hậu nghiệm $q_2\propto e^{-|x-4|^2/2\sigma^2}$ so với
+$q_1\propto e^{-x^2/2\sigma^2}$ nhỏ cỡ $e^{-(\text{hiệu bình phương khoảng cách})/2\sigma^2}$. Vậy trên
+quả cầu, $m^\star$ gần như bằng $a$. Nếu mạng còn giữ được một phần co $1-\bar\varrho$, quả cầu trở
+thành một ``cái bẫy'': trên biên, vận tốc xuyên tâm hướng vào trong.
+\end{intuition}
+
+\paragraph{Thiết lập.} Trong tọa độ EDM, trọng số hậu nghiệm là
+$q_j(x,\sigma)\propto\exp(-|x-a_j|^2/(2\sigma^2))$. Với $0<R\le g/4$ đặt
+\[
+c_R=\frac{R}{g-R}\le\frac13,\qquad
+\bar\zeta(\sigma)=(N-1)\,\delta_i\exp\Big(-\frac{(1-c_R^2)(g-R)^2}{2\sigma^2}\Big).
+\]
+($c_R\le1/3$ vì $R\le g/4$ cho $g-R\ge3R$.)
+
+\begin{proposition}[Bẫy; \paperref{B, Mệnh đề~\textup{(prop:trap)}}]
+\label{ch08:prop-trap}
+Cho $D$ liên tục, $x$ là nghiệm $C^1$ trên $(0,\sigma_1]$, $n(\sigma)=|x(\sigma)-a|$ và
+$e(\sigma)=|D(x(\sigma),\sigma)-m^\star(x(\sigma),\sigma)|$.
+\begin{enumerate}[label=(\roman*),leftmargin=2em]
+\item Nếu $|x-a|\le R$ thì $(1-q_i(x,\sigma))\,\delta_i\le\bar\zeta(\sigma)$.
+\item Giả sử $e\le\bar\varrho\,n+\gamma$ mỗi khi $n\le R$, với $\bar\varrho<1$ và $\gamma\ge0$ liên tục;
+  $n(\sigma_1)<R$; và $\gamma+\bar\zeta<(1-\bar\varrho)R$ trên $(0,\sigma_1]$. Khi đó $n<R$ trên
+  $(0,\sigma_1]$,
+  \[
+  n(\sigma)\le\Big(\frac{\sigma}{\sigma_1}\Big)^{1-\bar\varrho}n(\sigma_1)
+  +\int_\sigma^{\sigma_1}\frac{\gamma(s)+\bar\zeta(s)}{s}\Big(\frac{\sigma}{s}\Big)^{1-\bar\varrho}ds,
+  \]
+  và $x(\sigma)\to a$ khi $\sigma\to0$ nếu $\gamma\to0$.
+\item $\bar\zeta(\sigma)<(1-\bar\varrho)R/2$ với mọi
+  $\sigma\le\sigma_\star=\big((1-c_R^2)(g-R)^2/(4\log(1/\varpi))\big)^{1/2}$, trong đó
+  $\varpi=(1-\bar\varrho)R/(2(N-1)\delta_i)\le1/8$, với $N\ge2$.
+\end{enumerate}
+\end{proposition}
+
+\paragraph{Đọc phát biểu.}
+\begin{itemize}[leftmargin=1.5em]
+\item (i) là phiên bản định lượng của ``$\zeta\to0$'': trên quả cầu, nó tắt dần như
+  $e^{-c/\sigma^2}$.
+\item (ii) là Định lý~\ref{ch08:thm-relerr}(b) trong tọa độ EDM, nhưng \emph{cục bộ}: giả thiết về sai
+  số chỉ cần trên quả cầu $n\le R$, đổi lại cần điều kiện ``biên'' $\gamma+\bar\zeta<(1-\bar\varrho)R$
+  để quỹ đạo không thoát khỏi quả cầu. Số mũ $1-\bar\varrho$ là tốc độ co theo $\log\sigma$.
+\item (iii) cho một mức nhiễu tường minh $\sigma_\star$ dưới đó $\bar\zeta$ chiếm không quá nửa ngân
+  sách $(1-\bar\varrho)R$. Bài lưu ý: (iii) chỉ lo phần $\bar\zeta$; yêu cầu
+  $\gamma<(1-\bar\varrho)R/2$ là riêng.
+\item Bài nói (sau Định lý~\ref{ch08:thm-relerr}) rằng mệnh đề được phát biểu cho trọng số đều hay
+  trọng số trong lớp; với tiên nghiệm nhãn nhiễu, $\bar\zeta$ có thêm thừa số $\max_{k\ne i}p_k/p_i$.
+\end{itemize}
+
+\subsubsection{Chứng minh}
+
+\begin{proof}[Chứng minh Mệnh đề~\ref{ch08:prop-trap}]
+\pfstep{Chuẩn bị.} Viết $\nu=1-\bar\varrho>0$ và $\eta=\gamma+\bar\zeta$.
+
+\pfstep{Bước 1 (khối lượng lệch nguyên tử trong $\overline{B_R(a)}$; phần (i)).} Giả sử $|x-a|\le R$ và
+$k\ne i$. Theo bất đẳng thức tam giác, $|x-a_k|\ge|a_k-a|-|x-a|\ge g-R$. Vì $q_i\le1$,
+\[
+q_k\le\frac{q_k}{q_i}=\exp\Big(\frac{|x-a|^2-|x-a_k|^2}{2\sigma^2}\Big)
+\le\exp\Big(\frac{R^2-(g-R)^2}{2\sigma^2}\Big).
+\]
+(Hằng số chuẩn hóa của $q$ triệt tiêu trong tỉ số.) Vì $R=c_R(g-R)$, ta có
+$R^2-(g-R)^2=-(1-c_R^2)(g-R)^2$. Cộng theo $k\ne i$ ($N-1$ số hạng):
+$1-q_i=\sum_{k\ne i}q_k\le(N-1)\exp(-(1-c_R^2)(g-R)^2/(2\sigma^2))$. Nhân với $\delta_i$ được (i).
+
+\pfstep{Bước 2a (bất đẳng thức vi phân trên quả cầu).} Tại $0<n\le R$, đồng nhất thức xuyên tâm (mục
+\ref{ch08:sec-edm}) là $\sigma\,dn/d\sigma=n-\langle\hat e,D-a\rangle$. Như ý (i) ở
+mục~\ref{ch08:sec-relerr}: $\langle\hat e,D-a\rangle\le|D-m^\star|+|m^\star-a|\le e+(1-q_i)\delta_i$,
+và theo giả thiết cùng (i), $\le\bar\varrho n+\gamma+\bar\zeta$. Vậy
+\[
+\sigma\frac{dn}{d\sigma}\ge n-\bar\varrho n-\eta=\nu n-\eta .
+\]
+
+\pfstep{Bước 2b (quỹ đạo không thoát khỏi quả cầu).} Giả sử phản chứng $n\ge R$ tại một điểm nào đó
+của $(0,\sigma_1]$. Tập $\{\sigma\in(0,\sigma_1]:n(\sigma)\ge R\}$ đóng trong $(0,\sigma_1]$ và khác
+rỗng; gọi $\bar\sigma$ là phần tử lớn nhất (tồn tại vì tập bị chặn trên bởi $\sigma_1$ và đóng). Vì
+$n(\sigma_1)<R$, $\bar\sigma<\sigma_1$; theo tính liên tục, $n(\bar\sigma)=R$, và $n<R$ trên
+$(\bar\sigma,\sigma_1]$. Do đó, khi $\sigma$ tăng từ $\bar\sigma$, $n$ đi từ $R$ xuống dưới $R$, nên
+$dn/d\sigma(\bar\sigma)\le0$ ($n$ khả vi tại đó vì $n(\bar\sigma)=R>0$). Nhưng Bước 2a tại $\bar\sigma$
+cho
+\[
+\frac{dn}{d\sigma}(\bar\sigma)\ge\frac{\nu R-\eta(\bar\sigma)}{\bar\sigma}>0,
+\]
+vì giả thiết $\gamma+\bar\zeta<\nu R$. Mâu thuẫn. Vậy $n<R$ trên toàn $(0,\sigma_1]$.
+
+\pfstep{Bước 2c (cận định lượng).} Vì $n<R$ khắp nơi, Bước 2a đúng hầu khắp nơi (tại $n=0$ lập luận
+như ý (ii) ở mục~\ref{ch08:sec-relerr}: nếu $n$ khả vi tại điểm $n=0$ thì đạo hàm bằng $0$, và
+$0\ge-\eta$). Tính
+\[
+\frac{d}{ds}\big(n\,s^{-\nu}\big)=s^{-\nu-1}\Big(s\frac{dn}{ds}-\nu n\Big)\ge-\eta(s)\,s^{-\nu-1}.
+\]
+Lấy tích phân từ $\sigma$ tới $\sigma_1$ (hàm $n s^{-\nu}$ Lipschitz trên đoạn compact, nên liên tục
+tuyệt đối):
+\[
+n(\sigma_1)\sigma_1^{-\nu}-n(\sigma)\sigma^{-\nu}\ge-\int_\sigma^{\sigma_1}\eta(s)s^{-\nu-1}ds .
+\]
+Nhân với $\sigma^\nu$ và chuyển vế được đúng cận của (ii). Giới hạn: nếu $\gamma\to0$ thì
+$\eta=\gamma+\bar\zeta\to0$ khi $\sigma\to0$ (vì $\bar\zeta(\sigma)\to0$), và lập luận nhiễu loạn tắt dần (ý (iii) ở
+mục~\ref{ch08:sec-relerr}, thay $\eps$ bằng $\sigma$) cho $n(\sigma)\to0$.
+
+\pfstep{Bước 3 (phần (iii)).} $\bar\zeta$ tăng theo $\sigma$ (số mũ $-c/\sigma^2$ tăng). Với
+$\sigma\le\sigma_\star$,
+\[
+\frac{(1-c_R^2)(g-R)^2}{2\sigma^2}\ge\frac{(1-c_R^2)(g-R)^2}{2\sigma_\star^2}=2\log(1/\varpi),
+\]
+nên $\bar\zeta(\sigma)\le(N-1)\delta_i\varpi^2<(N-1)\delta_i\varpi=(1-\bar\varrho)R/2$, trong đó bất đẳng
+thức chặt dùng $\varpi<1$. Bài viết gọn: ``$\bar\zeta<(N-1)\delta_i\varpi$''. Còn $\varpi\le1/8$: vì
+$(1-\bar\varrho)R\le R\le g/4$, $\delta_i\ge g$ và $N-1\ge1$, ta có
+$\varpi\le(g/4)/(2g)=1/8$; điều này đảm bảo $\log(1/\varpi)>0$ nên $\sigma_\star$ xác định.
+
+\pfstep{Kết luận.} Các bước 1--3 là các phần (i)--(iii).
+\end{proof}
+
+\begin{addednote}[: ví dụ số hai nguyên tử]
+Lấy $d=1$, $a=0$, $a_2=4$ (nên $g=\delta_i=4$, $N=2$), $R=1$ ($c_R=1/3$), $\bar\varrho=0.5$. Khi đó
+$\bar\zeta(\sigma)=4e^{-4/\sigma^2}$, $\varpi=1/16$, $\sigma_\star=\sqrt{2/\log16}\approx0.849$ và
+$\bar\zeta(\sigma_\star)=4\varpi^2=1/64\approx0.0156<0.25=(1-\bar\varrho)R/2$. Kiểm số (i): trên lưới
+$x\in[-1,1]$, $\max(1-q_1)\delta_i$ bằng $0.01556$ tại $\sigma=\sigma_\star$, $0.234$ tại $\sigma=1.2$, đều
+dưới $\bar\zeta$ ($0.01563$ và $0.249$).
+
+Kiểm số (ii): lấy bộ khử nhiễu ``học được'' $D=m^\star+0.5(x-m^\star)$. Khi đó
+$e=0.5|x-m^\star|\le0.5n+0.5\bar\zeta$ trên quả cầu, tức $\gamma=0.5\bar\zeta$, và điều kiện
+$\gamma+\bar\zeta=1.5\bar\zeta<0.5$ đúng với $\sigma\le\sigma_\star$. Giải ODE EDM từ
+$x(\sigma_\star)=0.9$: $n$ không vượt $0.9$, và $n(\sigma)=0.0977$, $0.00977$, $0.000977$ tại
+$\sigma=10^{-2},10^{-4},10^{-6}$, gần đúng luật $0.9(\sigma/\sigma_\star)^{1/2}$ (luật lũy thừa
+cho $0.0977$, \dots): đúng tốc độ $\sigma^{1-\bar\varrho}$ của (ii).
+\end{addednote}
+
+\begin{exercise}
+Trong (iii), chứng minh rằng thực ra $\bar\zeta(\sigma)\le(N-1)\delta_i\varpi^2$ với mọi
+$\sigma\le\sigma_\star$. Hãy tìm mức nhiễu lớn nhất $\sigma_{\star\star}\ge\sigma_\star$ sao cho
+$\bar\zeta(\sigma)\le(1-\bar\varrho)R/2$ với mọi $\sigma\le\sigma_{\star\star}$.
+
+\emph{Gợi ý:} giải $\bar\zeta(\sigma)=(N-1)\delta_i\varpi$; được $\sigma_{\star\star}=\sqrt2\,\sigma_\star$.
+\end{exercise}
+
+% ---------------------------------------------------------------------
+\subsection{Sampler Heun}
+\label{ch08:sec-heun}
+
+\subsubsection{Từ ODE tới sampler: Euler và Heun}
+
+Trong thực tế không ai giải ODE chính xác: ta rời rạc hóa trên một \emph{lịch} (schedule) mức nhiễu
+$\sigma_0>\sigma_1>\dots>\sigma_{K-1}>\sigma_K=0$. Viết vế phải của ODE là
+$f(x,\sigma)=(x-D(x,\sigma))/\sigma$ (``độ dốc'').
+
+\begin{itemize}[leftmargin=1.5em]
+\item \emph{Bước Euler} (phương pháp bậc một): $x_{k+1}=x_k+(\sigma_{k+1}-\sigma_k)f(x_k,\sigma_k)$. Dùng
+  độ dốc tại đầu bước cho cả bước.
+\item \emph{Bước Heun} (hình thang hiệu chỉnh, bậc hai): đầu tiên đi một bước Euler thử (bước
+  \emph{dự báo}, predictor) để được $\tilde x_k$; tính độ dốc tại $(\tilde x_k,\sigma_{k+1})$; rồi đi
+  bước thật với \emph{trung bình} hai độ dốc (bước \emph{hiệu chỉnh}, corrector).
+\end{itemize}
+
+Cụ thể, sampler tất định của EDM \paperref{B, mục \lbl{apx:pf-heun} và thuật toán \lbl{alg:swap}}: với
+$k\le K-2$,
+\begin{align*}
+D_k&=D(x_k,\sigma_k),\qquad d_k=\frac{x_k-D_k}{\sigma_k},\\
+\tilde x_k&=x_k+(\sigma_{k+1}-\sigma_k)d_k\qquad\text{(dự báo Euler)},\\
+\tilde D_k&=D(\tilde x_k,\sigma_{k+1}),\\
+x_{k+1}&=x_k+\tfrac12(\sigma_{k+1}-\sigma_k)\Big(d_k+\frac{\tilde x_k-\tilde D_k}{\sigma_{k+1}}\Big);
+\end{align*}
+và bước cuối là bước Euler tới $\sigma_K=0$ (không thể đánh giá độ dốc tại $\sigma=0$ vì phải chia cho
+$\sigma$). Thí nghiệm của bài dùng sampler $18$ bước của EDM, $\sigma\in[0.002,80]$, $\rho=7$, không
+nhiễu ngẫu nhiên.
+
+\begin{addednote}[: lịch EDM và số lần gọi mạng]
+Lịch EDM (theo bài báo EDM gốc, không viết ra trong bài B) là
+$\sigma_k=\big(\sigma_{\max}^{1/\rho}+\tfrac{k}{K-1}(\sigma_{\min}^{1/\rho}-\sigma_{\max}^{1/\rho})\big)^\rho$,
+$k=0,\dots,K-1$, rồi thêm $\sigma_K=0$; với $K=18$, $\sigma_{\max}=80$, $\sigma_{\min}=0.002$, $\rho=7$ ta
+được $\sigma_0=80,\ \sigma_9=1.923,\ \sigma_{10}=1.088,\ \sigma_{11}=0.585,\ \sigma_{12}=0.296,\
+\sigma_{13}=0.140,\ \sigma_{14}=0.060,\ \sigma_{15}=0.023,\ \sigma_{16}=0.0075,\ \sigma_{17}=0.002$ ---
+đúng các mức xuất hiện trong các bảng của bài. Có $17$ bước Heun ($k=0,\dots,16$, mỗi bước $2$ lần gọi
+$D$) và một bước Euler cuối ($1$ lần), tổng $35$ lần gọi mạng. Tỉ số bước $r_k=\sigma_{k+1}/\sigma_k$
+giảm từ $0.720$ ($k=0$) xuống $0.266$ ($k=16$), và nhỏ hơn $1/2$ từ $k=12$ ($r_{12}=0.471$). (Đã tính
+bằng Python.)
+\end{addednote}
+
+\paragraph{Ký hiệu.} Viết $r_k=\sigma_{k+1}/\sigma_k\in(0,1)$, $n_k=|x_k-a|$, $\tilde n_k=|\tilde x_k-a|$,
+$e(y,\sigma)=|D(y,\sigma)-m^\star(y,\sigma)|$ và $\zeta(y,\sigma)=(1-q_i(y,\sigma))\delta_i$.
+
+\begin{intuition}
+Mỗi bước Heun là một \emph{tổ hợp affine} (hệ số có tổng bằng $1$) của trạng thái hiện tại và hai
+đầu ra của bộ khử nhiễu (mệnh đề dưới, phần (a)). Nếu mọi hệ số không âm, đây là một trung bình có
+trọng số, và co về phía $a$ khi các đầu ra $D$ gần $a$ hơn $x$. Nhưng khi bước lớn ($r<1/2$, tức
+$\sigma$ giảm hơn một nửa trong một bước), hệ số của $D_k$ \emph{âm}: bước Heun \emph{ngoại suy}. Khi
+đó sai số ở $D_k$ bị khuếch đại thay vì bị trung bình hóa, và ngưỡng sai số tương đối cho phép co tụt
+xuống dưới $1$.
+\end{intuition}
+
+\begin{proposition}[Các bước Heun; \paperref{B, Mệnh đề~\textup{(prop:heun)}}]
+\label{ch08:prop-heun}
+Cho $D$ là một hàm bất kỳ. Cố định $k\le K-2$, viết $r=r_k$, và đặt
+$\kappa=(1-r)(2r-1)/(2r)$, $\bar\kappa=(1-r)/(2r)$.
+\begin{enumerate}[label=(\alph*),leftmargin=2em]
+\item $\tilde x_k=rx_k+(1-r)D_k$ và $x_{k+1}=rx_k+\kappa D_k+\bar\kappa\tilde D_k$, với
+  $r+\kappa+\bar\kappa=1$; bước cuối cho $x_K=D_{K-1}$.
+\item Nếu $e(x_k,\sigma_k)\le\varrho n_k+\gamma$ và $e(\tilde x_k,\sigma_{k+1})\le\varrho\tilde n_k+\tilde\gamma$
+  với $\varrho\ge0$, thì $\tilde n_k\le(r+(1-r)\varrho)n_k+(1-r)G$ và $n_{k+1}\le c\,n_k+b$, trong đó
+  $G=\gamma+\zeta(x_k,\sigma_k)$, $\tilde G=\tilde\gamma+\zeta(\tilde x_k,\sigma_{k+1})$,
+  \[
+  c=r+|\kappa|\varrho+\bar\kappa\varrho\,(r+(1-r)\varrho),\qquad
+  b=(|\kappa|+\bar\kappa\varrho(1-r))\,G+\bar\kappa\tilde G .
+  \]
+  Với bước cuối, nếu thêm $e(x_{K-1},\sigma_{K-1})\le\varrho n_{K-1}+\gamma$, thì
+  $n_K\le\varrho n_{K-1}+\gamma+\zeta(x_{K-1},\sigma_{K-1})$.
+\item $c$ tăng ngặt theo $\varrho$. Nếu $r\ge1/2$ thì $c<1$ với mọi $\varrho<1$; nếu $r<1/2$ thì $c<1$
+  khi và chỉ khi
+  $\varrho<\varrho_{\rm crit}(r)=\tfrac12\big(\sqrt{1+8r/(1-r)}-1\big)\in(0,1)$.
+\item Cho $N=1$, $d\ge2$ và $\varrho<1$. Cận trên đúng của $n_{k+1}/n_k$ trên mọi $D$ thỏa
+  $e(y,\sigma)\le\varrho|y-a|$ khắp nơi và mọi $x_k\ne a$ đạt được và bằng
+  \[
+  c^\star=\max_{s\in[-1,1]}\Big[\sqrt{r^2+2r\kappa\varrho s+\kappa^2\varrho^2}
+  +\bar\kappa\varrho\sqrt{r^2+2r(1-r)\varrho s+(1-r)^2\varrho^2}\Big];
+  \]
+  $c^\star=c$ nếu $r\ge1/2$ và $c^\star<c$ nếu $r<1/2$ và $\varrho>0$. Với trường tuyến tính
+  $D(y,\sigma)=a+\varrho(y-a)$, $x_{k+1}-a=p\,(x_k-a)$ với
+  $p=r+\kappa\varrho+\bar\kappa\varrho(r+(1-r)\varrho)$, và $p<0$ với một $\varrho\in(0,1)$ nào đó khi và
+  chỉ khi $r<3-2\sqrt2$: bước đi vượt quá nguyên tử (overshoot).
+\item Cho $0<R\le g/4$ và $\bar\zeta$ như ở mục~\ref{ch08:sec-trap}. Nếu $n_0\le R$ và, với mọi
+  $k\le K-2$, các giả thiết của (b) đúng với $\varrho=\varrho_k$ và
+  $\varrho_k\,R+\gamma_k+\bar\zeta(\sigma_k)\le R$ và
+  $c_k\,R+(|\kappa_k|+\bar\kappa_k\varrho_k(1-r_k))(\gamma_k+\bar\zeta(\sigma_k))+\bar\kappa_k(\tilde\gamma_k+\bar\zeta(\sigma_{k+1}))\le R$,
+  thì $n_k\le R$ với mọi $k\le K-1$. Nếu thêm
+  $e(x_{K-1},\sigma_{K-1})\le\varrho_{K-1}n_{K-1}+\gamma_{K-1}$ với $\varrho_{K-1},\gamma_{K-1}\ge0$ nào đó
+  thỏa $\varrho_{K-1}\,R+\gamma_{K-1}+\bar\zeta(\sigma_{K-1})<g/4$, thì đầu ra nằm trên nguyên tử
+  (on-atom): $|x_K-a|<\tfrac13\min_{k\ne i}|x_K-a_k|$.
+\end{enumerate}
+\end{proposition}
+
+\paragraph{Đọc phát biểu.}
+\begin{itemize}[leftmargin=1.5em]
+\item (a) là đại số thuần túy; ``$D$ bất kỳ'' nghĩa là không cần liên tục hay Lipschitz.
+\item (b) là phiên bản rời rạc của Định lý~\ref{ch08:thm-relerr}(a)--(b): $c$ là \emph{hệ số co một
+  bước}, $b$ là phần nhiễu do $\gamma$ và $\zeta$. Chú ý $\varrho$ phải đúng \emph{cả} tại $x_k$ và tại
+  điểm dự báo $\tilde x_k$.
+\item (c) nói khi nào $c<1$ (bước co). So sánh với ODE liên tục, nơi mọi $\bar\varrho<1$ đều đủ: ở bước
+  thô ($r<1/2$) ngưỡng là $\varrho_{\rm crit}(r)<1$.
+\item (d) chứng tỏ (c) không chỉ là cận lỏng: $c^\star$ là tỉ số co \emph{xấu nhất thật sự}. Khi
+  $r\ge1/2$ cận $c$ đạt được; khi $r<1/2$ nó lỏng ($c^\star<c$). Ví dụ trường tuyến tính cho thấy bước
+  thô có thể đi vượt qua nguyên tử.
+\item (e) là phiên bản rời rạc của Mệnh đề bẫy: một quả cầu bất biến dưới sampler, và một tiêu
+  chuẩn để đầu ra được xếp vào nhóm ``trên nguyên tử'' theo đúng tiêu chí $d_1/d_2<1/3$ của bài.
+\end{itemize}
+
+\subsubsection{Chứng minh}
+
+\begin{proof}[Chứng minh Mệnh đề~\ref{ch08:prop-heun}]
+\pfstep{Chuẩn bị.} Ký hiệu như trong phát biểu, $r=r_k\in(0,1)$, nên $\bar\kappa>0$.
+
+\pfstep{Bước 1 (bước Heun là trung bình có trọng số; phần (a)).} Dùng
+$(\sigma_{k+1}-\sigma_k)/\sigma_k=r-1$ và $(\sigma_{k+1}-\sigma_k)/\sigma_{k+1}=(r-1)/r$.
+Dự báo: $\tilde x_k=x_k+(r-1)(x_k-D_k)=rx_k+(1-r)D_k$. Hiệu chỉnh:
+\[
+x_{k+1}=x_k+\tfrac12(r-1)(x_k-D_k)+\tfrac{r-1}{2r}(\tilde x_k-\tilde D_k).
+\]
+Thay $\tilde x_k=rx_k+(1-r)D_k$ vào số hạng cuối và gom hệ số:
+\begin{itemize}[leftmargin=1.5em,nosep]
+\item hệ số của $x_k$: $1+\tfrac{r-1}{2}+\tfrac{r-1}{2r}\cdot r=1+(r-1)=r$;
+\item hệ số của $D_k$: $-\tfrac{r-1}{2}+\tfrac{(r-1)(1-r)}{2r}=\tfrac{1-r}{2}-\tfrac{(1-r)^2}{2r}
+  =\tfrac{(1-r)(r-(1-r))}{2r}=\kappa$;
+\item hệ số của $\tilde D_k$: $-\tfrac{r-1}{2r}=\bar\kappa$.
+\end{itemize}
+Tổng: $r+\kappa+\bar\kappa=r+\tfrac{(1-r)(2r-1)+(1-r)}{2r}=r+\tfrac{(1-r)2r}{2r}=1$. Bước cuối:
+$x_K=x_{K-1}+(0-\sigma_{K-1})(x_{K-1}-D_{K-1})/\sigma_{K-1}=D_{K-1}$.
+
+\pfstep{Bước 2 (cận một bước; phần (b)).} Theo bất đẳng thức tam giác và \eqref{ch08:eq-offmass},
+\[
+|D(y,\sigma)-a|\le|D-m^\star|+|m^\star-a|\le e(y,\sigma)+\zeta(y,\sigma).
+\]
+Vì các hệ số có tổng $1$, trừ $a$ hai vế của (a):
+\[
+\tilde x_k-a=r(x_k-a)+(1-r)(D_k-a),\qquad
+x_{k+1}-a=r(x_k-a)+\kappa(D_k-a)+\bar\kappa(\tilde D_k-a).
+\]
+Lấy chuẩn (bất đẳng thức tam giác; $r,1-r,\bar\kappa>0$ nhưng $\kappa$ có thể âm nên dùng $|\kappa|$):
+\begin{align*}
+\tilde n_k&\le rn_k+(1-r)(\varrho n_k+\gamma+\zeta(x_k,\sigma_k))=(r+(1-r)\varrho)n_k+(1-r)G,\\
+n_{k+1}&\le rn_k+|\kappa|(\varrho n_k+G)+\bar\kappa(\varrho\tilde n_k+\tilde G).
+\end{align*}
+Thay cận của $\tilde n_k$ vào (hệ số $\bar\kappa\varrho\ge0$ nên chiều bất đẳng thức giữ nguyên):
+\[
+n_{k+1}\le\underbrace{\big[r+|\kappa|\varrho+\bar\kappa\varrho(r+(1-r)\varrho)\big]}_{c}n_k
++\underbrace{(|\kappa|+\bar\kappa\varrho(1-r))G+\bar\kappa\tilde G}_{b}.
+\]
+Bước cuối: $n_K=|D_{K-1}-a|\le e(x_{K-1},\sigma_{K-1})+\zeta(x_{K-1},\sigma_{K-1})\le\varrho n_{K-1}+\gamma+\zeta(x_{K-1},\sigma_{K-1})$.
+
+\pfstep{Bước 3 ($c$ tăng theo $\varrho$, và khi nào $c<1$; phần (c)).} Khai triển
+\[
+c=r+(|\kappa|+\bar\kappa r)\varrho+\bar\kappa(1-r)\varrho^2,
+\]
+một đa thức bậc hai với mọi hệ số không âm, có đạo hàm $\ge|\kappa|+\bar\kappa r\ge\bar\kappa r>0$ với
+$\varrho\ge0$: tăng ngặt.
+\begin{itemize}[leftmargin=1.5em]
+\item Nếu $r\ge1/2$ thì $\kappa\ge0$, $|\kappa|=\kappa$, và $c(1)=r+\kappa+\bar\kappa=1$ (theo (a)). Do
+  tăng ngặt, $c(\varrho)<c(1)=1$ với mọi $\varrho<1$.
+\item Nếu $r<1/2$ thì $|\kappa|=(1-r)(1-2r)/(2r)$, và
+  $|\kappa|+\bar\kappa r=\tfrac{(1-r)(1-2r)+(1-r)r}{2r}=\tfrac{(1-r)^2}{2r}=\bar\kappa(1-r)$. Do đó
+  \[
+  c-1=-(1-r)+\bar\kappa(1-r)(\varrho+\varrho^2),
+  \]
+  âm khi và chỉ khi $\varrho^2+\varrho<1/\bar\kappa=2r/(1-r)$. Nghiệm dương của
+  $\varrho^2+\varrho-2r/(1-r)=0$ là $\varrho_{\rm crit}(r)$ trong phát biểu. Nó dương vì $2r/(1-r)>0$, và
+  nhỏ hơn $1$ vì $r<1/2$ cho $8r/(1-r)<8$, $\sqrt{1+8r/(1-r)}<3$.
+\end{itemize}
+
+\pfstep{Bước 4 (trường hợp xấu nhất $c^\star$ và trường tuyến tính; phần (d)).} Với $N=1$ thì
+$m^\star\equiv a$; tịnh tiến để $a=0$. Viết $x_k=n e$ với $|e|=1$, $D_k=nu$, $\tilde D_k=nv$. Giả thiết
+$e(y,\sigma)\le\varrho|y|$ trở thành $|u|\le\varrho$ và, vì $\tilde x_k=n(re+(1-r)u)$,
+$|v|\le\varrho|re+(1-r)u|$. Theo (a), $n_{k+1}/n=|re+\kappa u+\bar\kappa v|$.
+
+\emph{Tính độc lập.} $D_k$ và $\tilde D_k$ là giá trị của $D$ tại hai mức nhiễu khác nhau
+($\sigma_k\ne\sigma_{k+1}$), nên có thể chọn độc lập; đặt $D=0$ ở mọi chỗ khác (thỏa giả thiết vì
+$e=0$). Vậy cận trên đúng là cực đại của $|re+\kappa u+\bar\kappa v|$ trên các $u,v$ thỏa hai ràng buộc
+trên.
+
+\emph{Tối ưu theo $v$.} Với $u$ cố định, theo bất đẳng thức tam giác,
+$|re+\kappa u+\bar\kappa v|\le|re+\kappa u|+\bar\kappa|v|$, với dấu bằng khi $v$ cùng hướng với
+$re+\kappa u$ và $|v|$ lớn nhất. Vậy cực đại theo $v$ là
+\[
+F(u)=|re+\kappa u|+\bar\kappa\varrho|re+(1-r)u| .
+\]
+
+\emph{Tối ưu theo $u$.} $F$ là tổng các chuẩn của các hàm affine nên lồi; hàm lồi liên tục trên quả cầu
+đóng $|u|\le\varrho$ đạt cực đại trên biên $|u|=\varrho$ (mọi điểm trong là tổ hợp lồi của hai điểm
+biên). Trên biên viết $s=\langle u,e\rangle/\varrho\in[-1,1]$; khi đó
+\[
+|re+\kappa u|^2=r^2+2r\kappa\varrho s+\kappa^2\varrho^2,\qquad
+|re+(1-r)u|^2=r^2+2r(1-r)\varrho s+(1-r)^2\varrho^2,
+\]
+nên $F$ chỉ phụ thuộc $s$. Vì $d\ge2$, mọi $s\in[-1,1]$ đều xảy ra (lấy
+$u=\varrho(se+\sqrt{1-s^2}w)$ với $w\perp e$, $|w|=1$). Điều này cho $c^\star$, và cực đại đạt được vì
+$[-1,1]$ compact.
+
+\emph{So sánh với $c$.} Theo bất đẳng thức tam giác, $|re+\kappa u|\le r+|\kappa|\varrho$ và
+$|re+(1-r)u|\le r+(1-r)\varrho$, nên $c^\star\le c$. Dấu bằng ở chuẩn thứ nhất chỉ xảy ra khi
+$s=\operatorname{sgn}\kappa$ (u cùng/ngược hướng $e$ theo dấu của $\kappa$), ở chuẩn thứ hai chỉ khi
+$s=1$. Nếu $\kappa\ge0$ ($r\ge1/2$), $s=1$ cho dấu bằng ở cả hai, nên $c^\star=c$. Nếu $\kappa<0$ và
+$\varrho>0$, không $s$ nào cho dấu bằng ở cả hai, nên tại $s$ đạt cực đại có ít nhất một bất đẳng thức
+ngặt: $c^\star<c$.
+
+\emph{Trường tuyến tính.} Với $D(y)=a+\varrho(y-a)$: $\tilde x_k-a=(r+(1-r)\varrho)(x_k-a)$, nên
+$\tilde D_k-a=\varrho(r+(1-r)\varrho)(x_k-a)$ và theo (a), $x_{k+1}-a=p(x_k-a)$ với $p$ như phát biểu.
+Nhân với $2r$:
+\[
+2rp=(1-r)^2\varrho^2+(1-r)(3r-1)\varrho+2r^2 .
+\]
+Biệt thức theo $\varrho$ là $(1-r)^2(3r-1)^2-8r^2(1-r)^2=(1-r)^2(r^2-6r+1)$, dương khi và chỉ khi
+$r<3-2\sqrt2$ (với $r\in(0,1)$; nghiệm còn lại $3+2\sqrt2>1$). Khi đó cả hai nghiệm nằm trong $(0,1)$,
+và $p<0$ giữa hai nghiệm. Nếu biệt thức $\le0$, $2rp\ge0$ với mọi $\varrho$.
+
+\pfstep{Bước 5 (quỹ đạo ở lại trong $\overline{B_R(a)}$ và đầu ra trên nguyên tử; phần (e)).} Theo
+Mệnh đề~\ref{ch08:prop-trap}(i), $\zeta\le\bar\zeta$ trên quả cầu. Quy nạp theo $k$: giả sử $n_k\le R$.
+Khi đó $\zeta(x_k,\sigma_k)\le\bar\zeta(\sigma_k)$, và cận dự báo của (b) cùng điều kiện thứ nhất cho
+\[
+\tilde n_k\le rR+(1-r)\big(\varrho_kR+\gamma_k+\bar\zeta(\sigma_k)\big)\le rR+(1-r)R=R .
+\]
+Vậy $\tilde x_k$ cũng ở trong quả cầu, nên $\zeta(\tilde x_k,\sigma_{k+1})\le\bar\zeta(\sigma_{k+1})$. Cận
+$n_{k+1}\le c_kn_k+b_k$ (các hệ số của $G,\tilde G$ không âm) cùng điều kiện thứ hai cho $n_{k+1}\le R$.
+Từ $n_0\le R$, quy nạp cho $n_k\le R$ với mọi $k\le K-1$. Ở bước cuối,
+$n_K\le\varrho_{K-1}n_{K-1}+\gamma_{K-1}+\zeta(x_{K-1},\sigma_{K-1})
+\le\varrho_{K-1}R+\gamma_{K-1}+\bar\zeta(\sigma_{K-1})<g/4$. Với $k\ne i$,
+$|x_K-a_k|\ge|a_k-a|-n_K\ge g-n_K>4n_K-n_K=3n_K$.
+
+\pfstep{Kết luận.} Các bước 1--5 là các phần (a)--(e).
+\end{proof}
+
+\begin{addednote}[: các số trên lịch $18$ bước]
+Tính từ lịch EDM ở trên (Python): $\kappa_k$ âm từ $k=12$ và giảm tới $\kappa_{16}=-0.648$ (khi đó
+$\bar\kappa_{16}=1.382$, $r_{16}=0.266$). Các ngưỡng $\varrho_{\rm crit}(r_k)$ với $k=12,\dots,16$ là
+$0.924,\ 0.825,\ 0.720,\ 0.608,\ 0.487$, khớp cột $\varrho_{\rm crit}$ của bảng \lbl{tab:edm-heun} của
+bài. Tỉ số nhỏ nhất $0.266>3-2\sqrt2\approx0.172$, nên trên lịch này trường tuyến tính không bao giờ
+vượt quá nguyên tử. Thay $\varrho$ bằng trung vị của sai số tương đối tại điểm dự báo trong bảng của bài
+($0.042,\dots,0.990$ cho $k=10,\dots,16$) vào công thức của $c$ được $0.549$, $0.529$, $0.535$, $0.640$,
+$1.011$, $1.577$, $2.261$, khớp (sai khác làm tròn) cột ``bound'' của bảng, nơi $b\approx0$. Cũng với các
+giá trị đó, $c^\star$ (phần (d)) là $0.549$, $0.529$, $0.523$, $0.566$, $0.762$, $1.151$, $1.772$: ở hai
+bước cuối ngay cả trường hợp xấu nhất thật sự cũng không co.
+\end{addednote}
+
+\begin{example}[Bước Heun vượt quá nguyên tử --- tính tay, đã kiểm số]
+Lấy $r=0.15<3-2\sqrt2$, nên $\kappa=0.85\cdot(-0.7)/0.3\approx-1.983$, $\bar\kappa=0.85/0.3\approx2.833$.
+Đa thức $2rp=0.7225\varrho^2-0.3825\varrho+0.045$ có nghiệm $\varrho=2/17\approx0.118$ và
+$\varrho=9/17\approx0.529$. Với $\varrho=0.4$:
+$p=0.15-1.983\cdot0.4+2.833\cdot0.4\cdot(0.15+0.85\cdot0.4)=-0.088$. Chạy trực tiếp một bước Heun từ
+$x=1$, $\sigma_k=1$, $\sigma_{k+1}=0.15$ với $D(y)=0.4y$, $a=0$ cũng được $x_{k+1}=-0.088$: trạng thái
+nhảy sang phía bên kia của nguyên tử. (Ví dụ này là của ghi chú.)
+\end{example}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.8\textwidth,height=6cm,xmin=0.2,xmax=0.75,ymin=0,ymax=1.08,
+  xlabel={tỉ số bước $r=\sigma_{k+1}/\sigma_k$},ylabel={$\varrho$},
+  legend style={at={(0.5,-0.28)},anchor=north},legend cell align=left,
+  tick label style={font=\small},label style={font=\small},legend style={font=\small}]
+\addplot[draw=none,fill=exact!12,forget plot,domain=0.2:0.5,samples=80] {0.5*(sqrt(1+8*x/(1-x))-1)} \closedcycle;
+\addplot[draw=none,fill=exact!12,forget plot] coordinates {(0.5,0) (0.5,1) (0.75,1) (0.75,0)} \closedcycle;
+\addplot[color=exact,very thick,domain=0.2:0.5,samples=80] {0.5*(sqrt(1+8*x/(1-x))-1)};
+\addlegendentry{$\varrho_{\rm crit}(r)$ (vùng tô: $c<1$)}
+\addplot[color=exact,very thick,forget plot] coordinates {(0.5,1) (0.75,1)};
+\addplot[color=net,thick,mark=*,mark size=1.6pt] coordinates {
+ (0.538,0.042) (0.506,0.085) (0.471,0.182) (0.430,0.397) (0.383,0.730) (0.328,0.937) (0.266,0.990)};
+\addlegendentry{trung vị $\varrho$ tại $\tilde x_k$, bước 10--16 (bảng của bài)}
+\draw[dashed,gray] (axis cs:0.5,0) -- (axis cs:0.5,1.08);
+\end{axis}
+\end{tikzpicture}
+\caption{Ngưỡng của Mệnh đề~\ref{ch08:prop-heun}(c) và lịch $18$ bước của EDM. Mỗi điểm là một bước
+$k=10,\dots,16$ (từ phải sang trái); tọa độ là $(r_k,\ \text{trung vị }\varrho\text{ tại điểm dự báo})$
+của các mẫu on-atom của mô hình $500$ ảnh, chép từ bảng \lbl{tab:edm-heun} của bài. Ba điểm cuối nằm
+ngoài vùng $c<1$ (vẽ lại theo hình \lbl{fig:heun}(b) của bài, chỉ với lịch $18$ bước).}
+\label{ch08:fig-heun}
+\end{figure}
+
+\begin{exercise}
+Chứng minh rằng với $r=1/2$ thì $\kappa=0$, $\bar\kappa=1/2$: bước Heun là
+$x_{k+1}=\tfrac12x_k+\tfrac12\tilde D_k$, chỉ dùng đầu ra tại điểm dự báo. Tính $c$ khi $\varrho=0.5$.
+
+\emph{Đáp số:} $c=1/2+\tfrac12\cdot0.5\cdot(1/2+1/4)=0.6875$.
+\end{exercise}
+
+\begin{exercise}
+Chứng minh rằng $\varrho_{\rm crit}(r)\to1$ khi $r\uparrow1/2$ và $\varrho_{\rm crit}(r)\sim2r$ khi
+$r\downarrow0$. Giải thích vì sao với lịch nhiều bước hơn (mọi $r_k\ge1/2$) thì điều kiện co của Heun
+trùng với điều kiện $\bar\varrho<1$ của trường hợp liên tục.
+\end{exercise}
+
+\begin{exercise}
+Trong phần (d), vì sao cần $d\ge2$? Với $d=1$, hãy chứng tỏ cận trên đúng là giá trị lớn hơn của
+biểu thức trong ngoặc tại $s=1$ và $s=-1$.
+\end{exercise}
+
+% ---------------------------------------------------------------------
+\subsection{Đo đạc trên EDM: sai số tương đối dọc quỹ đạo của sampler}
+\label{ch08:sec-measure}
+
+Mục này tóm tắt các đo đạc của bài (mục \lbl{sec:contraction}, khối ``A certificate for the sampler''
+và phụ lục \lbl{app:relerr-exp}). Mọi con số được chép từ bài. Bài nhấn mạnh: các đo đạc này
+\emph{mô tả} cơ chế của Định lý~\ref{ch08:thm-relerr} trên các mạng đã huấn luyện, nhưng \emph{không
+phải} một phép kiểm tra độc lập của nó: một phần sự tách biệt ở cuối là ``ghi sổ'' (bookkeeping), và
+cận của Mệnh đề~\ref{ch08:prop-heun} đúng theo cách xây dựng khi $\varrho$ được đo dọc quỹ đạo.
+
+\paragraph{Giao thức đo.} Sampler Heun $18$ bước tất định của EDM. Dọc trạng thái EDM $x$, với một ảnh
+huấn luyện $a$: khoảng cách $n=|x-a|$, sai số $e=|D_\theta-m^\star|$ và sai số tương đối $\varrho=e/n$.
+Đồng nhất thức xuyên tâm $\sigma\,dn/d\sigma=n-\langle\hat e,D_\theta-a\rangle$. Độ co trên một dải
+mức: $\int(1-\varrho)\,d\log(1/\sigma)$. Một mẫu là \emph{on-atom} (bản sao) nếu khoảng cách $d_1$ tới
+ảnh huấn luyện gần nhất cùng lớp nhỏ hơn $1/3$ khoảng cách $d_2$ tới ảnh gần thứ hai, và
+\emph{off-atom} (ảnh mới) nếu ngược lại. Các mô hình: mô hình công khai (public) của EDM huấn luyện
+trên toàn bộ $50000$ ảnh, và các mô hình con (subset) cùng kiến trúc huấn luyện $10$\,Mimg không tăng
+cường dữ liệu trên tập con cân bằng lớp: hai mô hình $500$ ảnh và một mô hình $2000$ ảnh.
+
+\paragraph{Sai số tương đối và độ co muộn.} Bảng~\ref{ch08:tab-rho} chép bảng \lbl{tab:edm-rho} của
+bài (trung vị; $a$ là ảnh huấn luyện gần nhất của điểm cuối; AUC là xác suất một mẫu off-atom có
+$\varrho$ lớn hơn).
+
+\begin{table}[h]
+\centering\small
+\caption{Trung vị sai số tương đối $\varrho_t=e_t/n_t$ dọc quỹ đạo EDM (chép từ bảng \lbl{tab:edm-rho}
+của bài). Trên: mô hình $500$ ảnh thứ nhất ($41$ mẫu off-atom) và mô hình công khai; dưới: mô hình
+$2000$ ảnh ($501$ off-atom trên $1000$).}
+\label{ch08:tab-rho}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+$\sigma$ & $1.92$ & $0.585$ & $0.140$ & $0.023$ & $0.002$\\
+\midrule
+$\varrho$, mô hình con, on-atom & $0.015$ & $0.043$ & $0.185$ & $0.725$ & $0.988$\\
+$\varrho$, mô hình con, off-atom & $0.231$ & $0.613$ & $0.957$ & $0.998$ & $1.000$\\
+$\varrho$, mô hình công khai & $0.146$ & $0.499$ & $0.925$ & $0.997$ & $1.000$\\
+AUC của $\varrho$, mô hình con & $0.999$ & $1.000$ & $1.000$ & $1.000$ & $0.995$\\
+\midrule
+$\varrho$, $2000$ ảnh, on-atom & $0.041$ & $0.103$ & $0.405$ & $0.906$ & $0.997$\\
+$\varrho$, $2000$ ảnh, off-atom & $0.151$ & $0.384$ & $0.832$ & $0.989$ & $1.000$\\
+AUC của $\varrho$, $2000$ ảnh & $0.946$ & $0.990$ & $0.983$ & $0.970$ & $0.929$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Các nhận xét của bài:
+\begin{itemize}[leftmargin=1.5em]
+\item Trên mô hình $500$ ảnh, hai nhóm cách xa nhau: mẫu on-atom giữ $\varrho_t$ dưới $1$ rõ rệt tới
+  những bước cuối, còn mẫu off-atom và mẫu của mô hình công khai tiến về $\varrho_t=1$ từ
+  $\sigma\approx0.14$.
+\item Trên một lịch hữu hạn, điều này \emph{không} làm giả thiết (b) sai: $34$ trên $41$ mẫu off-atom,
+  và $195$ trên $200$ mẫu của mô hình công khai, giữ $\varrho_t<1$ ở mọi mức từ $\sigma=0.585$ tới
+  $0.002$. Việc tiến về $1$ để lại rất ít độ co mà (b) dùng. Điều này phù hợp với, nhưng không
+  kiểm chứng, giả thiết của (c), vốn là điều kiện tiệm cận mà lịch hữu hạn không kiểm được.
+\item Đại lượng mà (b) dùng là độ co $\int(1-\varrho_t)\,d\log(1/\sigma)$. Trên các mức muộn
+  $\sigma\in[0.002,0.585]$: $1.75$ cho on-atom so với $0.68$ cho off-atom (trung vị, AUC $0.983$,
+  khoảng $[0.977,0.988]$) trên mô hình $2000$ ảnh, và $2.55$ so với $0.29$ (AUC $1.000$) trên mô hình
+  $500$ ảnh.
+\item Đồng nhất thức xuyên tâm đúng cho dòng chảy và sampler rời rạc bám theo nó: trên cùng cửa sổ,
+  lượng giảm của $\log n_t$ và tích phân của một trừ tỉ số xuyên tâm (quy tắc hình thang) có tương quan
+  ít nhất $0.993$ trên các mẫu của mỗi mô hình, và ít nhất $0.97$ trong các mẫu on-atom của các mô hình
+  $500$ ảnh; lượng giảm thấp hơn tích phân một lượng trung vị $0.02$ tới $0.04$.
+\item Độ co theo hướng xấu nhất (giá trị riêng lớn nhất $\lambda_{\max}$ của Jacobian đối xứng hóa
+  của bộ khử nhiễu) không tách hai nhóm ở cuối (AUC $0.47$--$0.52$ với $\sigma\le0.023$). Cái quan
+  trọng là độ co \emph{về phía ảnh được chọn}, không phải theo hướng xấu nhất.
+\end{itemize}
+
+\paragraph{Tham số hóa cho ta gì: trường ``rỗng''.} Bài giải thích vì sao $\varrho\to1$ ở các mức
+cuối trên mẫu off-atom là điều tất yếu. Bộ khử nhiễu nào nhất quán ở nhiễu nhỏ, $D(x;\sigma)\to x$,
+đều có sai số tương đối $|x-m^\star|/|x-a|\to1$ tại một trạng thái cách ảnh của nó một khoảng bị chặn
+(dưới), và tham số hóa EDM làm mọi mạng nhất quán theo nghĩa đó. Trường rỗng $c_{\rm skip}x$
+($F_\theta=0$) có trung vị sai số tương đối $0.64$, $0.94$, $0.99$ tại $\sigma=0.585$, $0.14$, $0.023$
+trên mô hình $500$ ảnh thứ nhất. Trên mẫu off-atom của hai mô hình $500$ ảnh, $\varrho$ của mạng ở đúng
+mức rỗng từ $\sigma\approx1$ trở xuống ($0.61$ so với $0.61$ tại $\sigma=0.585$ trên mô hình thứ nhất).
+Trên mẫu on-atom nó ở dưới mức rỗng rất xa tới $\sigma\approx0.02$ ($0.04$, $0.19$ và $0.73$ ở ba mức
+trên). Kết luận của bài: cái tách bản sao khỏi mẫu mới là \emph{mạng ở dưới mức rỗng bao xa} khi
+$\sigma\in[0.02,0.6]$.
+
+\begin{addednote}[: vì sao bộ khử nhiễu nhất quán có $\varrho\to1$]
+Nếu $D(x;\sigma)\approx x$ thì $e=|D-m^\star|\approx|x-m^\star|$. Ở nhiễu nhỏ, $m^\star\approx a$ (ảnh
+gần nhất) nên $e\approx|x-a|=n$, tức $\varrho\approx1$, \emph{bất kể} mạng có học gì. Theo
+Định lý~\ref{ch08:thm-relerr}(d), $\varrho\equiv1$ nghĩa là không còn co: quỹ đạo ``đóng băng'' ở
+khoảng cách hiện tại. Vì vậy thông tin nằm ở độ co tích lũy \emph{trước} khi $\varrho$ bị đẩy về $1$.
+\end{addednote}
+
+\paragraph{Chứng nhận cho sampler.} Bài dùng Mệnh đề~\ref{ch08:prop-heun}(b),(c) như một ``chứng nhận''
+co dọc sampler, với $\gamma=0$, $\varrho_k$ là giá trị lớn hơn trong hai sai số tương đối tại $x_k$ và
+tại $\tilde x_k$, và $\zeta$ lấy từ hậu nghiệm chính xác. Sai số tương đối tại điểm dự báo là giá trị
+lớn hơn ở mọi bước và mọi mẫu on-atom, và gần với sai số tương đối ở mức kế tiếp $\sigma_{k+1}$; $\zeta/n$
+bằng $0$ tới độ chính xác máy ở các bước này, vì các ảnh của tập con cách xa nhau.
+
+\begin{table}[h]
+\centering\small
+\caption{Cận Heun trên mô hình con, trung vị on-atom (chép từ bảng \lbl{tab:edm-heun} của bài): hệ số
+$n_{k+1}/n_k$ (``factor''), cận $(c_kn_k+b_k)/n_k$, và hệ số của mô hình công khai. Không bước nào
+của $1500$ quỹ đạo (cả hai mô hình) vi phạm cận.}
+\label{ch08:tab-heun}
+\begin{tabular}{@{}rrrrrrrrrr@{}}
+\toprule
+bước & $\sigma_k$ & $r_k$ & $\varrho_{\rm crit}$ & $\varrho$ tại $x_k$ & $\varrho$ tại $\tilde x_k$ & $c_k<1$ & factor & bound & public\\
+\midrule
+10 & 1.09 & 0.538 & 1 & 0.024 & 0.042 & $100\%$ & 0.540 & 0.549 & 0.600\\
+11 & 0.585 & 0.506 & 1 & 0.043 & 0.085 & $100\%$ & 0.512 & 0.530 & 0.680\\
+12 & 0.296 & 0.471 & 0.924 & 0.086 & 0.182 & $100\%$ & 0.485 & 0.535 & 0.829\\
+13 & 0.140 & 0.430 & 0.825 & 0.185 & 0.397 & $99.7\%$ & 0.482 & 0.640 & 0.946\\
+14 & 0.060 & 0.383 & 0.720 & 0.400 & 0.730 & $47\%$ & 0.581 & 1.011 & 0.989\\
+15 & 0.023 & 0.328 & 0.608 & 0.725 & 0.937 & $0\%$ & 0.807 & 1.575 & 0.998\\
+16 & 0.0075 & 0.266 & 0.487 & 0.929 & 0.990 & $0\%$ & 0.953 & 2.265 & 1.000\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Đọc bảng theo bài: vì $\varrho$ đo dọc quỹ đạo, cận đúng theo cách xây dựng, nên ``không vi phạm'' chỉ
+kiểm tra cài đặt, không kiểm tra mô hình. Cái đo đạc thêm vào là \emph{chỗ nào chứng nhận có ích}: nó
+chứng nhận co cho ít nhất $99.7\%$ mẫu on-atom ở mọi bước tới $\sigma=0.14$, và cho không mẫu nào ở hai
+bước Heun cuối, nơi $\varrho$ tại điểm dự báo vượt $\varrho_{\rm crit}$. Trong lịch $18$ bước, $r_k$
+xuống dưới $1/2$ ở năm bước Heun cuối, tới $0.27$. Vì mọi $r_k\ge1/2$ cho $c_k<1$ với mọi $\varrho<1$,
+dùng nhiều bước hơn sẽ làm chứng nhận đúng; câu hỏi thực nghiệm là kết quả có đổi không.
+
+\begin{table}[h]
+\centering\small
+\caption{Số bước Heun, cùng các latent (chép từ bảng \lbl{tab:edm-steps} của bài). ``Chứng nhận'':
+mẫu on-atom của mô hình con có $c_k<1$ ở mọi bước. Cột cuối: mô hình con / mô hình công khai.}
+\label{ch08:tab-steps}
+\begin{tabular}{@{}rrrrrr@{}}
+\toprule
+số bước & $\min_kr_k$ & off-atom & chứng nhận mọi bước & vi phạm & cùng ảnh với $18$ bước\\
+\midrule
+18 & 0.266 & $4.1\%$ & $0\%$ & 0 & --\\
+36 & 0.509 & $4.0\%$ & $99.5\%$ & 0 & $99.4\%$ / $94.8\%$\\
+64 & 0.682 & $3.9\%$ & $99.5\%$ & 0 & $99.3\%$ / $94.4\%$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Với $36$ và $64$ bước, chứng nhận đúng ở mọi bước cho $99.5\%$ mẫu on-atom, trong khi tỉ lệ off-atom
+($4.1$, $4.0$, $3.9\%$) và ảnh đạt tới ($99.4$ và $99.3\%$ giống với $18$ bước) không đổi. Kết luận của
+bài: thất bại ở $18$ bước là \emph{sự lỏng của cận}, không phải của sampler. Trên mô hình $2000$ ảnh và
+mô hình $500$ ảnh thứ hai, chứng nhận phủ mọi mẫu on-atom tới $\sigma=0.30$. (Giá trị $\min_kr_k$ của
+lịch $36$ và $64$ bước, $0.509$ và $0.682$, khớp với tính toán từ công thức lịch EDM ở trên.)
+
+\paragraph{Không phải bộ phát hiện tốt hơn.} Bài kết luận một cách thận trọng: cả sai số tuyệt đối
+$e_t$ lẫn độ co muộn đều không phát hiện bản sao tốt hơn \emph{khoảng cách từ đầu ra của bộ khử nhiễu
+tới ảnh huấn luyện gần nhất} của nó; tỉ số xuyên tâm chỉ tốt hơn ở các mức nhiễu cao nhất, nơi cả hai
+đều yếu. Trên mô hình $2000$ ảnh tại $\sigma=0.585$, khoảng cách đó có AUC $0.990$ (khoảng
+$[0.986,0.994]$), cao hơn độ co muộn ($0.983$) một lượng trong khoảng $[0.004,0.010]$. Bài đọc
+Định lý~\ref{ch08:thm-relerr} như \emph{mô tả cách hạ cánh xảy ra}, không như một phép thử ghi nhớ.
+
+% ---------------------------------------------------------------------
+\subsection{Chuyển giao đo được (Measured transfer)}
+\label{ch08:sec-transfer}
+
+Các định lý của chương~\ref{ch:07} và chương này đều có điều kiện: chúng không suy ra sai số dọc quỹ
+đạo từ hàm mất mát huấn luyện. Phụ lục \lbl{app:measured-transfer} của bài đo trực tiếp sai số đó.
+
+\paragraph{Chuyển giao rủi ro trên EXP-1.} Bài so sánh sai số $\Delta$ của trường học được với ``thầy''
+nhãn cứng $f(x,t)=(a-x)/\eps_t$ (Định lý \lbl{thm:risktransfer} của bài) ở hai nơi: dưới luật của thầy,
+$r(t)=\E|\Delta(Y_t,t)|^2$ (đây là sai số mà hàm mất mát đo), và dọc quỹ đạo học được từ cùng các
+nguồn, $m(t)=\E|\Delta(Z_t,t)|^2$ (đây là sai số mà sampler gặp). Tỉ số $K=m/r$ lấy trung vị trên các
+điều kiện, rồi trung bình và độ lệch chuẩn trên $5$ seed; $1000$ nguồn cho mỗi điều kiện trong $20$
+điều kiện huấn luyện. Tại $h=0$ và $2\times10^5$ bước:
+\begin{center}\small
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+$\eps$ & $0.5$ & $0.1$ & $10^{-2}$ & $10^{-3}$ & $10^{-4}$\\
+\midrule
+$K$ & $1.46\pm0.29$ & $127\pm40$ & $(3.1\pm2.9)\times10^3$ & $(2.1\pm2.3)\times10^5$ & $(2.0\pm2.2)\times10^7$\\
+\bottomrule
+\end{tabular}
+\end{center}
+Sai số mà hàm mất mát đo nhỏ hơn sai số mà sampler gặp gần $t=1$ nhiều bậc độ lớn, tăng như
+$\eps^{-2}$ trên hai thập phân cuối (số mũ cục bộ $1.8$ và $2.0$). Chứng nhận thu được
+$B_T=0.637\pm0.31$ tại $1-T=10^{-3}$ bằng căn trung bình bình phương khoảng cách tới nguyên tử,
+$0.637\pm0.31$, và tới đường đi của thầy, $0.636\pm0.31$; còn cùng biểu thức với $K\equiv1$, xây
+chỉ từ sai số dưới luật huấn luyện, là $0.0065\pm0.0008$ và không chặn được cái nào. Bài nhấn mạnh:
+sự trùng khớp này là đồng nhất thức của định lý (như đã nhận xét sau Định lý \lbl{thm:transfer}(a)),
+không phải một dự đoán độc lập; cái mà phép đo thêm vào là $r$ và $m$ khác nhau một thừa số $K$.
+
+\begin{addednote}[: vì sao $K\sim\eps^{-2}$ là tự nhiên]
+Nếu quỹ đạo học được dừng ở khoảng cách $\approx z\ne0$ so với nguyên tử, thì
+$\eps\Delta(Z_t,t)=\eps v_\theta+Z_t-a\to z-a$ (như bài nhận xét sau Định lý \lbl{thm:transfer}), nên
+$|\Delta(Z_t,t)|^2\approx|z-a|^2/\eps^2$: $m(t)$ tăng như $\eps^{-2}$. Còn $r(t)$, sai số dưới luật
+huấn luyện, được hàm mất mát giữ nhỏ. Do đó tỉ số $K=m/r$ tăng cỡ $\eps^{-2}$, phù hợp với số mũ cục
+bộ $1.8$ và $2.0$ mà bài đo. (Lập luận heuristic, không kiểm số.)
+\end{addednote}
+
+\paragraph{Mẫu off-atom trên CIFAR-10.} Bài tích phân lại các checkpoint $60000$ vòng lặp của các mạng
+huấn luyện lại (ba seed, $48$ điều kiện, $16$ nguồn chung) và trường chính xác cùng độ rộng nhãn, và
+đếm là off-atom những mẫu có khoảng cách tới ảnh huấn luyện gần nhất ít nhất bằng $1/3$ khoảng cách tới
+ảnh gần thứ hai. Làm mịn bộ tích phân và mức cắt chỉ hạ tỉ lệ off-atom của mạng một chút: từ
+$0.173\pm0.029$, $0.246\pm0.040$, $0.298\pm0.058$ tại $h=4,5,6$ (Euler, $50$ bước, $1-T=10^{-3}$) xuống
+$0.158\pm0.031$, $0.212\pm0.036$, $0.254\pm0.047$ (RK4, $1-T=10^{-4}$); trường chính xác không có mẫu
+off-atom nào ở cả hai mức cắt, và các mạng $h=0$ cũng không. Đo với toàn bộ $50000$ ảnh CIFAR-10 thay vì
+$2000$ ảnh dùng, các tỉ lệ hơi lớn hơn, nên các mẫu off-atom không gần ảnh nào khác của tập dữ liệu.
+Bài thận trọng: hai mức làm mịn không xác lập hội tụ, nên các tỉ lệ có thể gộp hiệu ứng của trường
+học được, của cắt cụt và của rời rạc hóa. Bài nêu hai giải thích có sẵn trong tài liệu (mạng tích chập
+với trường tiếp nhận hữu hạn hành xử như bộ khử nhiễu tối ưu cục bộ ghép các mảnh ảnh, cho ra ``khảm
+mảnh''; và việc U-Net chuẩn hóa đặc trưng nên có thể không có hằng số Lipschitz toàn cục khả tích),
+nhưng không kiểm giải thích khảm mảnh; cơ chế vẫn để mở.
+
+\paragraph{Sai số có nhân tỉ lệ của các mẫu off-atom.} Bài huấn luyện lại các mạng này ở $h=4$, $h=6$
+(ba seed mỗi loại) và $h=0$ (một seed), và ghi lại, dọc mỗi quỹ đạo RK4 học được từ cùng $48\times16$
+nguồn, sai số có nhân tỉ lệ $\eps_t|\Delta(Z_t,t)|=|\hat m-m^*|$ so với trường chính xác, cùng sai số
+của mạng dọc quỹ đạo \emph{chính xác} từ cùng nguồn. Các kết quả chính:
+\begin{itemize}[leftmargin=1.5em]
+\item Dọc quỹ đạo chính xác, sai số có nhân tỉ lệ cuối cùng của mạng nhiều nhất $0.006$: nơi trường
+  chính xác kết thúc, mạng khớp với nó.
+\item Dọc quỹ đạo học được, sai số cuối cùng có trung vị $6.2$--$7.1$ cho off-atom và $2.5$--$2.9$ cho
+  on-atom (AUC $0.985$ tại $h=4$, $0.977$ tại $h=6$), và trung vị $1.08$ tại $h=0$. Nhưng các giá trị
+  cuối này là ghi sổ: tại mức cắt, $m^*$ là ảnh huấn luyện gần nhất và $\hat m$ là điểm cuối, nên sai
+  số cuối bằng khoảng cách $d_1$ tới ảnh gần nhất (sai khác dưới $0.2\%$ cho mọi mẫu).
+\item Quan sát có thông tin là sự tách biệt xuất hiện \emph{sớm}: tại $t\approx0.63$ trung vị đã là
+  $7.2$--$8.0$ so với $2.2$--$3.0$; gộp các seed, AUC là $0.970$ $[0.961,0.978]$ tại $h=4$ và $0.951$
+  $[0.942,0.959]$ tại $h=6$ từ $t\approx0.53$, và nằm giữa $0.977$ và $0.990$ từ $t\approx0.71$. Từ
+  $t\approx0.86$ cả hai trung vị gần như hằng, trong khi sai số của mạng dọc quỹ đạo chính xác giảm về
+  $0.006$. Vậy giới hạn trong Định lý \lbl{thm:transfer}(a) đạt sớm, và cái đánh dấu một điểm cuối
+  off-atom là sai số mà mạng mang suốt nửa sau quá trình lấy mẫu.
+\item Cùng mạng đánh giá dọc quỹ đạo chính xác hầu như không tách hai nhóm: từ $t\approx0.71$, AUC
+  $0.49$--$0.52$ tại $h=4$ (mọi khoảng chứa $0.5$) và $0.53$--$0.58$ tại $h=6$ (mọi khoảng trên $0.5$).
+  Sớm hơn, khi hai quỹ đạo từ một nguồn còn gần nhau, sai số tách nhóm trên cả hai đường ($0.77$ và
+  $0.61$ tại $t\approx0.22$ trên đường chính xác, $0.76$ và $0.59$ trên đường học được). Do đó sai số
+  đánh dấu mẫu off-atom ở cuối \emph{không} phải sai số mạng mắc trên đường chính xác; nó nảy sinh dọc
+  quỹ đạo của chính mẫu đó, trong những vùng mà trường chính xác không đi qua từ nguồn ấy.
+\item Như một quy tắc trên điểm cuối (tức quy tắc trên $d_1$), ngưỡng sai số cuối $>4$ bắt được
+  $94\%$ và $95\%$ mẫu off-atom tại $h=4$ và $h=6$, và $7\%$, $12\%$ mẫu on-atom. Trong các mẫu
+  on-atom, trường học được và trường chính xác trả về cùng ảnh huấn luyện cho mọi mẫu tại $h=0$, nhưng
+  chỉ $55$--$67\%$ tại $h=4$ và $23$--$28\%$ tại $h=6$.
+\end{itemize}
+Bài lưu ý: ở độ rộng dương, Định lý \lbl{thm:transfer}(b) chỉ là cục bộ, nên đây là một kiểm tra nhất
+quán của cách quy kết, không phải chứng minh của nó.
+
+\begin{exercise}
+Giải thích vì sao tại mức cắt cuối, ``sai số có nhân tỉ lệ cuối'' $|\hat m-m^*|$ trùng với khoảng
+cách $d_1$ từ điểm cuối tới ảnh huấn luyện gần nhất. Vì sao điều đó làm AUC của sai số cuối trở thành
+``ghi sổ'' đối với tiêu chí off-atom?
+
+\emph{Gợi ý:} bài nói: tại mức cắt, $m^*$ là ảnh huấn luyện gần nhất (hậu nghiệm đã tập trung) và
+$\hat m$ là điểm cuối. Tiêu chí off-atom là $d_1/d_2\ge1/3$.
+\end{exercise}
+
+\begin{exercise}
+Dựa vào bảng~\ref{ch08:tab-rho}, ước lượng thô độ co muộn $C=\int_{0.002}^{0.585}(1-\varrho)\,d\log(1/\sigma)$
+của một mẫu ``điển hình'' on-atom và off-atom của mô hình $500$ ảnh bằng quy tắc hình thang trên bốn
+mức $0.585,0.140,0.023,0.002$. So sánh với trung vị $2.55$ và $0.29$ mà bài báo cáo. Vì sao ước lượng
+từ trung vị theo từng mức không nhất thiết bằng trung vị của $C$?
+
+\emph{Gợi ý:} các khoảng $\log(1/\sigma)$ là $1.430$, $1.806$, $2.442$; ước lượng thô cho khoảng $2.6$
+(on-atom) và $0.35$ (off-atom). Bài dùng mọi mức của sampler trong cửa sổ, và trung vị không giao hoán
+với tích phân.
+\end{exercise}

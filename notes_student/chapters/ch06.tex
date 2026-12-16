@@ -1,0 +1,1458 @@
+% Chương 6: Bài A (6): bằng chứng số.
+% Nguồn: paper_theory/main.tex, mục "Numerical evidence" (sec:intervention-tests, app:moved-experiments)
+% và phụ lục "Numerical protocols" (app:expdetails).
+\providecommand{\chSXasinh}{\operatorname{asinh}}
+\providecommand{\chSXfail}{\textup{RTF}}
+
+\section{Bài A (6): bằng chứng số}\label{ch:06}
+
+Các chương trước đã chứng minh, cho \emph{trường chính xác} (exact field, tức nghiệm tối ưu đóng của
+flow matching có điều kiện trên tập train hữu hạn), những khẳng định dạng ``can thiệp này giữ điểm
+cuối trên nguyên tử train'' hoặc ``can thiệp này tạo ra một lưu vực trộn (blend) có xác suất
+dương''. Chương này trình bày phần \emph{số} của bài A. Phần này trả lời hai loại câu hỏi rất khác
+nhau, và điều quan trọng nhất cần nhớ khi đọc là không lẫn hai loại:
+
+\begin{enumerate}[label=(\Roman*),leftmargin=2.2em]
+\item \textbf{Tính trên trường chính xác.} Ta tích phân đúng ODE mà định lý nói tới. Đây là các
+  phép tính thời gian hữu hạn, \emph{không phải chứng minh}; chúng chỉ kiểm tra rằng ở những chỗ có
+  thể kiểm tra, con số khớp với định lý. Một số con số được \emph{chứng nhận} (certified) bằng số học
+  khoảng (interval arithmetic); phần lớn thì không.
+\item \textbf{Mạng đã huấn luyện.} Định lý nói về trường chính xác; một mạng nơ-ron học bằng flow
+  matching thì khác trường chính xác. Mệnh đề \texttt{prop:regular} của bài (các chương trước) đã chỉ
+  ra rằng một trường học được đủ ``trơn'' thì \emph{không có} nguyên tử trong luật điểm cuối. Vậy câu
+  hỏi mở là: mạng thật có bám theo các ``tham chiếu'' mà định lý cung cấp không? Có tái tạo lưu vực
+  trộn không?
+\end{enumerate}
+
+Nguồn trong bài: mục ``Numerical evidence'' và phụ lục ``Numerical protocols''
+\paperref{A, sec:\allowbreak intervention-\allowbreak tests; app:\allowbreak expdetails}. Bài mở mục số bằng câu tóm tắt sau, mà ta sẽ lần lượt giải nén:
+
+\begin{quote}\itshape
+Các phép tính trường chính xác là đánh giá thời gian hữu hạn, không phải chứng minh, và khớp với
+các định lý ở mọi chỗ chúng có thể kiểm tra; mạng đã huấn luyện chỉ bám theo tham chiếu nhiễu nhãn
+trên một bài toán nhỏ, và chỉ tái tạo lưu vực trộn trong nhiều hơn một seed khi được cho biết điểm
+hòa (tie) ở đâu, và ngay cả khi đó cũng không phải trong mọi seed.
+\end{quote}
+
+\begin{table}[htb]
+\centering\small
+\caption{Bản đồ các thí nghiệm của chương. Cột ``loại'': (I) trường chính xác, (II) mạng đã huấn
+luyện.}
+\label{ch06:tab-map}
+\begin{tabular}{@{}p{0.06\linewidth}p{0.36\linewidth}p{0.08\linewidth}p{0.42\linewidth}@{}}
+\toprule
+Mục & Thí nghiệm & Loại & Kiểm tra điều gì\\
+\midrule
+\ref{ch06:sec-kernel} & Nhiễu nhãn: tuyến tính--Gauss $d=2$ và CIFAR-10 & II & mạng có theo $\tr\Covh$ của \texttt{thm:endpoint} không; mẫu rời tập train nằm đâu\\
+\ref{ch06:sec-stress} & Stress test, đối chứng dương & I & nhất quán với các định lý loại trừ blend; giới hạn của RK4 bước cố định\\
+\ref{ch06:sec-line} & Trung bình nhãn có dẫn hướng trên đường thẳng & I & ngưỡng $w_c$, luật tuyến tính gần ngưỡng, độ bền nhiễu loạn\\
+\ref{ch06:sec-spectral} & Tiêu chí phổ: tam giác, simplex, chữ nhật, hộp & I & sink/source/saddle; chặn dưới được chứng nhận\\
+\ref{ch06:sec-signed} & Tổ hợp có dấu, negative prompt & I & quy tắc dấu của \texttt{prop:twoatom}\\
+\ref{ch06:sec-cifar} & Trung bình nhãn có dẫn hướng trên cặp ảnh CIFAR-10 & I & blend trong chiều cao; chặn hậu nghiệm sau ``handoff''\\
+\ref{ch06:sec-learned} & Mạng học trung bình nhãn có dẫn hướng & II & mạng có tái tạo lưu vực trộn không\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Quy ước về $\pm$.} \paperref{A, đầu app:expdetails} Mọi ``$\pm$'' qua các seed trong
+bài là \emph{độ lệch chuẩn quần thể} (population standard deviation, mẫu số $n$); với $n=5$ thì độ
+lệch chuẩn mẫu (mẫu số $n-1$) lớn hơn $\sqrt{5/4}\approx1.12$ lần. Ngoại lệ duy nhất được bài nói
+rõ: các tỉ lệ thất bại ratio test trên CIFAR-10 (Mục~\ref{ch06:sec-kernel}) được báo với độ lệch
+chuẩn mẫu qua ba seed.
+
+% ======================================================================
+\subsection{Hộp công cụ đo lường và thống kê}
+\label{ch06:sec-tools}
+
+Mục này gom các khái niệm thống kê và tính toán mà các mục sau dùng. Sinh viên đã quen xác suất
+nhưng có thể chưa gặp cách chúng được dùng trong thực nghiệm học máy. Phần lớn mục này là giải thích
+nền, không phải nội dung riêng của bài; các công thức chuẩn được nhắc lại để đọc bảng cho đúng.
+
+\subsubsection{Độ lệch chuẩn, sai số chuẩn và khoảng tin cậy cho một tỉ lệ}
+
+Giả sử ta có $n$ quan sát độc lập $X_1,\dots,X_n\in\{0,1\}$ (ví dụ: ``nguồn Gauss thứ $j$ có kết
+thúc gần trung điểm không''), $\Prob(X_j=1)=p$. Ước lượng tự nhiên là $\hat p=k/n$ với
+$k=\sum_jX_j$. Khi đó $\Var\hat p=p(1-p)/n$, và \emph{sai số chuẩn nhị thức} (binomial standard
+error) là $\sqrt{\hat p(1-\hat p)/n}\le\frac1{2\sqrt n}$. Với $n=2048$ thì
+$\frac1{2\sqrt{2048}}\approx0.011$: đây chính là con số ``sai số chuẩn nhị thức không quá $0.011$''
+mà bài ghi dưới các bảng mạng học.
+
+\begin{definition}[Khoảng tin cậy]
+Một \emph{khoảng tin cậy $95\%$} (confidence interval) cho tham số $p$ là một khoảng ngẫu nhiên
+$[L(X),U(X)]$, tính từ dữ liệu, sao cho $\Prob_p(L\le p\le U)\ge0.95$ (đúng hoặc xấp xỉ) với mọi $p$.
+Xác suất nói về \emph{thủ tục}, không phải về một khoảng cụ thể đã tính ra.
+\end{definition}
+
+\begin{itemize}[leftmargin=1.5em]
+\item \textbf{Khoảng Wilson} (Wilson score interval). Thay vì $\hat p\pm1.96\sqrt{\hat p(1-\hat p)/n}$
+  (khoảng Wald, rất tệ khi $\hat p$ gần $0$ hay $1$), ta giải bất phương trình
+  $|\hat p-p|\le z\sqrt{p(1-p)/n}$ theo $p$, $z=1.96$. Đây là bất phương trình bậc hai theo $p$,
+  nghiệm là
+  \[
+  \frac{\hat p+\frac{z^2}{2n}}{1+\frac{z^2}n}\ \pm\ \frac{z}{1+\frac{z^2}n}\sqrt{\frac{\hat p(1-\hat p)}n+\frac{z^2}{4n^2}} .
+  \]
+\item \textbf{Khoảng Clopper--Pearson} (``chính xác''): dùng trực tiếp phân phối nhị thức. Với $k$
+  thành công trong $n$ lần, cận trên $95\%$ hai phía là phân vị $0.975$ của phân phối
+  $\mathrm{Beta}(k+1,n-k)$, cận dưới là phân vị $0.025$ của $\mathrm{Beta}(k,n-k+1)$. Bài dùng nó
+  khi $k=0$ hoặc $1$ trong $65\,536$ nguồn (Mục~\ref{ch06:sec-spectral}).
+\item \textbf{Khoảng bootstrap}: lấy mẫu lại (có hoàn lại) các đơn vị quan sát, tính lại thống kê
+  nhiều lần, lấy phân vị $2.5\%$ và $97.5\%$. Bài dùng cho trung vị qua $48$ điều kiện
+  (Bảng~\ref{ch06:tab-cifar-kernel}).
+\item \textbf{Khoảng $t$}: với $n$ giá trị (ví dụ ba hệ số góc từ ba lần train lại), khoảng
+  $\bar x\pm t_{0.975,n-1}\,s/\sqrt n$, $s$ là độ lệch chuẩn mẫu. Với $n=3$, $t_{0.975,2}\approx4.30$,
+  nên khoảng rất rộng.
+\end{itemize}
+
+\begin{addednote}[: kiểm tra hai khoảng tin cậy trong bài]
+\emph{Wilson.} Bài báo $0.715$ (khoảng Wilson $95\%$ $[0.668,0.757]$) trong số $389$ mẫu thất bại
+ratio test là bản sao SSCD. $0.715\cdot389\approx278$; với $k=278$, $n=389$ công thức trên cho
+$[0.6678,0.7573]$, làm tròn ra đúng $[0.668,0.757]$. Tương tự $468/622$ cho $[0.717,0.785]$, khớp với
+bài. (Đã kiểm bằng Python; $k$ là do người soạn suy ra từ tỉ lệ, bài chỉ báo tỉ lệ.)
+
+\emph{Khoảng $t$.} Ba hệ số góc ở $h=4$ là $0.34,0.32,0.43$: trung bình $0.363$, độ lệch chuẩn mẫu
+$0.0586$, nửa độ rộng $4.303\cdot0.0586/\sqrt3\approx0.146$, cho $[0.218,0.509]$; bài ghi
+$0.36\,[0.22,0.51]$. (Đã kiểm bằng Python.)
+\end{addednote}
+
+\paragraph{Cảnh báo về tính độc lập.} Mọi khoảng trên giả sử các quan sát độc lập. Bài nhắc lại
+nhiều lần rằng giả thiết này có thể sai: các mẫu của cùng một mạng dùng chung nguồn và điều kiện, nên
+khoảng Wilson ``có thể quá hẹp''; vì thế bài luôn báo thêm \emph{khoảng theo seed} (by-seed range),
+tức giá trị nhỏ nhất và lớn nhất qua các mạng train độc lập. Tương tự, ở Bảng~\ref{ch06:tab-learned-avg}
+bài nói rõ các giá trị là ``mô tả, không phải kiểm định giả thuyết'' vì điều kiện và mẫu lồng trong
+seed.
+
+\subsubsection{Hồi quy và hệ số góc log--log}
+
+Để hỏi ``phương sai sinh ra có tỉ lệ với phương sai tham chiếu không'', bài hồi quy bình phương tối
+thiểu thông thường (OLS) $\log(\text{vết sinh ra})$ theo $\log(\text{vết tham chiếu})$ qua $48$ điều
+kiện. Nếu sinh ra $=c\cdot$ tham chiếu thì hệ số góc bằng $1$; trường chính xác cho đúng $1$. $R^2$
+là tỉ lệ phương sai được giải thích. Sai số chuẩn \emph{HC3} là sai số chuẩn ``bền với phương sai
+phần dư không đều'' (heteroscedasticity-consistent, biến thể 3 của MacKinnon--White): thay vì giả sử
+mọi phần dư cùng phương sai, nó ước lượng ma trận hiệp phương sai của hệ số bằng
+$(X^\top X)^{-1}X^\top\operatorname{diag}\bigl(e_i^2/(1-h_{ii})^2\bigr)X(X^\top X)^{-1}$, $h_{ii}$ là
+đòn bẩy (leverage) của điểm $i$. ``Số thập kỷ'' (decades) là $\log_{10}(\max/\min)$ của tham chiếu
+qua các điều kiện: nếu tham chiếu chỉ trải $0.74$ thập kỷ thì hệ số góc gần như không xác định được.
+
+\subsubsection{Khoảng cách năng lượng}
+
+Để so hai luật xác suất $P,Q$ trên $\R^d$ từ mẫu, bài dùng \emph{khoảng cách năng lượng} (energy
+distance) $\mathcal E(P,Q)=2\E|X-Y|-\E|X-X'|-\E|Y-Y'|$, với $X,X'\sim P$, $Y,Y'\sim Q$ độc lập; nó
+bằng $0$ khi và chỉ khi $P=Q$. Thống kê V (V-statistic) thay mỗi kỳ vọng bằng trung bình trên mọi
+cặp mẫu, kể cả cặp trùng; nó lệch (biased) dương, và bài nói rõ là không trừ ``mức nền'' và không có
+ngưỡng tương đương, nên chỉ dùng để mô tả.
+
+\subsubsection{Tích phân ODE: cứng, bước cố định, và quy tắc dừng}
+
+Mọi điểm cuối của trường chính xác là nghiệm của ODE $\dot x=v(x,t)$ trên $[0,1)$. Trong thời gian
+log $\tau=-\log(1-t)$, $\eps=1-t=e^{-\tau}$, ODE có dạng $dx/d\tau=\bar m-x$, với $\bar m$ là tổ hợp
+các trung bình hậu nghiệm (posterior mean). Gần điểm hòa, độ dốc của trường có bậc
+$\beta=t/\eps^2$, tăng như $e^{2\tau}$: ODE rất \emph{cứng} (stiff).
+
+\begin{itemize}[leftmargin=1.5em]
+\item \textbf{RK4 bước cố định} ổn định với phương trình tuyến tính $\dot y=\lambda y$, $\lambda<0$,
+  chỉ khi $|\lambda|\Delta\tau\lesssim2.8$. Khi một điểm hòa \emph{hút} (attracting) với độ hút cỡ
+  $\beta|F'|$, bước cố định sẽ vượt ngưỡng ổn định và \emph{đẩy văng} quỹ đạo khỏi điểm hòa. Bài
+  dùng điều này để giải thích vì sao stress test bước cố định không thấy được điểm hòa hút.
+\item \textbf{Radau} (ẩn, cho bài toán cứng), \textbf{ROS2} (Rosenbrock, nửa ẩn, thích nghi),
+  \textbf{Bogacki--Shampine} (Runge--Kutta nhúng bậc 3(2), thích nghi), \textbf{DOP853} (Runge--Kutta
+  bậc 8, thích nghi): các bộ giải chuẩn; ``thích nghi'' nghĩa là bước được chọn để sai số cục bộ ước
+  lượng dưới dung sai tương đối/tuyệt đối cho trước.
+\item \textbf{Quy tắc dừng lấy từ chứng minh.} Thay vì tích phân tới $t=1$ (không làm được), bài
+  dừng khi quỹ đạo vào một tập \emph{bất biến tiến} (forward invariant) mà chứng minh đã chỉ ra là
+  chắc chắn dẫn tới một giới hạn cụ thể. Khi đó nhãn của nguồn là đúng (với điều kiện các phép tính
+  dấu phẩy động trước đó đúng).
+\item \textbf{Proxy thời gian hữu hạn.} Ngược lại, ``$|\xi|<5$ tại thời gian nhanh $\tilde\tau=10^4$''
+  không có chứng minh bất biến: một nguồn được đếm vẫn có thể rời đi sau đó.
+\end{itemize}
+
+\subsubsection{Số học khoảng và ``chứng nhận''}
+
+Một phép tính dấu phẩy động cho một số gần đúng mà không có cận sai số. \emph{Số học khoảng}
+(interval arithmetic) thay mỗi số thực $x$ bằng một khoảng $[\underline x,\overline x]$ chắc chắn chứa
+nó, và mỗi phép toán bằng phép toán trên khoảng, \emph{làm tròn ra ngoài} (outward rounding): cận
+dưới làm tròn xuống, cận trên làm tròn lên. Ví dụ $[a,b]+[c,d]=[a+c,b+d]$,
+$[a,b]\cdot[c,d]=[\min,\max]$ của bốn tích. Kết quả cuối là một khoảng \emph{chắc chắn} chứa giá trị
+đúng. Nếu khoảng đó nằm hẳn trong $(-\infty,0)$ thì ta đã \emph{chứng minh} giá trị đúng âm.
+
+Bài dùng thư viện \texttt{mpmath} (khoảng, làm tròn ra ngoài) để: (i) chứng nhận $\Gamma(0)\preceq-\lambda_t$
+bằng một phân tích Cholesky khoảng của $-(\Gamma(0)+\lambda_tI)$ (Cholesky thành công với mọi phần tử
+trong khoảng $\Rightarrow$ ma trận xác định dương); (ii) bao $\Gamma$ trên từng ô của một lưới phủ; (iii)
+tính hàm phân phối $\chi^2_d$. Những gì \emph{không} đi qua số học khoảng (ví dụ quỹ đạo của từng
+nguồn) thì bài gọi là ``đánh giá dấu phẩy động, không phải chứng nhận''.
+
+\subsubsection{Các tiêu chí sao chép và rò rỉ}
+
+Đối với ảnh, ``mẫu có phải bản sao của một ảnh train không'' không có một định nghĩa duy nhất. Bài
+cố định một định nghĩa cho mỗi thuật ngữ (Bảng~\ref{ch06:tab-criteria}) và nhấn mạnh: một tỉ lệ báo
+dưới một tiêu chí có ngưỡng chỉ đúng \emph{tại ngưỡng đó}.
+
+\begin{table}[htb]
+\centering\small
+\caption{Thuật ngữ sao chép và rò rỉ, chép theo Bảng \texttt{tab:criteria} của bài. Ba dòng đầu nói
+về trường chính xác; các dòng sau là phép kiểm có ngưỡng áp lên mẫu của mạng.}
+\label{ch06:tab-criteria}
+\begin{tabular}{@{}p{0.2\linewidth}p{0.74\linewidth}@{}}
+\toprule
+Thuật ngữ & Định nghĩa\\
+\midrule
+Bản sao, tỉ lệ bản sao (copy, copy share) & Đầu ra bằng đúng một mẫu train $a_i$; tỉ lệ bản sao là khối
+lượng của luật điểm cuối trên tập train. Với trường chính xác, nó tiến tới $1$ khi $t\to1$ dưới các
+can thiệp giữ luật điểm cuối trên tập train; nó bằng $0$ với trường học được chính quy
+(\texttt{prop:regular}).\\
+Rò rỉ (leak) & Bộ lấy mẫu trả về một bản ghi, một bản sao của nó, hoặc một điểm từ đó có thể khôi
+phục nó.\\
+Phơi nhiễm (exposure) & Xác suất $p_i^{(h)}(y)$ để một truy vấn tại $y$ trả về bản ghi $i$ dưới trường
+chính xác, và $1-(1-p_i^{(h)}(y))^M$ cho $M$ truy vấn độc lập; \emph{không} phải ``canary exposure''
+của Carlini và cộng sự (2019).\\
+Ratio test & Đạt nếu ảnh train gần nhất cách không quá $\tfrac13$ khoảng cách tới ảnh gần thứ hai,
+tính bằng pixel; Yoon và cộng sự (2023) gọi nó là phép kiểm ghi nhớ. Mẫu không đạt là một
+\emph{ratio-test failure} (ta viết tắt \chSXfail), và \emph{không nhất thiết là mới}.\\
+Trích xuất (extraction) & Tiêu chí của Carlini và cộng sự (2023, Mục 5.1): khoảng cách $\ell_2$ tới ảnh
+train gần nhất không quá $\delta\cdot0.5\cdot$ (khoảng cách trung bình tới $50$ ảnh gần nhất); $\delta$
+được hiệu chỉnh trên ảnh held-out.\\
+Bản sao SSCD & Cosine SSCD (Pizzi và cộng sự, 2022) tới ảnh train gần nhất lớn hơn $c$; $c=0.5$ và
+$c=0.608$ đánh dấu khoảng $5\%$ và $1\%$ ảnh held-out. Tỉ lệ bản sao SSCD tại $c$ là tỉ lệ mẫu vượt $c$.\\
+Thống kê trung bình cặp (pair-average) & Cosine SSCD tới trung bình pixel của cặp gần nhất lớn hơn $c$
+\emph{và} lớn hơn cosine tới từng ảnh của cặp.\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{intuition}[: ratio test trong một hình]
+Gọi $d_1\le d_2$ là khoảng cách (pixel) từ mẫu $x$ tới ảnh train gần nhất và gần thứ hai. Đạt ratio
+test nghĩa là $d_1\le d_2/3$: $x$ nằm ``rõ ràng'' trong vùng của một ảnh. Một điểm ở giữa hai ảnh
+($d_1\approx d_2$) không đạt. Nhưng một ảnh ở \emph{rất xa} mọi ảnh train cũng có $d_1\approx d_2$ và
+cũng không đạt; vì thế ``không đạt'' không có nghĩa là ``mới'' hay ``trộn''. Ta sẽ thấy ở
+Mục~\ref{ch06:sec-kernel} rằng gần như mọi ảnh test CIFAR-10 (không có trong tập train) đều không đạt.
+\begin{center}
+\begin{tikzpicture}[scale=0.9]
+\fill[exact] (0,0) circle (2pt) node[below]{$a_1$};
+\fill[exact] (4,0) circle (2pt) node[below]{$a_2$};
+\draw[dashed,gray] (0,0) circle (1);
+\node[gray,font=\scriptsize] at (0,1.25) {$d_1\le d_2/3$: đạt};
+\fill[net] (0.5,0.3) circle (2pt);
+\fill[blend] (2,0.2) circle (2pt) node[above]{\scriptsize trung điểm: không đạt};
+\fill[black] (2,2.2) circle (2pt) node[right]{\scriptsize ảnh xa mọi ảnh train: cũng không đạt};
+\end{tikzpicture}
+\end{center}
+\end{intuition}
+
+\paragraph{SSCD.} SSCD (Self-Supervised Copy Detection, Pizzi và cộng sự 2022) là một mạng nơ-ron đã
+huấn luyện, ánh xạ một ảnh thành một vector đặc trưng (descriptor) chuẩn hóa; hai ảnh là ``bản sao''
+nếu cosine giữa hai vector lớn. Nó được thiết kế để vẫn nhận ra bản sao khi ảnh bị cắt, đổi màu, làm
+mờ. Khoảng cách pixel có thể gọi một mẫu là ``mới'' trong khi một phép kiểm cảm nhận (perceptual)
+lại gọi là bản sao; đó là lý do bài kiểm lại bằng SSCD.
+
+\paragraph{Đối chứng không phải thành viên.} Trong tài liệu về quyền riêng tư, \emph{suy luận thành
+viên} (membership inference) hỏi: từ đầu ra của mô hình, có đoán được một bản ghi cho trước có trong
+tập train không? Một nguyên tắc cơ bản của cách đo này: mọi thống kê ``mẫu giống dữ liệu train'' phải
+được so với cùng thống kê đó trên dữ liệu \emph{không phải thành viên} (held-out, non-member). Nếu ảnh
+test, vốn không ở trong tập train, cũng ``trông như'' bản sao hay trung bình cặp với tỉ lệ tương tự,
+thì thống kê đó không nói gì về ghi nhớ. Bài A áp nguyên tắc này: các ngưỡng SSCD và $\delta$ của
+Carlini được \emph{hiệu chỉnh} trên $10\,000$ ảnh test CIFAR-10, và mọi thống kê được tính lại trên
+chính các ảnh test đó (``non-member controls''). Bài không chạy một tấn công suy luận thành viên.
+
+% ======================================================================
+\subsection{Tham chiếu nhiễu nhãn trong mạng đã huấn luyện}
+\label{ch06:sec-kernel}
+
+\paragraph{Câu hỏi.} Định lý \texttt{thm:endpoint} nói: với nhiễu nhãn băng thông $h$, luật điểm cuối
+của trường chính xác tại truy vấn $y$ là $\sum_ip_i^{(h)}(y)\delta_{a_i}$, trọng số
+$p_i^{(h)}(y)=K_h(y-y^i)/\sum_jK_h(y-y^j)$. Trung bình và hiệp phương sai của luật này,
+\[
+\bar x_h(y)=\sum_ip_i^{(h)}(y)\,a_i,\qquad
+\Covh(y)=\sum_ip_i^{(h)}(y)\bigl(a_i-\bar x_h(y)\bigr)\bigl(a_i-\bar x_h(y)\bigr)^\top,
+\]
+tính được từ tập train, \emph{không có tham số tự do}. Câu hỏi: một mạng train bằng flow matching
+với nhiễu nhãn có sinh mẫu với phương sai $\approx\tr\Covh(y)$ không?
+
+\begin{intuition}
+$\tr\Covh(y)$ là ``độ trải'' của một luật rời rạc trên các ảnh train. Nếu mạng bám theo trường chính
+xác thì phương sai mẫu của nó phải gần con số này. Nhưng bài nhấn mạnh một điều: \emph{khớp moment
+bậc hai của một luật nguyên tử không chứng tỏ mẫu nằm trên nguyên tử}. Một luật Gauss có cùng
+phương sai cũng khớp.
+\end{intuition}
+
+\subsubsection{Bài toán tuyến tính--Gauss trong $d=2$}
+
+\paragraph{Thiết lập} \paperref{A, app:kernel-protocol, ``Linear-Gaussian problem''}.
+\begin{enumerate}[leftmargin=1.5em]
+\item Tín hiệu $x\sim\N(0,I_2)$, đo $y=Ax+\eta$, $A$ là ma trận ngẫu nhiên $1\times2$,
+  $\eta\sim\N(0,0.1^2)$. Hậu nghiệm thật là Gauss với hiệp phương sai $\Sigmapost$.
+\item Mỗi seed rút $N=200$ cặp train. Một seed quyết định cả bài toán rút ra, khởi tạo mạng và thứ
+  tự dữ liệu. Năm seed.
+\item Mạng vận tốc: bốn lớp SiLU $128$ đơn vị, nhúng thời gian $64$ chiều; $2\times10^5$ bước Adam,
+  bước học $10^{-3}$, batch $256$; mỗi nhãn train bị nhiễu thêm $h\omega$, $h\in\{0.01,0.05,0.1,0.5\}$.
+\item Tại $20$ điều kiện train mỗi seed, rút $M=1000$ mẫu bằng $100$ bước RK4, so vết hiệp phương
+  sai của mẫu với $\tr\Covh$ tính từ tập train. Tỉ số được lấy trung bình qua điều kiện trong một
+  seed, rồi qua seed.
+\end{enumerate}
+
+\begin{table}[htb]
+\centering\small
+\caption{Nhiễu nhãn trên bài toán tuyến tính--Gauss (Bảng \texttt{tab:p7kernel} của bài): trung bình
+$\pm$ độ lệch chuẩn quần thể qua năm seed. $n_{\mathrm{eff}}=1/\sum_i(p_i^{(h)})^2$ là số nguyên tử hiệu
+dụng.}
+\label{ch06:tab-p7}
+\begin{tabular}{lcccccc}
+\toprule
+$h$ & $\tr\Covh$ & $\tr\Sigmapost$ & $\tr\Cov$ sinh ra & tỉ số với $\tr\Covh$ & tỉ số với $\tr\Sigmapost$ & $n_{\mathrm{eff}}$\\
+\midrule
+0.01 & 0.583 & 1.018 & $0.673\pm0.187$ & $1.308\pm0.376$ & 0.66 & 3.5\\
+0.05 & 0.921 & 1.018 & $0.926\pm0.169$ & $1.002\pm0.050$ & 0.91 & 13.6\\
+0.10 & 1.004 & 1.018 & $1.001\pm0.173$ & $0.994\pm0.039$ & 0.98 & 26.0\\
+0.50 & 1.281 & 1.018 & $1.294\pm0.166$ & $1.011\pm0.022$ & 1.27 & 101.5\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Cách đọc.} Cột quan trọng là ``tỉ số với $\tr\Covh$''. Với $h\ge0.05$ nó nằm giữa $0.994$
+và $1.011$, sai lệch nhỏ so với độ lệch chuẩn qua seed. Cột ``tỉ số với $\tr\Sigmapost$'' thì thay
+đổi từ $0.66$ tới $1.27$: mạng bám theo tham chiếu nhiễu nhãn, \emph{không} theo hậu nghiệm thật.
+Việc $\tr\Covh$ gần $\tr\Sigmapost$ quanh $h=0.1$ là một trùng hợp của bài toán này. Ở $h=0.01$,
+$n_{\mathrm{eff}}\approx3.5$: tham chiếu gần suy biến (gần như chỉ vài nguyên tử), tỉ số theo seed
+dao động từ $0.92$ tới $1.96$, và so sánh không kết luận được.
+
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[width=0.62\linewidth,height=4.6cm,xlabel={$h$},ylabel={tỉ số với $\tr\Covh$},
+  symbolic x coords={0.01,0.05,0.10,0.50},xtick=data,ymin=0.5,ymax=1.8,
+  title={\small Trung bình $\pm$ s.d.\ quần thể qua 5 seed (Bảng~\ref{ch06:tab-p7})}]
+\addplot[only marks,mark=*,color=net,error bars/.cd,y dir=both,y explicit]
+ coordinates {(0.01,1.308) +- (0,0.376) (0.05,1.002) +- (0,0.050) (0.10,0.994) +- (0,0.039) (0.50,1.011) +- (0,0.022)};
+\addplot[dashed,exact,domain=0:1] coordinates {(0.01,1) (0.50,1)};
+\end{axis}
+\end{tikzpicture}
+\end{center}
+
+\paragraph{Kết luận và giới hạn (như bài).} Trên bài toán nhỏ này, phương sai sinh ra bám theo
+$\tr\Covh$. Đây là khớp một moment bậc hai; nó không nhận dạng được luật học được.
+
+\subsubsection{CIFAR-10: inpainting với U-Net}
+
+\paragraph{Thiết lập} \paperref{A, app:kernel-protocol, ``CIFAR-10''}.
+\begin{enumerate}[leftmargin=1.5em]
+\item Một U-Net DDPM $35.75$M tham số, train $60\,000$ vòng lặp cho inpainting CIFAR-10: $N=2000$ ảnh
+  train trong $\R^{3072}$ ($32\times32\times3$), nhãn của một ảnh là \emph{nửa trên} của nó ($k=1536$),
+  băng thông nhiễu nhãn $h\in\{4,5,6\}$.
+\item Tại $48$ điều kiện train, rút $M=256$ mẫu, so vết hiệp phương sai với $\tr\Covh$.
+\item Hệ số góc = hệ số góc OLS của $\log$(vết sinh ra) theo $\log$(vết tham chiếu) qua $48$ điều kiện.
+  Trường chính xác cho đúng $1$.
+\item Lần chạy gốc dùng một lần rút $2000$ ảnh; sau đó mạng được train lại cùng cấu hình trên
+  \emph{ba} lần rút độc lập, lần đầu chính là lần rút của lần chạy gốc.
+\end{enumerate}
+
+\begin{table}[htb]
+\centering\small\setlength{\tabcolsep}{3.5pt}
+\caption{Nhiễu nhãn trên CIFAR-10, $48$ điều kiện, $M=256$ mẫu mỗi điều kiện (Bảng
+\texttt{tab:cifar-kernel}). Tỉ số trung vị: trung vị qua điều kiện của vết sinh ra chia $\tr\Covh$,
+khoảng bootstrap $95\%$. Hệ số góc: sai số chuẩn HC3 (giá trị OLS thường là $0.037$, $0.049$,
+$0.058$). Hai cột cuối: hệ số góc của mạng train lại trên ba lần rút, và trung bình với khoảng $t$
+$95\%$.}
+\label{ch06:tab-cifar-kernel}
+\begin{tabular}{cccccccc}
+\toprule
+& \multicolumn{5}{c}{lần chạy gốc, một lần rút} & \multicolumn{2}{c}{hệ số góc, ba lần rút}\\
+\cmidrule(lr){2-6}\cmidrule(l){7-8}
+$h$ & $n_{\mathrm{eff}}$ & tỉ số trung vị & hệ số góc (s.e.) & $R^2$ & thập kỷ & từng lần & TB [$95\%$]\\
+\midrule
+$4$ & $2.6$ & $5.30$\,[$2.24$, $7.45$] & $0.481$ $(0.039)$ & $0.785$ & $4.57$ & $0.34$, $0.32$, $0.43$ & $0.36$\,[$0.22$, $0.51$]\\
+$5$ & $16.4$ & $1.38$\,[$1.18$, $1.78$] & $0.349$ $(0.142)$ & $0.522$ & $2.16$ & $0.28$, $0.55$, $0.46$ & $0.43$\,[$0.09$, $0.77$]\\
+$6$ & $74.9$ & $1.15$\,[$1.08$, $1.18$] & $-0.156$ $(0.108)$ & $0.135$ & $0.74$ & $0.08$, $0.41$, $0.60$ & $0.36$\,[$-0.28$, $1.01$]\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Cách đọc.} Ở $h=4$ tham chiếu trải $4.57$ thập kỷ, nên hệ số góc đo được tốt: ba lần
+train lại cho $0.32$ tới $0.43$, xa giá trị $1$ của trường chính xác. Vậy \emph{ở quy mô ảnh, phương
+sai sinh ra không bám theo tham chiếu}. Ở $h=6$ tham chiếu chỉ trải $0.74$ thập kỷ, khoảng $t$ là
+$[-0.28,1.01]$: hệ số góc không xác định.
+
+\subsubsection{Mẫu không đạt ratio test, và vì sao đó là do mạng}
+
+\paragraph{Thiết lập.} Một lần train lại nữa (cùng cấu hình, $h=4$ và $h=6$, ba seed mỗi giá trị),
+tích phân bằng RK4 trong $\tau=-\log(1-t)$, bước $0.02$, tới $\eps=10^{-4}$, từ $16$ nguồn chung tại
+mỗi điều kiện trong $48$ điều kiện (tức $768$ mẫu mỗi mạng, $2304$ mẫu mỗi $h$).
+
+\paragraph{Kết quả.} Mạng để lại $0.168$ ($h=4$) và $0.276$ ($h=6$) số mẫu \emph{không đạt} ratio
+test. Riêng ở đây độ lệch chuẩn là \emph{mẫu} qua ba seed: $0.012$ và $0.008$ (giá trị quần thể
+$0.010$ và $0.006$).
+
+\paragraph{Loại trừ hai lời giải thích khác} \paperref{A, app:kernel-protocol, ``The exact field at
+the same cutoff''}. Liệu các \chSXfail{} có phải do (i) dừng ở $\eps=10^{-4}$ thay vì $t=1$, hoặc
+(ii) sai số rời rạc hóa RK4?
+
+\begin{claim}[Cắt ở $\eps=10^{-4}$ không giải thích được tỉ lệ thất bại]\label{ch06:clm-cutoff}
+Tại $t=1-\eps$, luật của trường chính xác nhiễu nhãn tại truy vấn $y$ là
+$\sum_ip_i^{(h)}(y)\N(ta_i,\eps^2I_d)$. Trên ba lần rút, khoảng cách nhỏ nhất giữa hai ảnh train là
+$g\ge7.24$ (thang pixel $[-1,1]$) và $|a_i|\le52$. Do đó một mẫu không đạt ratio test cần $|Z|>1.8\times10^4$,
+biến cố có xác suất dưới $e^{-10^8}$ với $Z\sim\N(0,I_{3072})$.
+\end{claim}
+\begin{proof}[Lập luận của bài, viết chi tiết]
+\pfstep{Bước 1 (luật tại mức cắt).} Theo Bước 2 của chứng minh \texttt{thm:endpoint}(a), tại
+$t=1-\eps$ nội suy có luật $\sum_ip_i^{(h)}(y)\N(ta_i,\eps^2I_d)$: chọn $I$ theo trọng số, rồi
+$x=ta_I+\eps Z$.
+\pfstep{Bước 2 (khoảng cách tới nguyên tử).} Vì $t=1-\eps$, $x-a_i=ta_i+\eps Z-a_i=\eps(Z-a_i)$, nên
+$r:=|x-a_i|=\eps|Z-a_i|$.
+\pfstep{Bước 3 (đủ gần thì đạt).} Nếu $r<g/4$ thì mọi ảnh khác $a_j$ cách $x$ ít nhất
+$|a_j-a_i|-r\ge g-r>3r$ (vì $g>4r$). Vậy ảnh gần nhất là $a_i$ với $d_1=r$, và $d_2>3r=3d_1$: đạt ratio
+test.
+\pfstep{Bước 4 (không đạt cần $|Z|$ khổng lồ).} Không đạt thì $r\ge g/4\ge1.81$, tức
+$\eps(|Z|+|a_i|)\ge\eps|Z-a_i|\ge1.81$, nên $|Z|\ge1.81\times10^4-52>1.8\times10^4$.
+\pfstep{Bước 5 (xác suất).} $|Z|^2\sim\chi^2_{3072}$ có trung bình $3072$; ngưỡng $3.24\times10^8$ lớn hơn
+gấp $10^5$ lần. Một chặn đuôi chuẩn (Chernoff) cho $\Prob(|Z|^2>s)\le\exp\bigl(-\tfrac12(s-d-d\log\tfrac sd)\bigr)$,
+và ở đây số mũ khoảng $-1.6\times10^8<-10^8$.
+\end{proof}
+
+\begin{addednote}[: chặn Chernoff ở Bước 5]
+Bài chỉ ghi kết luận ``xác suất dưới $e^{-10^8}$''. Chặn Chernoff cho $\chi^2_d$:
+$\Prob(|Z|^2>s)\le\inf_{\lambda<1/2}e^{-\lambda s}(1-2\lambda)^{-d/2}$, tối ưu tại
+$\lambda=\tfrac12(1-d/s)$, cho $\exp(-\tfrac12(s-d-d\log(s/d)))$. Với $d=3072$, $s=(1.8\times10^4)^2$, số mũ
+là $\approx-1.62\times10^8$ (đã kiểm bằng Python). Bước 4 dùng bất đẳng thức tam giác
+$|Z-a_i|\le|Z|+|a_i|$, cũng do người soạn viết ra.
+\end{addednote}
+
+\paragraph{Kiểm tra trực tiếp.} Bài còn tích phân chính trường chính xác từ cùng nguồn (RK4 trong
+$\tau$, bước $0.005$, độ chính xác kép, trong ngưỡng ổn định của RK4 dọc mọi đường): \emph{không} mẫu
+nào không đạt ratio test ở $\eps=10^{-4}$, cho cả sáu mạng. Tích phân các mạng với bước $0.04$
+(gấp đôi) làm tỉ lệ thất bại thay đổi tối đa $0.008$, và ít nhất $0.97$ mẫu giữ cùng ảnh train gần
+nhất ở cả hai bước. Kết luận của bài: \emph{khoảng cách là do mức khớp của mạng}, không phải do cắt
+hay rời rạc hóa. Nhưng bài cũng nói rõ: các tỉ lệ này không nhận dạng được giá đỡ giới hạn (limiting
+support) của mạng.
+
+\subsubsection{Các mẫu không đạt nằm ở đâu?}
+
+\paragraph{Giao thức} \paperref{A, app:kernel-protocol, ``Where the ratio-test failures lie''}. Một lần
+tích phân thứ hai, cùng sáu mạng, cùng bước. Với mỗi \chSXfail, xét $32$ ảnh train gần nhất. Mẫu ``gần
+một mục tiêu'' nếu khoảng cách tới mục tiêu không quá $\tfrac13$ (hoặc $\tfrac12$) khoảng cách tới ảnh
+train gần nhất. Các mục tiêu: (i) trung điểm của các cặp trong $32$ ảnh đó; (ii) bao lồi của chúng;
+(iii) trung bình nhãn (trung bình có trọng số nhân của cả $2000$ ảnh, với trọng số của nhãn của mẫu ở
+băng thông $h$). Kịch bản phân tích gốc không được giữ lại; một kịch bản mới tính lại mọi đại lượng từ
+mẫu đã lưu, tái tạo đúng cả $30$ tỉ lệ, và mọi khoảng cách lưu trữ trong sai số $6\times10^{-4}$. Bộ giải
+bao lồi gốc dừng sớm ở $63$ trên $4608$ mẫu; bộ giải chính xác thấy chúng gần bao lồi hơn tới $0.1$,
+không ô nào của bảng thay đổi.
+
+\begin{table}[htb]
+\centering\small
+\caption{Các \chSXfail{} trên CIFAR-10 của mạng nhiễu nhãn không nằm gần trung điểm cặp có trọng số bằng nhau
+(Bảng \texttt{tab:cifar-offsupport}). Chỉ liên quan lấy mẫu nhiễu nhãn, không phải lấy mẫu ghép. Cột
+2: tỉ lệ trong $768$ mẫu mỗi mạng; các cột khác: tỉ lệ trong các \chSXfail{} gần mỗi mục tiêu; khoảng qua ba
+seed.}
+\label{ch06:tab-offsupport}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+$h$ & không đạt ratio test & trung điểm, $\tfrac13$ & trung điểm, $\tfrac12$ & bao lồi, $\tfrac13$ & TB nhãn, $\tfrac13$\\
+\midrule
+$4$ & $0.155$--$0.177$ & $0.000$ & $0.007$--$0.029$ & $0.21$--$0.37$ & $0.000$\\
+$6$ & $0.260$--$0.281$ & $0.000$--$0.005$ & $0.014$--$0.019$ & $0.13$--$0.27$ & $0.000$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Cách đọc.} Trong mỗi seed nhiều nhất $0.005$ \chSXfail{} nằm gần trung điểm của hai ảnh train
+(ở tỉ lệ $\tfrac13$), không cái nào gần trung bình nhãn, trong khi $0.13$ tới $0.37$ nằm gần bao lồi
+của các ảnh train gần nhất. Tổ hợp hai ảnh với trọng số khác nhau rơi vào cột bao lồi và không được
+kiểm riêng.
+
+\subsubsection{Kiểm tra bằng SSCD}
+
+\paragraph{Giao thức} \paperref{A, ``A copy-detection check''}. Nhúng $768$ mẫu mỗi mạng và ảnh train
+của nó bằng SSCD (ảnh $32\times32$ phóng lên $224$); một mẫu là ``bản sao trong không gian đặc trưng''
+nếu cosine tới một ảnh train vượt $0.5$. Mỗi mạng so với chính lần rút $2000$ ảnh của nó.
+
+\paragraph{Số liệu chính (gộp ba seed).}
+\begin{itemize}[leftmargin=1.5em]
+\item Lần tích phân thứ hai có $389$ \chSXfail{} trên $2304$ (tỉ lệ $0.169$, so với $0.168$ ở lần đầu) tại
+  $h=4$ và $622$ trên $2304$ ($0.270$, so với $0.276$) tại $h=6$.
+\item Trong đó $0.715$ (Wilson $[0.668,0.757]$) và $0.752$ ($[0.717,0.785]$) là bản sao SSCD, so với $0.999$
+  và $1.000$ của các mẫu đạt. Với các mẫu gần bao lồi, tỉ lệ là $0.36$ và $0.33$.
+\item Với $72$--$85\%$ \chSXfail{} (theo seed), ảnh train gần nhất trong không gian đặc trưng là một đầu mút
+  của cặp gần nhất (cặp có đoạn thẳng gần nhất theo pixel).
+\item Trung bình pixel của một cặp tự nó là bản sao SSCD của đầu mút gần hơn ở $97\%$ số cặp, nên
+  cosine $>0.5$ \emph{không} phân biệt bản sao của một đầu mút với một blend.
+\item Thống kê trung bình cặp (cosine tới trung bình pixel $>0.5$ \emph{và} lớn hơn tới từng đầu mút):
+  $0.170$ ở cả hai băng thông ($[0.136,0.210]$ và $[0.143,0.202]$) với \chSXfail, so với tối đa $0.001$ ở
+  mẫu đạt.
+\end{itemize}
+
+\paragraph{Hiệu chỉnh ngưỡng} \paperref{A, ``The copy threshold''}. Ngưỡng $0.5$ được đặt cho ảnh chụp
+độ phân giải đầy đủ, không cho ảnh $32\times32$ phóng lên. Vì vậy bài hiệu chỉnh nó trên $10\,000$ ảnh
+test (không thuộc lần rút train nào): cosine lớn nhất của một ảnh test tới $2000$ ảnh train có trung
+vị $0.41$, và $5.3$--$5.6\%$ ảnh test (theo lần rút) vượt $0.5$; như vậy $0.5$ gần phân vị $95\%$ của
+``phân phối không'' (null) này ($0.503$, gộp ba lần rút). Tại phân vị $99\%$, $0.608$:
+\begin{itemize}[leftmargin=1.5em]
+\item tỉ lệ bản sao SSCD của \chSXfail{} là $0.560$ ($[0.511,0.609]$) ở $h=4$ và $0.571$ ($[0.532,0.609]$) ở
+  $h=6$, so với ít nhất $0.998$ ở mẫu đạt;
+\item thống kê trung bình cặp giảm còn $0.082$ và $0.077$.
+\end{itemize}
+Quét ngưỡng từ $0.3$ tới $0.95$, tỉ lệ bản sao của \chSXfail{} giảm từ $1.00$ về $0$ ($0.82$--$0.86$ ở $0.45$,
+$0.51$ ở $0.65$, $0.22$--$0.24$ ở $0.8$), và không bao giờ vượt tỉ lệ ở mẫu đạt. Kết luận ``đa số \chSXfail{} là
+bản sao đặc trưng'' đúng cho ngưỡng tới phân vị $99\%$; ở ngưỡng chặt hơn thì không, và chính bản sao
+pixel cũng bắt đầu ``không đạt'' (ở phân vị $99.9\%$, $0.874$, chỉ $0.79$--$0.83$ mẫu đạt ratio test
+vượt ngưỡng).
+
+\subsubsection{Tiêu chí trích xuất của Carlini}
+
+\paragraph{Định nghĩa và hiệu chỉnh} \paperref{A, ``The extraction criterion''}. Mẫu là một trích xuất
+của ảnh train gần nhất nếu
+\[
+\frac{d_1}{0.5\cdot\overline{d}_{50}}\le\delta,\qquad \overline d_{50}=\text{khoảng cách trung bình tới $50$ ảnh gần nhất}.
+\]
+Carlini và cộng sự không nêu $\delta$ cho CIFAR-10, nên bài hiệu chỉnh như với SSCD trên $10\,000$ ảnh
+test: $\delta=1.273$ đánh dấu $1\%$ ảnh test và $\delta=0.899$ đánh dấu $0.1\%$.
+
+\begin{claim}\label{ch06:clm-carlini}
+Mẫu đạt ratio test có giá trị tiêu chí không quá $\tfrac13\cdot\tfrac{100}{49}<0.69$, nên là trích xuất
+ở cả hai ngưỡng.
+\end{claim}
+\begin{proof}
+Gọi $d_1\le d_2\le\dots\le d_{50}$. Trung bình $\overline d_{50}=\frac1{50}\sum_{k=1}^{50}d_k\ge\frac1{50}\cdot49\,d_2$
+(bỏ $d_1\ge0$, các $d_k$ còn lại $\ge d_2$). Đạt ratio test: $d_1\le d_2/3$. Vậy
+$d_1/(0.5\,\overline d_{50})\le\frac{d_2/3}{0.5\cdot0.98\,d_2}=\frac13\cdot\frac{100}{49}\approx0.680<0.899$.
+\end{proof}
+
+\paragraph{Số liệu.} Ở $\delta=1.273$: $0.973$ (Wilson $[0.966,0.979]$; $h=4$) và $0.963$ ($[0.954,0.970]$;
+$h=6$) trong toàn bộ $2304$ mẫu là trích xuất, kể cả $0.841$ và $0.862$ số \chSXfail. Ở $\delta=0.899$: $0.930$
+và $0.883$ toàn bộ mẫu, $0.584$ và $0.566$ \chSXfail. Mỗi mạng, các trích xuất ở $\delta=1.273$ tái tạo $274$
+tới $325$ ảnh train phân biệt ($h=4$) và $422$ tới $460$ ($h=6$). Carlini và cộng sự báo $1280$ ảnh trích
+xuất, $2.5\%$ CIFAR-10, trong $2^{20}$ mẫu không điều kiện của mô hình train trên đủ $50\,000$ ảnh; mạng
+ở đây train trên $2000$ ảnh và hoàn thành nửa trên của một ảnh, nên \emph{hai tỉ lệ không so được như
+tốc độ}.
+
+\subsubsection{Đối chứng không phải thành viên}
+
+\paperref{A, ``Non-member controls''} Chấm $10\,000$ ảnh test bằng cùng các công cụ, với mỗi lần rút:
+\begin{itemize}[leftmargin=1.5em]
+\item Ratio test làm \emph{trượt} tất cả trừ $1$, $0$ và $2$ ảnh test: trượt ratio test không làm một
+  ảnh thành mới. Ảnh test nằm xa ảnh train hơn (trung vị khoảng cách gần nhất $20.6$ tới $20.7$) so
+  với các \chSXfail{} ($6.5$ và $6.7$).
+\item Mẫu \emph{vừa} trượt ratio test \emph{vừa} không phải bản sao chiếm $0.048$ (Wilson $[0.040,0.058]$;
+  theo seed $0.036$ tới $0.061$) toàn bộ $2304$ mẫu ở $h=4$ và $0.067$ ($[0.057,0.078]$; theo seed $0.049$
+  tới $0.083$) ở $h=6$, tại cosine $0.5$; và $0.074$ ($[0.064,0.086]$), $0.116$ ($[0.103,0.130]$) tại $0.608$.
+\item Thống kê trung bình cặp trên ảnh test trượt ratio test: $14$, $17$ và $24$ ảnh ($0.0014$ tới
+  $0.0024$) ở cosine $0.5$, không ảnh nào ở $0.608$; so với $0.170$, $0.082$ và $0.077$ của \chSXfail.
+\item \textbf{Bỏ sàn cosine thì thứ tự đảo ngược}: $0.455$ tới $0.465$ ảnh test gần trung bình cặp hơn
+  từng đầu mút, so với $0.290$ ($[0.248,0.337]$) và $0.318$ ($[0.283,0.356]$) \chSXfail. ``Gần trung bình cặp
+  hơn từng ảnh'' là chuyện thường gặp với một ảnh ở xa cả hai.
+\item Ở cosine $0.5$, sự tương phản đến từ sàn: $0.645$ và $0.641$ \chSXfail{} vượt sàn, so với $0.007$ tới
+  $0.008$ ảnh test trượt ratio test; trong những cái vượt sàn, $0.263$ ($[0.212,0.321]$) và $0.266$
+  ($[0.225,0.311]$) mẫu, và $0.197$ tới $0.300$ ảnh test, gần trung bình cặp hơn. Ở $0.608$, chỉ $23$,
+  $20$, $19$ ảnh test vượt sàn và không cái nào gần trung bình cặp hơn, so với $0.235$ và $0.251$ mẫu;
+  quá ít ảnh test để so sánh.
+\item Theo pixel, không ảnh test trượt ratio test nào gần trung điểm cặp ở tỉ lệ $\tfrac12$, và $1$
+  trên $29\,997$ gần bao lồi ở $\tfrac13$, so với $0.007$--$0.029$ và $0.13$--$0.37$ của \chSXfail.
+\end{itemize}
+
+\paragraph{Diễn giải đúng như bài.} Thống kê trung bình cặp cho thấy \emph{sự gần trong không gian
+descriptor}, và \emph{không} cho thấy mẫu là tổ hợp của hai bản ghi. Ảnh test không được ghép cặp với
+mẫu theo độ nét, nên mức nền không kiểm soát được độ mờ: một mẫu mờ gần một trung bình mờ cũng cho
+thống kê này. Ở các ngưỡng đã hiệu chỉnh, tỉ lệ bản sao SSCD của chính ảnh test bị cố định bởi việc
+hiệu chỉnh và không phải một phép đo. Cuối cùng: ở cả hai băng thông, trường chính xác gửi một nguồn
+Gauss hầu chắc chắn tới một ảnh train (\texttt{thm:endpoint}(c)).
+
+\subsubsection{Phơi nhiễm theo từng bản ghi}
+
+\paperref{A, ``Per-record exposure''} Với lần rút train của các lần chạy CIFAR-10 ($N=2000$, seed $0$,
+nhãn là nửa trên), một kịch bản tính, tại $48$ điều kiện và tại cả $2000$ nhãn train, trọng số tự thân
+$p_i^{(h)}(y^i)$ (xác suất một truy vấn ở chính nhãn của bản ghi $i$ trả lại đúng bản ghi $i$ dưới trường
+chính xác), trọng số lớn nhất và $n_{\mathrm{eff}}$. Trên cả $2000$ nhãn, trung vị trọng số tự thân là
+$0.933$ ở $h=4$ và $0.151$ ở $h=6$. Một nhãn $y^i$ là \emph{đỉnh} của bao lồi các nhãn nếu có $u$ với
+$\langle u,y^j-y^i\rangle<0$ với mọi $j\ne i$; kịch bản tìm $u$ như vậy bằng phương pháp Frank--Wolfe trên ma
+trận Gram của các nhãn và tìm được cho cả $2000$ nhãn, lề chuẩn hóa nhỏ nhất
+$\min_j\langle u,y^j-y^i\rangle/(|u||y^j-y^i|)$ là $2.2\times10^{-5}$ (độ chính xác kép).
+
+\begin{addednote}[: vì sao quan tâm tới đỉnh bao lồi]
+Nếu $y^i$ là đỉnh, với hướng $u$ như trên, xét truy vấn $y=y^i+su$, $s>0$, và nhân Gauss
+$K_h(v)\propto e^{-|v|^2/2h^2}$. Khai triển:
+$|y-y^j|^2-|y-y^i|^2=|y^i-y^j+su|^2-s^2|u|^2=|y^i-y^j|^2-2s\langle u,y^j-y^i\rangle$, tăng tuyến tính
+theo $s$ vì $\langle u,y^j-y^i\rangle<0$. Do đó $K_h(y-y^j)/K_h(y-y^i)\to0$ với mọi $j\ne i$ và
+$p_i^{(h)}(y)\to1$ khi $s\to\infty$: có những truy vấn (có thể ngoài miền nhãn tự nhiên) trả lại bản ghi $i$
+với xác suất gần $1$. Đây là đọc của người soạn; bài chỉ báo phép tính, không nêu động cơ này ở mục
+này.
+\end{addednote}
+
+\begin{exercise}
+(a) Từ Bảng~\ref{ch06:tab-p7}, chia cột ``$\tr\Cov$ sinh ra'' cho $\tr\Sigmapost$ và kiểm rằng được cột
+``tỉ số với $\tr\Sigmapost$''. Vì sao cột ``tỉ số với $\tr\Covh$'' (trung bình của các tỉ số theo điều
+kiện) không nhất thiết bằng thương của hai trung bình?
+(b) Trong Khẳng định~\ref{ch06:clm-cutoff}, nếu $g$ chỉ là $0.5$ thì ngưỡng $|Z|$ là bao nhiêu? Kết luận
+còn đứng không?
+\emph{Gợi ý:} (b) $g/4\cdot10^4-52$; so với $\sqrt{3072}\approx55$.
+\end{exercise}
+
+\begin{exercise}
+Giải thích bằng lời vì sao ``$0.455$--$0.465$ ảnh test gần trung bình cặp hơn từng đầu mút'' làm yếu
+mọi diễn giải ``mẫu là tổ hợp hai ảnh'' dựa trên thống kê không có sàn cosine. \emph{Gợi ý:} trong
+chiều cao, một điểm ở xa cả $a$ và $b$ thì khoảng cách tới $(a+b)/2$ so với tới $a,b$ phụ thuộc gì?
+\end{exercise}
+
+% ======================================================================
+\subsection{Trường chính xác: kiểm tra nhất quán và giới hạn của nó}
+\label{ch06:sec-stress}
+
+\paragraph{Câu hỏi.} Các chương trước chứng minh rằng đơn trường, dẫn hướng (guidance) trên một
+trường, trung bình nhãn (label average) và trung bình prior (prior average) cho điểm cuối là nguyên
+tử hầu chắc chắn. Tích phân số có thấy điều đó không?
+
+\paragraph{Thiết lập stress test} \paperref{A, app:intervention-protocol, ``Exact-field stress
+test'', Bảng tab:stress}.
+\begin{enumerate}[leftmargin=1.5em]
+\item Seed hình học 201--205 sinh $N=12$ nguyên tử trong $d\in\{2,8\}$; bản ``gần trùng'' dời nguyên tử
+  thứ hai tới cách nguyên tử đầu $0.02$.
+\item Với $h\in\{0.3,1\}$, các nhánh (arm): dẫn hướng ở $w=0,3,12$; trung bình đều của năm trường ở độ
+  lệch nhãn $\{-2,-1,0,1,2\}h$; trường của trung bình các prior chuẩn hóa của chúng.
+\item Mỗi ô dùng $128$ nguồn Gauss chung, RK4 thời gian log bước cố định, độ chính xác kép, $256$ hoặc
+  $512$ bước mỗi đoạn qua các khe (gap) $1-t=10^{-2},10^{-4},10^{-6}$. Tổng $200$ ô ghép cặp, lồng trong
+  năm seed hình học.
+\item Tiêu chí đặt trước (prespecified): khoảng cách tới nguyên tử gần nhất ở khe $10^{-6}$ không vượt
+  $1\%$ khoảng cách nhỏ nhất giữa các nguyên tử.
+\end{enumerate}
+
+\paragraph{Kết quả.} Phân vị $95$ lớn nhất theo ô của khoảng cách tới nguyên tử gần nhất là
+$6.11937\times10^{-6}$; \emph{không} mẫu nào vượt ngưỡng $1\%$. Gấp đôi độ phân giải RK4 không đổi phép
+gán nguyên tử nào. Trung bình trường và trung bình prior khác nhau tới $31.25\%$ trong phép gán ghép cặp,
+nên đó là hai can thiệp khác nhau (cùng là nguyên tử, nhưng khác nguyên tử).
+
+\paragraph{Đối chứng dương: stress test \emph{không thấy} được điểm hòa hút.} Một phép kiểm chỉ có ý
+nghĩa nếu nó có thể thất bại. Không nhánh nào ở trên có ứng viên ngoài giá đỡ (off-support candidate)
+hút, nên một sơ đồ thiên về nguyên tử cũng qua. Bài cho cùng RK4 bước cố định ($256$, $512$ bước mỗi
+đoạn, cùng các khe) chạy trên trung bình nhãn có dẫn hướng của hai trường điều kiện trên nguyên tử
+$(\pm1,0)$ trong $d=2$, $B=1$, $w/w_c\in\{0.9,1.1,2,10\}$, $4096$ nguồn Gauss, nơi trung điểm \emph{có} lưu
+vực dương (Định lý \texttt{thm:composition}).
+\begin{itemize}[leftmargin=1.5em]
+\item Mã hóa trường qua logit $-|x-ta|^2/2\eps^2$ (như stress test): RK4 kết thúc ở trung điểm đúng các
+  nguồn trong lưu vực tính bằng bộ giải cứng: tỉ lệ $0$, $0.049$, $0.410$, $0.988$ so với xác suất lưu
+  vực $0$, $0.050$, $0.406$, $0.991$.
+\item Nhưng bài nói rõ: \emph{khớp này là hiệu ứng làm tròn}. Ở các bước cuối của đoạn đầu, bước vượt
+  ngưỡng ổn định của RK4 cho tuyến tính hóa tại điểm hòa khoảng $27$ lần ở $w=2w_c$. Các quỹ đạo bị
+  ``bắt'' đã tới $|x_1|\approx10^{-17}$, nơi logit không còn phân giải $x_1$ và trường tính ra đối xứng
+  chính xác.
+\item Mã hóa cùng trường trong tọa độ nổ $\zeta=tx_1/\eps^2$: sơ đồ \emph{đẩy văng} các quỹ đạo này:
+  không nguồn nào kết thúc ở trung điểm, trừ $0.049$ ở $w=1.1w_c$ với $512$ bước và chỉ ở khe $10^{-2}$;
+  tiêu chí $1\%$ không đánh dấu gì.
+\item Việc phát hiện còn phụ thuộc tọa độ: tịnh tiến cả hai nguyên tử bởi $c=(0.25,0)$ tịnh tiến mỗi
+  quỹ đạo chính xác bởi $tc$. Trong $256$ nguồn đầu, $108$ và $252$ thuộc lưu vực trung điểm ở $2w_c$ và
+  $10w_c$. Với mã hóa logit, RK4 tìm lại tất cả chúng \emph{ở gốc tọa độ} và không cái nào trong bán
+  kính $0.05$ của trung điểm đã tịnh tiến.
+\end{itemize}
+Kết luận của bài: stress test bước cố định không phát hiện được điểm hòa hút; các nhánh của nó là
+kiểm tra nhất quán cho các định lý loại trừ blend. \emph{Ở đâu có điểm hòa hút, mọi con số bài báo cáo
+đến từ bộ giải cứng với quy tắc dừng lấy từ chứng minh}.
+
+\begin{intuition}[: vì sao bước cố định đẩy văng]
+Gần một điểm hòa hút, $\dot\zeta\approx\beta F'(0)\zeta$ với $\beta F'(0)\ll0$ rất lớn về trị tuyệt đối.
+RK4 với $\lambda\Delta\tau<-2.8$ khuếch đại thay vì giảm sai số: mỗi bước nhân $\zeta$ với một hệ số có trị
+tuyệt đối $>1$. Một điểm hút \emph{thật} trông như một điểm đẩy \emph{số}. Mã hóa logit che điều này đi
+một cách tình cờ vì $x_1\approx10^{-17}$ làm tròn thành đối xứng hoàn hảo.
+\end{intuition}
+
+\paragraph{Đối chứng dương với khe.} Một kịch bản khác chép trường oracle và RK4 bước cố định của
+stress test sang NumPy độ chính xác kép, áp lên cùng cấu hình ($B=1$, $w/w_c\in\{0.9,1.1,2,10\}$, $4096$
+nguồn, seed $20261121$), và gọi điểm cuối là ``ở trung điểm'' khi trong bán kính $0.05$: không có bất đồng
+nào với lưu vực chính xác ở mọi khe, số bước và độ dẫn hướng. Điểm cuối bị bắt nằm trong
+$2.25\times10^{-17}$, $2.25\times10^{-19}$, $2.25\times10^{-21}$ của trung điểm dọc đường nối nguyên tử và trong
+$0.0371$, $3.71\times10^{-4}$, $3.71\times10^{-6}$ theo phương ngang, ở các khe $10^{-2},10^{-4},10^{-6}$.
+
+\paragraph{Điểm hòa đối xứng (ties).} Trong một chiều, nguyên tử và nhãn $\{-1,1\}$, nguồn
+$0$, $\pm10^{-12}$, $\pm10^{-8}$, $\pm10^{-4}$, $\pm10^{-2}$, $h\in\{0.05,0.2,1\}$. Ba trường so sánh: trung bình hai
+trường nhãn chính xác, trường prior đều, và trung bình điều kiện cứng (trường $-x/\eps$, điểm cuối
+$0$). Theo dõi tới khe $10^{-18}$ thấy nguồn lệch dương rời về nguyên tử khi tinh chỉnh bước cố định,
+nhưng DOP853 (dung sai tương đối $10^{-11}$, tuyệt đối $10^{-30}$) thất bại ở bốn trên sáu ca chọn ở
+$h=0.05,0.2$ vì bước cần thiết nhỏ hơn khoảng cách giữa hai số dấu phẩy động; bài giữ lại các thất bại
+này. Gần điểm hòa đối xứng, nguồn lệch nhỏ ở gần trung điểm tới các khe rất nhỏ. Bài nhấn mạnh (chú
+thích hình \texttt{fig:\allowbreak intervention-\allowbreak validation}): rời đi chậm ở một mức cắt hữu hạn không có nghĩa là
+giới hạn nằm ngoài giá đỡ.
+
+% ======================================================================
+\subsection{Trung bình nhãn có dẫn hướng trên đường thẳng}
+\label{ch06:sec-line}
+
+\paragraph{Nhắc lại.} Định lý \texttt{thm:composition}: $d=k=1$, $\D=\{(-1,-\ell),(1,\ell)\}$, truy vấn
+$y=0$, trung bình đều trên hai nhãn $\pm u_0$, $B=u_0\ell/h^2$, $w_c=1/\sinh^2B$. Với
+$\zeta=tx/\eps^2$, $\beta=t/\eps^2$, trường ghép trong thời gian $\tau$ là $\dot x=F_w(\zeta)-x$ với
+\[
+F_w(\zeta)=\tfrac{1+w}2\bigl[\tanh(\zeta+B)+\tanh(\zeta-B)\bigr]-w\tanh\zeta
+=\frac{2\tanh\zeta\,(\cosh^2\zeta-w\sinh^2B)}{\cosh2\zeta+\cosh2B}.
+\]
+$F_w'(0)=\sech^2B\,(1-w/w_c)$: điểm hòa đẩy khi $w<w_c$, hút khi $w>w_c$. Khi $w>w_c$, hai nghiệm đẩy
+$\pm\zeta_u$, $\cosh\zeta_u=\sqrt{w/w_c}=\sqrt w\sinh B$, chặn lưu vực.
+
+\subsubsection{Thuật toán: tích phân cứng với quy tắc dừng, và chia đôi}
+
+\paperref{A, Algorithm alg:stiff} Phương trình của $\zeta$: vì $\zeta=x\beta$ và $d\beta/d\tau=\beta(1+t)/t$
+(xem chương về tiêu chí phổ), $\dot\zeta=\beta F_w(\zeta)+(1+\eps/t)\zeta$.
+
+\begin{enumerate}[leftmargin=1.5em]
+\item Khoanh các nghiệm của $F_w$ trên lưới trong $[-60,60]$, tinh chỉnh bằng phương pháp Brent; gọi
+  $\zeta_{\min},\zeta_{\max}$ là nhỏ nhất và lớn nhất.
+\item Hàm \textsc{Limit}$(x_0)$: tích phân $x$ bằng Radau (dung sai tương đối $10^{-11}$, tuyệt đối
+  $10^{-13}$) tới $\tau_{\mathrm{sw}}=0.5$, rồi tích phân $\zeta$. Cứ mỗi $0.25$ đơn vị $\tau$, kiểm:
+  \begin{itemize}
+  \item nếu $\zeta>\max(0,\zeta_{\max})$: trả về $1$;
+  \item nếu $\zeta<\min(0,\zeta_{\min})$: trả về $-1$;
+  \item nếu $|\zeta-\zeta_\star|\le\delta$ quanh một nghiệm $\zeta_\star$ với
+    $F_w(\zeta_\star-\delta)>0>F_w(\zeta_\star+\delta)$ và
+    $\beta\min\{F_w(\zeta_\star-\delta),-F_w(\zeta_\star+\delta)\}>(1+\eps/t)(|\zeta_\star|+\delta)$: trả về $0$.
+  \end{itemize}
+\item Dòng trên đường thẳng bảo toàn thứ tự, nên $\{x_0:\textsc{Limit}(x_0)=0\}$ là một khoảng
+  $[x_-,x_+]\ni0$. Tìm $x_\pm$ bằng chia đôi tới dung sai tương đối $10^{-12}$.
+\item Trả về $P_0=\Prob_{\N(0,1)}([x_-,x_+])$.
+\end{enumerate}
+
+\begin{claim}[Các quy tắc dừng là bất biến tiến]\label{ch06:clm-stop}
+Mỗi tập trong ba quy tắc trên là bất biến tiến với phương trình $\dot\zeta=\beta F_w(\zeta)+(1+\eps/t)\zeta$.
+\end{claim}
+\begin{proof}[Giải thích]
+\pfstep{Quy tắc 1.} Với $\zeta>\max(0,\zeta_{\max})$: không có nghiệm nào của $F_w$ ở phía phải, và
+$F_w(\zeta)\to1$ khi $\zeta\to\infty$, nên $F_w>0$ trên miền đó; số hạng $(1+\eps/t)\zeta>0$. Vậy $\dot\zeta>0$
+tại biên và mọi nơi trong miền: $\zeta$ chỉ tăng, không quay lại. Quy tắc 2 đối xứng.
+\pfstep{Quy tắc 3.} Tại biên phải $\zeta=\zeta_\star+\delta$: $\dot\zeta\le\beta F_w(\zeta_\star+\delta)+(1+\eps/t)(|\zeta_\star|+\delta)<0$
+theo điều kiện. Tại biên trái $\zeta=\zeta_\star-\delta$: $\dot\zeta\ge\beta F_w(\zeta_\star-\delta)-(1+\eps/t)(|\zeta_\star|+\delta)>0$.
+Vì $\beta$ tăng theo $\tau$ còn $1+\eps/t$ giảm (với $t$ tăng), bất đẳng thức đúng ở thời điểm kiểm thì
+đúng mãi về sau. Vậy $\zeta$ bị kẹt trong $[\zeta_\star-\delta,\zeta_\star+\delta]$, nên $x=\zeta\eps^2/t\to0$.
+\end{proof}
+Người soạn bổ sung chi tiết ``$\beta$ tăng, $1+\eps/t$ giảm'' để giải thích chữ ``mỗi quy tắc là bất biến
+tiến'' của bài; bài chỉ khẳng định điều đó.
+
+\subsubsection{Kết quả: bảng xác suất trung điểm}
+
+\begin{table}[htb]
+\centering\small
+\caption{Xác suất dưới $\pi_0=\N(0,1)$ để trung bình nhãn có dẫn hướng kết thúc ở trung điểm $0$
+(Bảng \texttt{tab:composition}). Số $0$ ở $w/w_c\le0.9$ nghĩa là chỉ nguồn $x_0=0$ tới trung điểm, như
+Định lý \texttt{thm:composition}(b) nói. Các số khác là tính toán dấu phẩy động với quy tắc dừng lấy từ
+chứng minh và chia đôi; \emph{không} được kiểm bằng số học khoảng.}
+\label{ch06:tab-composition}
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+& & \multicolumn{4}{c}{$w/w_c$} & \multicolumn{2}{c}{$w$}\\
+\cmidrule(lr){3-6}\cmidrule(l){7-8}
+$B$ & $w_c$ & $\le0.9$ & $1.1$ & $2$ & $10$ & $1$ & $3$\\
+\midrule
+1 & 0.7241 & 0 & 0.050 & 0.406 & 0.991 & 0.179 & 0.808\\
+2 & 0.0760 & 0 & 0.021 & 0.182 & 0.809 & 0.891 & 0.999\\
+3 & 0.0100 & 0 & 0.008 & 0.069 & 0.396 & 0.987 & $>0.999$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[width=0.66\linewidth,height=5cm,xmode=log,xlabel={$w/w_c$},ylabel={$P_0$},
+  ymin=-0.03,ymax=1.03,legend pos=north west,legend style={font=\scriptsize},
+  title={\small Dữ liệu Bảng~\ref{ch06:tab-composition} (nối các điểm cho dễ nhìn)}]
+\addplot[mark=o,color=exact] coordinates {(0.5,0) (0.9,0) (1.1,0.050) (2,0.406) (10,0.991)};
+\addplot[mark=square,color=blend] coordinates {(0.5,0) (0.9,0) (1.1,0.021) (2,0.182) (10,0.809)};
+\addplot[mark=*,color=net] coordinates {(0.5,0) (0.9,0) (1.1,0.008) (2,0.069) (10,0.396)};
+\draw[dashed,gray] (axis cs:1,-0.03) -- (axis cs:1,1.03);
+\legend{$B=1$,$B=2$,$B=3$}
+\end{axis}
+\end{tikzpicture}
+\end{center}
+
+\paragraph{Cách đọc.} Theo $w/w_c$, xác suất bằng $0$ dưới ngưỡng và tăng lên trên ngưỡng; với $B$ lớn
+hơn nó tăng chậm hơn (theo $w/w_c$). Theo $w$ tuyệt đối (hai cột cuối), $B$ lớn lại cho xác suất lớn hơn,
+vì $w_c=1/\sinh^2B$ rất nhỏ. Các nghiệm đẩy tính số khớp với dạng đóng $\cosh\zeta_u=\sqrt w\sinh B$.
+
+\subsubsection{Luật tuyến tính gần ngưỡng (hình thức)}
+
+\paperref{A, apx:threshold-scaling} Viết $w=(1+g)w_c$. Bài suy ra một \emph{luật hình thức} (không phải
+định lý):
+\[
+P_0=\sqrt{2/\pi}\;\frac{w/w_c-1}{\cosh B}+o\bigl(w/w_c-1\bigr),\qquad w\downarrow w_c .
+\]
+\pfstep{Phác thảo (theo bài).} (1) $\cosh^2\zeta-w\sinh^2B=\sinh^2\zeta-g$ (vì $w\sinh^2B=1+g$ và
+$\cosh^2=1+\sinh^2$), nên $F_w(\zeta)=\zeta(\zeta^2-g)/\cosh^2B+O(|\zeta|^5+g|\zeta|^3)$ (khai triển quanh
+$0$: $2\tanh\zeta\approx2\zeta$, $\sinh^2\zeta\approx\zeta^2$, mẫu $\approx1+\cosh2B=2\cosh^2B$). (2) Khi $g\beta\ll1$,
+$x\approx x_0e^{-\tau}$ nên $\zeta\approx x_0e^\tau$. (3) Với $\psi=\zeta/\sqrt g$, $e^{2\varpi}=g\beta/\cosh^2B$,
+phương trình tiến hình thức (khi $g\downarrow0$) tới
+$d\psi/d\varpi=e^{2\varpi}\psi(\psi^2-1)+\psi$, $\psi\sim Ce^\varpi$ khi $\varpi\to-\infty$, $C=x_0\cosh B/g$.
+(4) Đây là phương trình Bernoulli: $z=\psi^{-2}$ thỏa $dz/d\varpi=2(e^{2\varpi}-1)z-2e^{2\varpi}$; với $u=e^{2\varpi}$
+nghiệm là $z=(Ke^u+u+1)/u$, $C^{-2}=K+1$. $K>0$: $z\to\infty$, $\psi\to0$ (bị bắt); $K<0$: $z$ triệt tiêu ở
+$\varpi$ hữu hạn, $\psi$ thoát; $K=0$ là đường phân tách. Vậy $C^\ast=1$, lưu vực hình thức là
+$|x_0|<g/\cosh B$, và $P_0\approx2\cdot\frac{g}{\cosh B}\cdot\frac1{\sqrt{2\pi}}=\sqrt{2/\pi}\,g/\cosh B$.
+
+\begin{addednote}[: kiểm bước (4)]
+Với $z=\psi^{-2}$: $z'=-2\psi^{-3}\psi'=-2\psi^{-2}\bigl(e^{2\varpi}(\psi^2-1)+1\bigr)=-2e^{2\varpi}+2(e^{2\varpi}-1)z$. Đúng
+dạng bài ghi. Với $u=e^{2\varpi}$, $d/d\varpi=2u\,d/du$, phương trình thành $dz/du=(1-1/u)z-1$; thế
+$z=(Ke^u+u+1)/u$: $dz/du=Ke^u/u-(Ke^u+1)/u^2$, và $(1-1/u)z-1=(Ke^u+u+1)/u-(Ke^u+u+1)/u^2-1=Ke^u/u-(Ke^u+1)/u^2$.
+Khớp. Khi $u\to0$: $z\approx(K+1)/u$, tức $\psi^2\approx u/(K+1)=e^{2\varpi}/(K+1)$, nên $C^{-2}=K+1$.
+\end{addednote}
+
+\begin{table}[htb]
+\centering\small
+\caption{$P_0$ ngay trên ngưỡng, $w=(1+\delta)w_c$, chia cho luật hình thức $\sqrt{2/\pi}\,\delta/\cosh B$
+(Bảng \texttt{tab:threshold-scaling}).}
+\label{ch06:tab-threshold}
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+$B$ & $\delta=0.3$ & $0.1$ & $0.03$ & $0.01$ & $0.003$ & $0.001$ & $0.0003$\\
+\midrule
+1 & 0.9282 & 0.9753 & 0.9925 & 0.9975 & 0.9992 & 0.9997 & 0.9999\\
+2 & 0.9505 & 0.9825 & 0.9946 & 0.9982 & 0.9995 & 0.9998 & 0.9999\\
+3 & 0.9546 & 0.9838 & 0.9950 & 0.9983 & 0.9995 & 0.9998 & 0.9999\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Cách đọc.} Tỉ số tiến về $1$, và phần thiếu giảm tỉ lệ với $\delta$ (ví dụ $B=1$: $1-0.9753=0.0247$
+ở $\delta=0.1$, $1-0.9975=0.0025$ ở $\delta=0.01$). Bài kết luận: hình thức và số, xác suất lưu vực tiến về $0$
+một cách liên tục và tuyến tính tại ngưỡng, nên luật điểm cuối không nhảy ở $w_c$; Định lý
+\texttt{thm:composition} \emph{không} chứng minh tính chất nào trong hai tính chất này.
+
+\begin{example}[Kiểm chéo hai bảng]
+$B=1$, $\delta=0.1$: luật cho $\sqrt{2/\pi}\cdot0.1/\cosh1=0.7979\cdot0.1/1.5431=0.0517$; nhân $0.9753$ được
+$0.0504$, khớp với ô $0.050$ ở $w/w_c=1.1$ của Bảng~\ref{ch06:tab-composition}. (Đã kiểm bằng Python.)
+\end{example}
+
+\subsubsection{Độ bền khi nhiễu loạn (\texttt{thm:composition}(c))}
+
+Ở $w=1$ ($13.2\,w_c$ khi $B=2$), trường hợp đối xứng $\lambda=(\tfrac12,\tfrac12)$, $(B_1,B_2)=(2,-2)$, $B_u=0$ cho
+xác suất trung điểm $0.891$. Trọng số không đều $\lambda=(0.6,0.4)$ cho $0.742$; $(B_1,B_2)=(2,-1.5)$ cho $0.781$;
+$B_u=0.3$ cho $0.863$; và đồng thời $\lambda=(0.55,0.45)$, $(B_1,B_2)=(2.2,-1.8)$, $B_u=-0.2$ cho $0.711$. Chia
+đôi bắt đầu từ một nguồn trong lưu vực, tìm bằng cách dò ra ngoài từ $x_0=0$. Các nhiễu loạn giữ một lưu
+vực xác suất dương, phù hợp với (c), vốn không dự đoán kích thước.
+
+\subsubsection{Khối lượng ở mức cắt hữu hạn khi $w=0$}
+
+\paperref{A, apx:finite-cutoff} Định lý \texttt{thm:composition}(b) cho nguyên tử hầu chắc chắn ở $w=0$ khi
+$t\to1$; nhưng một bộ lấy mẫu dừng ở $t=1-\eps$ để lại một số nguồn gần điểm hòa. Lấy $u_0=\ell=1$, nên
+$B=1/h^2$, $F(\zeta)=\tfrac12[\tanh(\zeta+B)+\tanh(\zeta-B)]$. Dòng lẻ và bảo toàn thứ tự, nên các nguồn trong
+bán kính $0.05$ của trung điểm tại $t=1-\eps$ là một khoảng $(-x_\star,x_\star)$, xác suất $2\Phi(x_\star)-1$.
+
+\begin{table}[htb]
+\centering\small
+\caption{Tỉ lệ nguồn $\N(0,1)$ trong bán kính $0.05$ của trung điểm ở mức cắt $\eps$, trung bình nhãn $w=0$
+(Bảng \texttt{tab:finite-cutoff}). Cột cuối là ước lượng $2\Phi(B\eps)-1$.}
+\label{ch06:tab-finite}
+\begin{tabular}{@{}rrrrrr@{}}
+\toprule
+$h$ & $B$ & $\eps$ & $x_\star$ & tỉ lệ & $2\Phi(B\eps)-1$\\
+\midrule
+$0.05$ & $400$ & $10^{-3}$ & $0.4172$ & $0.3235$ & $0.3108$\\
+ & & $10^{-4}$ & $0.04146$ & $0.03307$ & $0.03191$\\
+ & & $10^{-5}$ & $0.004121$ & $0.003288$ & $0.003192$\\
+$0.2$ & $25$ & $10^{-3}$ & $0.02069$ & $0.01651$ & $0.01995$\\
+ & & $10^{-4}$ & $0.001818$ & $0.001451$ & $0.001995$\\
+ & & $10^{-5}$ & $0.0001568$ & $0.0001251$ & $0.0001995$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Heuristic của bài.} Với $0\le\zeta<B$, $0\le F(\zeta)<e^{-2(B-\zeta)}$, nên gần điểm hòa $\dot x\approx-x$
+và $\zeta\approx x_0/\eps$ cho tới khi $\beta F(\zeta)$ cỡ $\zeta$, tức khoảng $\log\frac1\eps-\frac12\log B$ dưới $B$; sau
+đó quỹ đạo rời về nguyên tử và cần thời gian $\log\frac1{0.95}$ để đi $0.05$. Heuristic cho
+$x_\star\approx(B-\log\frac1\eps+\frac12\log B)\,\eps/0.95$, trong $1.4\%$ của mọi giá trị tính được. Ở $\eps$ cố định, tỉ
+lệ tăng theo $B=u_0\ell/h^2$, tức khi $h$ giảm; ở $h$ cố định nó triệt tiêu khi $\eps\to0$. Khi $h\to0$ ở $\eps$
+cố định, dòng tiến về dòng của trung bình cứng, và tỉ lệ tiến tới $2\Phi(0.05/\eps)-1$, gần như bằng một.
+
+\begin{addednote}[: kiểm heuristic]
+Với $h=0.05$, $\eps=10^{-3}$: $(400-6.908+2.996)\cdot10^{-3}/0.95=0.41693$, so với $0.4172$ (sai $0.06\%$). Sai
+lệch lớn nhất trên sáu dòng là $1.35\%$ (dòng $h=0.2$, $\eps=10^{-5}$), đúng ``trong $1.4\%$''. Cột ``tỉ lệ'' bằng
+$2\Phi(x_\star)-1$ ở mọi dòng. (Đã kiểm bằng Python.)
+\end{addednote}
+
+\begin{exercise}
+(a) Chứng minh $F_w'(0)=(1+w)\sech^2B-w=\sech^2B\,(1-w/w_c)$ với $w_c=1/\sinh^2B$. (b) Chứng minh đồng nhất thức
+dạng đóng của $F_w$. \emph{Gợi ý:} (b) $\tanh(\zeta+B)+\tanh(\zeta-B)=\sinh2\zeta/(\cosh(\zeta+B)\cosh(\zeta-B))$ và
+$2\cosh(\zeta+B)\cosh(\zeta-B)=\cosh2\zeta+\cosh2B$.
+\end{exercise}
+
+% ======================================================================
+\subsection{Tiêu chí phổ ngoài đường thẳng, và chứng nhận lưu vực}
+\label{ch06:sec-spectral}
+
+\paragraph{Nhắc lại.} Định lý \texttt{thm:spectral}: tại ứng viên $z$ với tập nguyên tử hòa $S$, không gian
+$L$, tọa độ profile $\xi=\beta P_L(x-tz)$, thời gian nhanh $d\tilde\tau=\beta\,d\tau$, $M(\xi)=\sum_kc_k\E_{\pi_k(\xi)}[a]$,
+$\Gamma=D_LM$. Một profile $\xi_\star$ ($M(\xi_\star)=z$) với $\Gamma(\xi_\star)\prec0$ (sink) cho lưu vực chứa tập mở; có trị
+riêng dương (source, saddle) cho lưu vực đo không.
+
+\paragraph{Thiết lập} \paperref{A, ``The spectral criterion beyond the line'', ``Spectral criterion'',
+Bảng tab:spectral}. Bốn cấu hình, mọi nguyên tử trên mặt cầu đơn vị quanh $z=0$ (nên mọi nguyên tử đều
+hòa, $S=\mathcal A$): tam giác ($d=2$) và simplex đều 9 đỉnh ($d=8$), mỗi prior điều kiện ưu tiên một đỉnh
+(log-trọng số $\kappa=2$), $w_c=(1-m^2)/m^2$, $m=(e^\kappa-1)/(e^\kappa+n-1)$ ($1.160$ và $4.802$); hình chữ nhật ($d=2$)
+và hộp $256$ đỉnh ($d=8$) với prior tích. Kịch bản rút nguồn Gauss, tích phân $dx/d\tau=M(\beta x)-x$ bằng RK4
+tới $t=1/2$, rồi phương trình profile chính xác $d\xi/d\tilde\tau=M(\xi)+\xi/(t\beta)$, $d\tau/d\tilde\tau=1/\beta$, bằng Runge--Kutta
+thích nghi (dung sai tương đối $10^{-8}$) tới $\tilde\tau=10^4$; ghi tỉ lệ nguồn có $|\xi|<5$ tại
+$\tilde\tau=10,10^2,10^3,10^4$.
+
+\begin{table}[htb]
+\centering\small\setlength{\tabcolsep}{4pt}
+\caption{Kiểm số Định lý \texttt{thm:spectral} (Bảng \texttt{tab:spectral}): tỉ lệ nguồn có $|\xi|<5$ ở thời gian
+nhanh $\tilde\tau$, một proxy thời gian hữu hạn cho $\Prob(X_1=z)$. Loại profile và $\tr\Gamma$ tính từ $\Gamma(0)$.}
+\label{ch06:tab-spectral}
+\begin{tabular}{@{}lrrlcrrrr@{}}
+\toprule
+cấu hình & $d$ & $N$ & $w$ & profile $\xi=0$ & $\tr\Gamma$ & số nguồn & $\tilde\tau=10^2$ & $\tilde\tau=10^4$\\
+\midrule
+tam giác & 2 & 3 & $0.5\,w_c$ & source & $0.268$ & 2048 & $0.0000$ & $0.0000$\\
+tam giác & 2 & 3 & $0.9\,w_c$ & source & $0.054$ & 2048 & $0.0000$ & $0.0000$\\
+tam giác & 2 & 3 & $1.1\,w_c$ & sink & $-0.054$ & 2048 & $0.0015$ & $0.0015$\\
+tam giác & 2 & 3 & $2\,w_c$ & sink & $-0.537$ & 2048 & $0.1406$ & $0.1406$\\
+tam giác & 2 & 3 & $5\,w_c$ & sink & $-2.148$ & 2048 & $0.6777$ & $0.6777$\\
+simplex & 8 & 9 & $0.5\,w_c$ & source & $0.414$ & 2048 & $0.0000$ & $0.0000$\\
+simplex & 8 & 9 & $0.9\,w_c$ & source & $0.083$ & 2048 & $0.0000$ & $0.0000$\\
+simplex & 8 & 9 & $1.1\,w_c$ & sink & $-0.083$ & 2048 & $0.0000$ & $0.0000$\\
+simplex & 8 & 9 & $2\,w_c$ & sink & $-0.828$ & 2048 & $0.0000$ & $0.0000$\\
+simplex & 8 & 9 & $5\,w_c$ & sink & $-3.311$ & 2048 & $0.0205$ & $0.0205$\\
+chữ nhật & 2 & 4 & $1$ & saddle & $-0.572$ & 2048 & $0.0000$ & $0.0000$\\
+chữ nhật & 2 & 4 & $5$ & sink & $-3.717$ & 2048 & $0.2461$ & $0.2461$\\
+hộp & 8 & 256 & $1$ & saddle & $-0.572$ & 512 & $0.0000$ & $0.0000$\\
+hộp & 8 & 256 & $5$ & sink & $-3.717$ & 512 & $0.0039$ & $0.0020$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Cách đọc, đúng như bài.}
+\begin{itemize}[leftmargin=1.5em]
+\item Các dòng sink giữ một tỉ lệ dương, như (a) dự đoán. Riêng simplex ở $1.1$ và $2\,w_c$: không nguồn nào
+  trong $2048$, dưới độ phân giải lấy mẫu $1/2048$; các dòng này không tách được lưu vực nhỏ với không có
+  lưu vực, và \emph{không kiểm} (a).
+\item Các dòng source và saddle (kể cả saddle với $\tr\Gamma<0$, nơi phép thử vết của \texttt{lem:volume} im
+  lặng) không đặt nguồn nào ở $z$. Nhưng chúng chỉ phân loại profile $\xi=0$, mà tính duy nhất của nó bài
+  chỉ chứng minh cho hai nguyên tử; nên chúng \emph{phù hợp} với (c) mà \emph{không kiểm} (c).
+\item Tỉ lệ không đổi từ $\tilde\tau=10^2$ trở đi, trừ một nguồn của hộp gần biên lưu vực ($0.0039\to0.0020$).
+\end{itemize}
+
+\begin{addednote}[: tính lại cột $\tr\Gamma$]
+Với tam giác và simplex, $\Gamma(0)=\sum_kc_k\Cov_{p_k}(a)$ với $c_k=(1+w)/n$ cho $n$ prior điều kiện (trọng số $e^\kappa$
+trên đỉnh $k$, $1$ ở chỗ khác) và $c=-w$ cho prior đều. Tính trực tiếp với đỉnh Helmert của bài cho $\tr\Gamma$ là
+$0.268,0.054,-0.054,-0.537,-2.148$ (tam giác) và $0.414,0.083,-0.083,-0.828,-3.311$ (simplex), khớp bảng. Do
+đối xứng, $\Gamma(0)$ là bội của $I$: $\lambda_{\max}\Gamma(0)=\tr\Gamma/(n-1)$. (Đã kiểm bằng Python.)
+\end{addednote}
+
+\paragraph{Các blend khác.} Các tỉ lệ trên chỉ đếm \emph{tâm}. Trên tam giác, các trung điểm cạnh là điểm hòa
+của hai nguyên tử, hút khi $w>1.368\,w_c$. Với $32\,768$ nguồn, mỗi nguồn phân loại theo ứng viên nó hội tụ tới
+(thuật toán \texttt{alg:classify}: tâm nếu $|\xi|<5$; trung điểm cạnh nếu quỹ đạo trong $0.2$ của nó và profile
+cạnh bị chặn bởi $5$; nguyên tử nếu trong $0.2$ và mọi hậu nghiệm đặt trọng số $>1-10^{-6}$ lên nó; chỉ chấp
+nhận nếu không lớp nào đổi sau một mốc $\tilde\tau$ sớm hơn), dòng chính xác đặt $0.131$, $0.409$, $0.460$ khối lượng
+ở tâm, trung điểm cạnh, nguyên tử tại $2w_c$; $0.681$, $0.294$, $0.025$ tại $5w_c$; $0.950$, $0.050$, $0.0001$ tại
+$10w_c$; sai số chuẩn tối đa $0.003$; ở $1.1\,w_c$ không nguồn nào tới trung điểm cạnh. Trên simplex, tâm của
+một mặt $k$ đỉnh hút khi $w>9/(k\,m_k^2)-1$, $m_k=(e^\kappa-1)/(e^\kappa+k-1)$. Với prior tích, dòng của chữ nhật và
+hộp tách theo trục thành các bài toán một chiều với $B=\pm2$ (trục dài) và $\pm1/2$ (trục ngắn): trục dài kết
+thúc ở $0$ với xác suất dương khi $w>1/\sinh^22=0.076$, kể cả $w=1$ nơi $\xi=0$ là saddle. Phân loại theo mặt,
+các blend khác chiếm $0.954$ khối lượng simplex ở $2\,w_c$ và $0.979$ ở $5\,w_c$, $0.895$ và $0.754$ của chữ nhật ở
+$w=1$ và $5$, và $512$ và $511$ nguồn của hộp. Bài: ``đây là tính toán thời gian hữu hạn phù hợp với định lý;
+chúng không chứng minh nó''.
+
+\paragraph{Hướng của simplex.} Đỉnh $i$ của simplex đều $n$ đỉnh được viết dạng đóng qua cơ sở Helmert
+$h_k=(1,\dots,1,-k,0,\dots,0)/\sqrt{k(k+1)}$ của $\mathbf1^\perp$; một bản cũ dùng vector kỳ dị của
+$I-\mathbf1\mathbf1^\top/n$ (trị kỳ dị bội $n-1$), nên hướng phụ thuộc bản build, cho $0.1396$, $0.6865$, $0.0186$
+thay vì $0.1406$, $0.6777$, $0.0205$. Qua $240$ hướng của tam giác, tỉ lệ tâm ở $\tilde\tau=10^4$ nằm trong
+$[0.135,0.153]$ ở $2\,w_c$ (độ lệch chuẩn $0.004$) và $[0.670,0.695]$ ở $5\,w_c$; qua $32$ phép quay ngẫu nhiên của
+simplex, $[0.015,0.027]$ ở $5\,w_c$ và $0$ ở $2\,w_c$. Không cách đọc nào của bảng thay đổi.
+
+\subsubsection{Một phép thử sink được chứng nhận}
+
+\paperref{A, apx:certsink} Proxy $|\xi|<5$ không bất biến tiến. Bài thay nó bằng một quả cầu bẫy (trapping
+ball) có chứng minh. Ký hiệu từ chứng minh \texttt{thm:spectral}: $\xi$, $\eta=P_{L^\perp}(x-z)$, $G=M-z$, và
+\[
+\frac{d\xi}{d\tilde\tau}=G(\xi)+\mathcal R,\quad\frac{d\eta}{d\tau}=-\eta+\mathcal E,\quad
+\mathcal R=\frac{\eps^2}{t^2}\xi+P_L(\bar m-M(\xi)),\quad\mathcal E=P_{L^\perp}(\bar m-z);
+\]
+$D_A=\max_{j,i}|a_j-a_i|$, $\delta_{\min}=\min_{a_j\notin S}(|a_j-z|^2-|a_i-z|^2)$, $\Lambda=\max|\log(p_j/p_i)|$.
+
+\begin{lemma}[\paperref{A, lem:sym-equilibrium}]\label{ch06:lem-sym}
+Trong mỗi cấu hình của Bảng~\ref{ch06:tab-spectral}, $z=0$, mọi nguyên tử hòa ($S=\mathcal A$), và $M(0)=0$.
+\end{lemma}
+\begin{proof}
+Tại $\xi=0$ mỗi prior nghiêng chính là prior, nên $M(0)=\sum_kc_k\sum_jp_{k,j}a_j$.
+\pfstep{Simplex đều.} $n$ đỉnh đơn vị có $\sum_ja_j=0$. Prior $k$ có trung bình
+$\frac{e^\kappa a_k+\sum_{j\ne k}a_j}{e^\kappa+n-1}=\frac{(e^\kappa-1)a_k}{e^\kappa+n-1}$ (vì $\sum_{j\ne k}a_j=-a_k$). Các prior điều kiện có
+hệ số bằng nhau $(1+w)/n$, nên đóng góp $\frac{(1+w)(e^\kappa-1)}{n(e^\kappa+n-1)}\sum_ka_k=0$; prior đều có trung bình $0$.
+\pfstep{Tích.} Nguyên tử $a_\sigma=(\sigma\odot\upsilon)/|\upsilon|$, $\sigma\in\{\pm1\}^d$. Hai prior điều kiện $\propto e^{\pm\langle\sigma,b\rangle}$ là độ
+đo tích với trung bình $\pm(\upsilon\odot\tanh b)/|\upsilon|$, hệ số bằng nhau $(1+w)/2$, nên triệt tiêu; prior đều có trung
+bình $0$. Một bao khoảng của $M(0)$ chứa $0$ chỉ là kiểm tra cài đặt.
+\end{proof}
+
+\begin{lemma}[Hằng số Lipschitz của $\Gamma$; \paperref{A, lem:gamma-lip}]\label{ch06:lem-lip}
+Nếu mọi nguyên tử của $S$ có $|a-z|=R_S$, thì $\|\Gamma(\xi)-\Gamma(\xi')\|\le2R_S^3\sum_k|c_k|\,|\xi-\xi'|$. Với nguyên tử
+trên mặt cầu đơn vị và phép hội (conjunction) thì hằng số là $C=2\sum_k|c_k|=2(1+2w)$.
+\end{lemma}
+\begin{proof}
+\pfstep{Bước 0 (đạo hàm của hiệp phương sai).} $\pi(\xi)$ có trọng số $\propto p_ae^{\langle\xi,a\rangle}$, một họ mũ. Với
+hàm $f$, $\partial_\theta\E_{\pi(\xi)}f=\Cov_{\pi}(f,\langle a,\theta\rangle)$ (đạo hàm tử số trừ đạo hàm chuẩn hóa). Áp
+cho $f=(a-\bar a)(a-\bar a)^\top$ và dùng $\E(a-\bar a)=0$: đạo hàm của $\Cov_\pi(P_La)$ theo hướng $\theta\in L$ là
+moment trung tâm bậc ba $\E_\pi[\langle a-\bar a,\theta\rangle(a-\bar a)(a-\bar a)^\top]$ (chiếu lên $L$).
+\pfstep{Bước 1 (một prior).} Với $v\in L$ đơn vị,
+$|v^\top D\Cov[\theta]v|\le\max_a|\langle a-\bar a,\theta\rangle|\cdot\E_\pi\langle a-\bar a,v\rangle^2\le|\theta|\cdot2R_S\cdot R_S^2$: vì
+$\bar a\in\conv S$ và mọi nguyên tử trên mặt cầu bán kính $R_S$ quanh $z$ nên $|a-\bar a|\le2R_S$; và
+$\E_\pi|a-\bar a|^2=\E_\pi|a-z|^2-|\bar a-z|^2=R_S^2-|\bar a-z|^2\le R_S^2$. Ma trận đối xứng có chuẩn toán tử bằng
+$\max_{|v|=1}|v^\top Dv|$.
+\pfstep{Kết luận.} Cộng theo $k$ với $|c_k|$, tích phân dọc đoạn từ $\xi'$ tới $\xi$. Với phép hội,
+$\sum_k|c_k|=(1+w)+w$.
+\end{proof}
+
+\begin{proposition}[Quả cầu bẫy hậu nghiệm; \paperref{A, prop:certsink}]\label{ch06:prop-certsink}
+\emph{Thiết lập.} Như Định lý \texttt{thm:spectral}. Cho $\xi_\star$ là profile cân bằng, $G(\xi_\star)=0$ (một giả thiết:
+$\Gamma$ xác định âm trên một quả cầu tự nó không cho điểm dừng trong đó), và $\rho>0$, $\lambda_1>0$ với
+$\lambda_{\max}\Gamma(\xi)\le-\lambda_1$ trên $\bar B=\{|\xi-\xi_\star|\le\rho\}$. Cho $\tau_0$, $r_\eta>0$ và các hàm không tăng
+$\delta_R,\delta_E\to0$ sao cho với mọi $\tau\ge\tau_0$, $\xi\in\bar B$, $|\eta|\le r_\eta$: $|\mathcal R|\le\delta_R(\tau)$,
+$|\mathcal E|\le\delta_E(\tau)$, với $\delta_R(\tau_0)<\lambda_1\rho$ và $\delta_E(\tau_0)<r_\eta$.
+
+\emph{Kết luận.} Mọi quỹ đạo với $|\xi(\tau_0)-\xi_\star|<\rho$ và $|\eta(\tau_0)|<r_\eta$ hội tụ về $z$, với $\xi\to\xi_\star$.
+Các lựa chọn chấp nhận được, khi $t\ge\tfrac12$, $r_\eta D_A\le\delta_{\min}/8$ và $\eps|P_{L^\perp}z|D_A\le\delta_{\min}/16$:
+\[
+\delta_R(\tau)=\frac{\eps^2}{t^2}(|\xi_\star|+\rho)+\delta_E(\tau),\qquad
+\delta_E(\tau)=\Bigl(\sum_k|c_k|\Bigr)D_A\,N\,e^{\Lambda+D_A(|\xi_\star|+\rho)}\,e^{-\beta\delta_{\min}/16}.
+\]
+Nếu $S=\mathcal A$ thì $\mathcal E\equiv0$, $\mathcal R=(\eps^2/t^2)\xi$, và tiêu chí thành $|\xi(\tau_0)-\xi_\star|<\rho$ và
+$\eps^2/t^2<\lambda_1\rho/(|\xi_\star|+\rho)$ tại $\tau_0$; với $\xi_\star=0$: $\eps^2/t^2<\lambda_1$.
+\end{proposition}
+\begin{proof}
+\pfstep{Chuẩn bị.} $G(\xi_\star)=0$ nên theo định lý giá trị trung bình dạng tích phân,
+$G(\xi)=\int_0^1\Gamma(\xi_\star+s(\xi-\xi_\star))(\xi-\xi_\star)\,ds$.
+\pfstep{Bước 1 (bất đẳng thức vi phân).} $\bar B$ lồi nên cả đoạn nằm trong $\bar B$, và
+$\langle\xi-\xi_\star,G(\xi)\rangle=\int_0^1\langle\xi-\xi_\star,\Gamma(\cdot)(\xi-\xi_\star)\rangle ds\le-\lambda_1|\xi-\xi_\star|^2$. Do
+$\frac{d}{d\tilde\tau}|\xi-\xi_\star|=\langle\xi-\xi_\star,G+\mathcal R\rangle/|\xi-\xi_\star|$ và Cauchy--Schwarz,
+$\frac{d}{d\tilde\tau}|\xi-\xi_\star|\le-\lambda_1|\xi-\xi_\star|+\delta_R(\tau)$; tương tự $\frac{d}{d\tau}|\eta|\le-|\eta|+\delta_E(\tau)$.
+\pfstep{Bước 2 (bất biến).} Tại $|\xi-\xi_\star|=\rho$ vế phải $\le-\lambda_1\rho+\delta_R(\tau_0)<0$; tại $|\eta|=r_\eta$ vế phải
+$\le-r_\eta+\delta_E(\tau_0)<0$ (các cận không tăng). Vậy tập mở $\{|\xi-\xi_\star|<\rho,|\eta|<r_\eta\}$ bất biến tiến từ $\tau_0$.
+\pfstep{Bước 3 (hội tụ).} Bất đẳng thức Grönwall cho
+$|\xi-\xi_\star|\le e^{-\lambda_1(\tilde\tau-\tilde\tau_0)}\rho+\int_{\tilde\tau_0}^{\tilde\tau}e^{-\lambda_1(\tilde\tau-\sigma)}\delta_R\,d\sigma\to0$ (tích chập của nhân
+khả tích với hàm tiến về $0$ thì tiến về $0$); tương tự $\eta\to0$; rồi $x-z=\beta^{-1}\xi-\eps P_Lz+\eta\to0$.
+\pfstep{Bước 4 (hằng số).} Bước 2 của chứng minh \texttt{thm:spectral} chặn khối lượng ngoài $S$ của mỗi hậu
+nghiệm bởi $Ne^{\Lambda+D_A\max_{\bar B}|\xi|}e^{-\beta\delta_{\min}/16}$; $P_L(\bar m-M(\xi))$ và $\mathcal E$ là tổng theo $k$ của $c_k$
+nhân các đóng góp ngoài $S$, mỗi cái không quá khối lượng đó nhân $D_A$. Cộng $(\eps^2/t^2)(|\xi_\star|+\rho)$ được
+$\delta_R$. Hai cận không tăng khi $t\ge\tfrac12$ ($\eps^2/t^2$ giảm, $\beta$ tăng). Khi $S=\mathcal A$, Bước 2 đó cho
+$\mathcal E=0$, $\mathcal R=(\eps^2/t^2)\xi$.
+\end{proof}
+
+\begin{proposition}[Chặn dưới được chứng nhận cho xác suất lưu vực; \paperref{A, prop:certbasin}]
+\label{ch06:prop-certbasin}
+\emph{Thiết lập.} $S=\mathcal A$, $z=0$, $L=\R^d$, $M(0)=0$, và $\lambda_{\max}\Gamma(\xi)\le-\lambda_1<0$ với $|\xi|\le\rho$.
+
+\emph{Kết luận.} Mọi nguồn với $|x_0|<\rho\sqrt{e\lambda_1}$ hội tụ về $z$, và
+$\Prob(X_1=z)\ge\Prob\bigl(|\N(0,I_d)|^2<e\lambda_1\rho^2\bigr)$. Nếu $\Gamma(0)\preceq-\lambda_t$ và nguyên tử trên mặt cầu đơn vị,
+Bổ đề~\ref{ch06:lem-lip} cho phép $\rho=2\lambda_t/3C$, $\lambda_1=\lambda_t/3$.
+\end{proposition}
+\begin{proof}
+\pfstep{Chuẩn bị.} Với $S=\mathcal A$, $z=0$, $L=\R^d$: $\xi=\beta x$ và $\bar m=M(\xi)$, nên $dx/d\tau=M(\beta x)-x$ đúng chính xác;
+$M(0)=0$ cho $M(\beta x)=\int_0^1\Gamma(s\beta x)\beta x\,ds$.
+\pfstep{Bước 1.} Nếu $|\beta x|\le\rho$: $\langle x,M(\beta x)\rangle\le-\lambda_1\beta|x|^2$, nên $\frac{d}{d\tau}|x|\le-(1+\lambda_1\beta)|x|$.
+\pfstep{Bước 2.} Đặt $T^\ast=\sup\{\tau:|\beta x|\le\rho\text{ trên }[0,\tau]\}$; $T^\ast>0$ vì $\beta(0)=0$. Trên $[0,T^\ast)$, tích
+phân Bước 1: $|x(\tau)|\le|x_0|e^{-\tau-\lambda_1\tilde\tau(\tau)}$, với $\tilde\tau(\tau)=\int_0^\tau(e^{2s}-e^s)ds=\tfrac12(e^\tau-1)^2$. Đặt
+$y=e^\tau-1$; vì $\beta=e^{2\tau}-e^\tau$,
+\[
+|\beta x|\le(e^{2\tau}-e^\tau)e^{-\tau}|x_0|e^{-\lambda_1y^2/2}=y\,e^{-\lambda_1y^2/2}|x_0|\le\frac{|x_0|}{\sqrt{e\lambda_1}}<\rho,
+\]
+vì $y\mapsto ye^{-\lambda_1y^2/2}$ đạt cực đại $1/\sqrt{e\lambda_1}$ tại $y=1/\sqrt{\lambda_1}$. Bất đẳng thức chặt và tính liên tục cho
+$T^\ast=\infty$, và $|x|\le|x_0|e^{-\tau}\to0$.
+\pfstep{Bước 3.} Theo Weyl và Bổ đề~\ref{ch06:lem-lip}, $\lambda_{\max}\Gamma(\xi)\le-\lambda_t+C|\xi|$, nên $\lambda_1=\lambda_t-C\rho$ chấp nhận được;
+cực đại hóa $\rho^2(\lambda_t-C\rho)$: đạo hàm $2\rho\lambda_t-3C\rho^2=0$ cho $\rho=2\lambda_t/3C$, $\lambda_1=\lambda_t/3$.
+\end{proof}
+
+\paragraph{Cái gì được chứng nhận: ba tầng.}
+(1) \emph{Tâm.} $M(0)=0$ theo Bổ đề~\ref{ch06:lem-sym}. Với mọi dòng sink, $\Gamma(0)\preceq-\lambda_t$,
+$\lambda_t=(1-10^{-6})|\lambda_{\max}\Gamma(0)|$, được chứng nhận bằng Cholesky khoảng của $-(\Gamma(0)+\lambda_tI)$, cấu hình và prior
+được bao trong khoảng (\texttt{mpmath}, làm tròn ra ngoài). (2) \emph{Cả quả cầu} $\{|\xi|\le\rho\}$: hoặc giải
+tích qua Bổ đề~\ref{ch06:lem-lip}, hoặc trong $d=2$ bằng bao khoảng của $\Gamma$ trên mỗi ô của lưới
+$24\times24$ ô phủ $[-\rho,\rho]^2$, cho phép $\rho$ lớn hơn. Cùng Mệnh đề~\ref{ch06:prop-certbasin} (với $e\lambda_1\rho^2$ bao
+trong khoảng, dùng đầu dưới, và hàm phân phối $\chi^2_d$ tính bằng số học khoảng), được chặn dưới (làm tròn xuống):
+\[
+\Prob(X_1=z)\ge
+\begin{cases}
+7.415\times10^{-6},\ 2.937\times10^{-3},\ 1.868\times10^{-2} & \text{tam giác, }w/w_c=1.1,2,5,\\
+1.257\times10^{-39},\ 1.446\times10^{-29},\ 2.024\times10^{-25} & \text{simplex, }w/w_c=1.1,2,5,\\
+4.551\times10^{-4} & \text{chữ nhật, }w=5,\\
+7.484\times10^{-38} & \text{hộp, }w=5.
+\end{cases}
+\]
+(Lưới ô cho tam giác và chữ nhật, quả cầu giải tích cho các cấu hình khác.) Chúng \emph{chứng minh} mọi lưu vực sink
+của bảng có xác suất dương, kể cả simplex ở $1.1$ và $2\,w_c$ nơi không nguồn mẫu nào rơi vào; chúng đến từ một
+quả cầu quanh đúng một nguồn $x_0=0$ và \emph{không} là ước lượng kích thước lưu vực. (3) \emph{Từng nguồn},
+trên quỹ đạo dấu phẩy động nên \emph{không} được chứng nhận: một nguồn đạt ở $\tilde\tau$ khi profile tính được nằm
+trong nửa bán kính của một quả cầu được chứng nhận cho giá trị hiện tại của $\eps^2/t^2$ (Mệnh
+đề~\ref{ch06:prop-certsink}) và một tích phân với dung sai chặt hơn trăm lần khớp trong nửa bán kính đó. Mọi nguồn
+proxy đếm ở $\tilde\tau=10^3$ và $10^4$ đều đạt, ở mọi dòng sink. Ở $\tilde\tau=10^2$ proxy còn đếm vài nguồn chưa đạt
+(tam giác ở $1.1\,w_c$, chữ nhật, hộp); một trong hai nguồn như vậy của hộp về sau rời đi.
+
+\begin{addednote}[: tính lại chặn simplex bằng tay]
+Simplex ở $1.1\,w_c$: $w=1.1\cdot4.8016=5.282$, $C=2(1+2w)=23.13$, $\lambda_t\approx|\tr\Gamma|/8=0.01035$. Khi đó
+$\rho=2\lambda_t/3C\approx2.98\times10^{-4}$, $\lambda_1=\lambda_t/3$, $s=e\lambda_1\rho^2\approx8.4\times10^{-10}$, và
+$\Prob(\chi^2_8<s)\approx(s/2)^4/4!\approx1.26\times10^{-39}$. Tính đầy đủ bằng Python (dấu phẩy động, không phải số học
+khoảng) cho $1.2579\times10^{-39}$, $1.4469\times10^{-29}$, $2.0247\times10^{-25}$ ở $1.1,2,5\,w_c$, khớp ba chặn của bài tới chữ
+số được in. Với tam giác, quả cầu giải tích chỉ cho $7.7\times10^{-8}$ ở $1.1\,w_c$, nhỏ hơn $7.415\times10^{-6}$ của bài:
+đúng như bài nói, lưới ô cho phép $\rho$ lớn hơn.
+\end{addednote}
+
+\paragraph{Mẫu lớn hơn cho simplex.} Với $65\,536$ nguồn mới mỗi dòng, có một nguồn đạt ở $2\,w_c$ (khoảng
+Clopper--Pearson $95\%$ $[3.9\times10^{-7},8.5\times10^{-5}]$) và không nguồn nào ở $1.1\,w_c$ (cận trên $5.6\times10^{-5}$). Vậy hai lưu vực
+này, khác rỗng theo chặn chứng nhận, có xác suất dưới khoảng $10^{-4}$ ở độ tin cậy $95\%$. (Người soạn đã kiểm ba
+cận Clopper--Pearson bằng phân phối Beta.)
+
+\begin{exercise}
+Chứng minh $\int_0^\tau\beta\,ds=\tfrac12(e^\tau-1)^2$ với $\beta=te^{2\tau}$, $t=1-e^{-\tau}$, và kiểm rằng $\beta(0)=0$. Giải thích vì sao chặn
+của Mệnh đề~\ref{ch06:prop-certbasin} chỉ dùng phân phối của $|x_0|$, không dùng hướng của $x_0$.
+\end{exercise}
+
+% ======================================================================
+\subsection{Tổ hợp có dấu và negative prompt tại điểm hòa hai nguyên tử}
+\label{ch06:sec-signed}
+
+\paragraph{Nhắc lại.} Tại trung điểm $z$ của $a,b$ với $\nn(z)=\{a,b\}$, mỗi prior $p$ có log-odds nửa
+$B(p)=\tfrac12\log(p(a)/p(b))$, và profile là nghiệm của $F(\zeta)=\sum_kc_k\tanh(\zeta+B(p_k))=0$; $\Gamma$ cùng dấu với
+$F'$. Mệnh đề \texttt{prop:twoatom}: muốn có blend thì phải \emph{trừ} một prior trung gian (có $B$ nằm giữa
+nhỏ nhất và lớn nhất).
+
+\paragraph{Lấy mẫu ngẫu nhiên các tổ hợp} \paperref{A, ``Signed combinations at a two-atom tie''}. Số prior
+đều trên $\{2,\dots,5\}$; các log-odds nửa độc lập, đều trên $[-4,4]$, được sắp; hệ số là Gauss chuẩn độc lập
+nhân một thừa số chung đều trên $[0.5,6]$, chuẩn hóa để tổng bằng một sau khi bỏ $159$ trên $4000$ lần rút có
+tổng dưới $0.2$ về trị tuyệt đối (seed $0$). Một profile có $F'<0$ là một điểm cắt không đi xuống của $F$ trên
+lưới bước $0.0025$ trong $[-30,30]$. \textbf{Kết quả}: trong $3841$ tổ hợp, $143$ tổ hợp có profile với $F'<0$
+\emph{đều} trừ một prior trung gian, và mọi trường hợp ba prior có mẫu dấu của (b). Ngược lại, trong $1583$ tổ
+hợp có trừ một prior trung gian, $1440$ \emph{không} có profile như vậy: điều kiện là cần, không đủ.
+
+\paragraph{Các công thức cụ thể} (bộ giải cứng với quy tắc dừng như Mục~\ref{ch06:sec-line}). Phép hội
+bằng nhau ở $B=1$, $w=2w_c$: $0.406$; phép hội không đều $(c_+,c_-)=(1.2,0.8)$ ở $B=2$: $0.742$. Một prompt dương
+cho $a$ và một prompt âm cho $b$ ($B=\pm2$): xác suất $0$, cả với nền không điều kiện, hệ số $(3,-1,-1)$, và
+dạng thế $3v_a-2v_b$. Prompt dương cho $a$ với một prompt âm ưu tiên $a$ ít hơn ($B=2$ và $0.25$, hệ số $0.91$ và
+$-4$, hệ số không điều kiện $4.09$): $0.316$.
+
+\subsubsection{Negative prompt trên nền không điều kiện}
+
+\paperref{A, apx:negprompt} Công thức
+$v_{\mathrm{unc}}+s(v_{\mathrm{pos}}-v_{\mathrm{unc}})-s_{\mathrm{neg}}(v_{\mathrm{neg}}-v_{\mathrm{unc}})$ có hệ số
+$1-s+s_{\mathrm{neg}}$, $s$, $-s_{\mathrm{neg}}$, tổng bằng một. Theo \texttt{prop:twoatom}(b) nó chỉ có thể trộn khi
+$0<B(p_{\mathrm{neg}})<B(p_{\mathrm{pos}})$ và $1-s+s_{\mathrm{neg}}>0$. Đặt $r_+=e^{2B(p_{\mathrm{pos}})}$, $r_-=e^{2B(p_{\mathrm{neg}})}$,
+và với $x>0$:
+\begin{align*}
+g_s(x)&=\frac{h_s(x)(1+r_-x)}{2(r_--1)x(1+r_+x)},\qquad h_s(x)=r_+x^2+(2s-1)(r_+-1)x-1,\\
+Q_s(x)&=r_-r_+^2x^4+2r_-r_+x^3+\kappa_sx^2+2r_+x+1,\qquad \kappa_s=r_+^2+r_--2s(r_+-1)(r_+-r_-).
+\end{align*}
+
+\begin{proposition}[Negative prompt trộn trên đúng một khoảng bị chặn của thang đo; \paperref{A, prop:negprompt}]
+\label{ch06:prop-negprompt}
+\emph{Thiết lập.} Công thức trên với $s,s_{\mathrm{neg}}>0$, tại trung điểm $z$ của $a,b$ với $\nn(z)=\{a,b\}$,
+$B(p_{\mathrm{pos}})>B(p_{\mathrm{neg}})>0$.
+
+\emph{Kết luận.} (a) Nếu $Q_s$ không có hai nghiệm dương đơn, đặc biệt nếu $\kappa_s\ge0$, công thức có đúng một profile
+với mỗi $s_{\mathrm{neg}}$, có $F'>0$, và $\Prob(X_1=z)=0$, trừ khi $Q_s$ có nghiệm kép $x_0>0$ và
+$s_{\mathrm{neg}}=g_s(x_0)$. (b) Ngược lại, gọi $x_1<x_2$ là hai nghiệm dương của $Q_s$ và $I_s=(g_s(x_2),g_s(x_1))$, một khoảng
+mở bị chặn. Với $s_{\mathrm{neg}}\in I_s$ công thức có đúng ba profile, đều hyperbolic, cái giữa có $F'<0$, và luật điểm
+cuối từ $\pi_0$ có nguyên tử tại $z$. Với $s_{\mathrm{neg}}\notin\overline{I_s}$ có một profile, $F'>0$, $\Prob(X_1=z)=0$. Tại hai
+đầu mút của $I_s$ một profile suy biến.
+\end{proposition}
+
+\emph{Chứng minh.} Mệnh đề này được phát biểu và chứng minh chi tiết ở Chương~\ref{ch:04}, mục về negative prompt
+(bốn bước: profile là tập mức của $G=-H/\Delta$; viết $G$ theo $x=e^{2\zeta}$ để dấu của $G'$ là dấu của đa thức $Q_s$;
+quy tắc dấu Descartes cho nhiều nhất hai điểm tới hạn; đọc hình dạng của $g_s$). Ở đây ta chỉ dùng kết luận để đọc bảng số.
+
+\paragraph{Hệ quả được bài ghi.} Vì $Q_s$ có hệ số dương khi $\kappa_s\ge0$, không thang âm nào trộn khi
+$s\le(r_+^2+r_-)/(2(r_+-1)(r_+-r_-))$, bằng $0.525$, $0.591$, $0.505$ cho ba cặp của Bảng~\ref{ch06:tab-negprompt}, khớp
+dòng đầu của nó. Với thang bằng nhau $s_{\mathrm{neg}}=s$, nhân $F$ với $(1+x)(1+r_+x)(1+r_-x)$ được đa thức bậc ba
+$r_-r_+x^3+(2s(r_+-r_-)-r_+r_-+r_++r_-)x^2+(2s(r_+-r_-)-r_+-r_-+1)x-1$, mà nghiệm dương là các profile; có sink cần ba
+nghiệm, tức dấu xen kẽ, $r_++r_--1<2s(r_+-r_-)<r_+r_--r_+-r_-$, bất khả khi $(r_+-2)(r_--2)\le3$. Ở $B(p_{\mathrm{neg}})=\tfrac14$,
+$r_-<2$, nên thang bằng nhau không bao giờ trộn ở đó.
+
+\begin{table}[htb]
+\centering\small
+\caption{Thang âm $s_{\mathrm{neg}}$ để công thức nền không điều kiện có profile sink, với ba cặp
+$B(p_{\mathrm{pos}}),B(p_{\mathrm{neg}})$ (Bảng \texttt{tab:negprompt}). Mỗi tập là một khoảng mở hoặc rỗng; đầu mút làm tròn ba chữ số.}
+\label{ch06:tab-negprompt}
+\begin{tabular}{@{}rlll@{}}
+\toprule
+$s$ & $2,\tfrac14$ & $2,1$ & $3,\tfrac12$\\
+\midrule
+$0.5$ & không & không & không\\
+$0.91$ & $(3.41,6.06)$ & $(0.811,0.832)$ & $(1.79,14.7)$\\
+$1$ & $(3.83,8.13)$ & $(0.962,1.06)$ & $(2.02,20.6)$\\
+$1.5$ & $(5.90,23.3)$ & $(1.71,2.74)$ & $(3.21,63.4)$\\
+$2$ & $(7.78,42.6)$ & $(2.41,4.82)$ & $(4.31,118)$\\
+$3$ & $(11.3,88.3)$ & $(3.75,9.66)$ & $(6.37,247)$\\
+$5$ & $(17.7,195)$ & $(6.33,20.8)$ & $(10.3,549)$\\
+$7.5$ & $(25.4,343)$ & $(9.46,36.2)$ & $(14.9,968)$\\
+$10$ & $(32.8,501)$ & $(12.5,52.5)$ & $(19.4,1410)$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Bảng được tính \emph{không} dùng mệnh đề (đánh giá $G$ tại $600\,001$ điểm của $[-30,30]$, hợp các miền giá trị trên
+các khúc giảm, kiểm mỗi khoảng bằng bộ tìm nghiệm ở giữa và $2\%$ ngoài mỗi đầu); mọi ô khớp $g_s$ tại các nghiệm
+của $Q_s$ tới ba chữ số. Thang bằng nhau trên lưới bước $0.01$ trong $[0.05,10]$ chỉ trộn ở cặp $2,1$ với
+$s\in[0.97,1.06]$; với cặp khác thì có, ví dụ $s\in(1.07,5.70)$ ở $3,2$. Công thức với xác suất $0.316$ ở trên nằm trong
+khoảng của dòng $s=0.91$ (cột $2,\tfrac14$: $4\in(3.41,6.06)$).
+
+\begin{addednote}[: kiểm số cho Mệnh đề~\ref{ch06:prop-negprompt}]
+Người soạn kiểm bằng \texttt{sympy} đồng nhất thức $u'v-uv'=Q_s$, kiểm $-H/\Delta=g_s(e^{2\zeta})$ tại một điểm, tính lại ba
+ngưỡng $0.525,0.591,0.505$, và tính lại các ô $s\in\{0.91,1,2,10\}$ của Bảng~\ref{ch06:tab-negprompt} từ nghiệm của $Q_s$: khớp
+mọi chữ số in.
+\end{addednote}
+
+% ======================================================================
+\subsection{Trung bình nhãn có dẫn hướng trên cặp ảnh CIFAR-10}
+\label{ch06:sec-cifar}
+
+\paragraph{Câu hỏi.} Hệ quả \texttt{cor:wc-exact} nói ngưỡng $w_c=1/\sinh^2B$ đúng tại trung điểm hai nguyên tử
+với $\nn(z)=\{a,b\}$ trong \emph{mọi} tập train và mọi chiều. Trong chiều $3072$ với $2000$ ảnh, trường chính xác có
+thực sự đưa một tỉ lệ dương nguồn về trung điểm không? Bài nói rõ: đây là \emph{minh họa} định lý hai nguyên tử
+trong chiều cao, không phải một bối cảnh nhiễu nhãn thực tế, và các tỉ lệ là độ lớn \emph{không được chứng nhận}.
+
+\paragraph{Thiết lập} \paperref{A, app:cifar-composition}.
+\begin{enumerate}[leftmargin=1.5em]
+\item Bài toán inpainting như Mục~\ref{ch06:sec-kernel} ($N=2000$, $\R^{3072}$, nhãn là nửa trên, $k=1536$). Trường
+  ghép: trung bình hai trường điều kiện chính xác tại nhãn $y^i,y^j$ của cặp, dẫn hướng ngược trường không điều kiện.
+\item Băng thông đặt theo cặp, $h=|y^i-y^j|/2$, để $B=1$, $w_c=0.724$.
+\item Có $81$ cặp láng giềng gần nhất lẫn nhau (mutual nearest neighbours); cả $81$ không có ảnh nào khác trong bán kính
+  $r=|a_i-a_j|/2$ quanh trung điểm, như \texttt{thm:spectral}(c) yêu cầu; mọi cặp có lề (margin) $\rho_l^2\ge3.2$. Tám cặp
+  lề lớn nhất (trung điểm cách mọi ảnh khác hơn $\sqrt{5.2}\,r$) được chọn; ảnh của chúng cách nhau $0.54$ tới $0.90$ lần
+  trung vị khoảng cách láng giềng gần nhất: giống nhưng khác nhau. Để việc chọn không quyết định kết quả, thêm
+  mười hai cặp ngẫu nhiên trong $73$ cặp còn lại (seed $20261108$), ở $w/w_c\in\{0.9,1.1,2,5\}$.
+\item $512$ nguồn Gauss dùng chung cho mọi cặp và cường độ.
+\item Theo dõi mỗi nguồn trong trường đầy đủ $2000$ nguyên tử bằng Bogacki--Shampine (dung sai tương đối $10^{-6}$).
+  Khi cả ba hậu nghiệm đặt lên cặp khối lượng trên $1-10^{-12}$, \emph{chuyển giao} (handoff) sang trường hai nguyên
+  tử. Nếu cả ba tập trung vào cùng một nguyên tử trước, giữ phép gán đó.
+\item Sau handoff, với $q$ là độ dời khỏi trung điểm di động $tz$ dọc trục cặp và $\lambda=rt/\eps$, biến
+  $\zeta=\lambda q/\eps$ thỏa $d\zeta/d\lambda=\zeta/\lambda+\lambda F_w(\zeta)$. Trên ngưỡng, vượt nghiệm dương ngoài cùng là thoát; tại một
+  tường cố định $a>0$ bên trong nghiệm đó, $a+\lambda^2F_w(a)<0$ giữ quỹ đạo trong $[-a,a]$ mãi về sau, và $\zeta$ bị chặn
+  kéo theo hội tụ về trung điểm. Khi không phép thử nào quyết định, tích phân tới một sự kiện chắn và so hai
+  dung sai $10^{-8}$, $10^{-10}$; thất bại hay mâu thuẫn thì để ``chưa giải quyết''.
+\end{enumerate}
+
+\paragraph{Kết quả.} Tám cặp chọn, mỗi cường độ $4096$ tổ hợp cặp--nguồn: số tới trung điểm là $109$, $917$, $2075$,
+$2608$ ở $w/w_c=1.1,2,5,10$, tức tỉ lệ tăng từ $0.224$ ở $2w_c$ tới $0.637$ ở $10w_c$. Mười hai cặp ngẫu nhiên ($6144$
+tổ hợp): $41$ ở $1.1w_c$, $309$ ($0.050$) ở $2w_c$, $874$ ở $5w_c$; thêm một nguồn chưa giải quyết ở $5w_c$. Mọi cặp có tỉ
+lệ dương ở $2w_c$. Dưới ngưỡng, mô hình rút gọn gán mọi hình chiếu khác không cho một nguyên tử của cặp (theo
+\texttt{thm:composition}(b), một định lý về trường hai nguyên tử, không phải trường đầy đủ). Tại $w=w_c$, profile
+không hyperbolic và \texttt{thm:wc} cho xác suất $0$ cả trong trường CIFAR đầy đủ.
+
+\paragraph{Kiểm tra độ nhạy.} Tích phân ngược độc lập từ một tường bẫy trong và một nghiệm thoát ngoài khớp với bộ
+phân loại tiến ở mọi handoff trên ngưỡng. Trong $95\,232$ quyết định được so, $59\,390$ tới một handoff cặp. Các lớp
+cùng nguồn khớp trên cả tám cặp khi đổi dung sai handoff thành $10^{-9}$ hoặc dung sai tích phân thành $10^{-8}$, ở
+$w/w_c=0.9,1.1,2,5,10$. Chạy lại trường đầy đủ cho $12$ tổ hợp (cặp 1104/1984 và gần biên lưu vực) với dung sai
+handoff $10^{-14}$, tích phân $10^{-8}$/$10^{-11}$: cả $12$ khớp. Bắt đầu ở $\tau=0$ thay vì $\tau=10^{-4}$ giữ nguyên cả ba
+phép gán gần biên. Với một băng thông toàn cục thay vì theo cặp, $B$ sẽ thay đổi giữa các cặp; cấu hình này
+chưa được tính.
+
+\paragraph{Cặp gần trùng.} Không hai ảnh nào trong $2000$ ảnh gần trùng (cosine SSCD lớn nhất $0.805$). Bài lấy hai
+cặp ảnh train CIFAR-10 có cosine SSCD lớn nhất trong số cặp có đúng một ảnh trong lần rút (cosine $0.960$, $0.932$;
+khoảng cách pixel $7.22$, $8.18$) và thêm ảnh kia vào ($N=2001$). Với $B=1$: không nguồn nào tới trung điểm dưới
+$w_c$; ở $w/w_c=1.1,2,5,10$ tỉ lệ là $0.037$, $0.125$, $0.107$, $0.086$ (cặp 1) và $0.039$, $0.357$, $0.869$, $0.992$ (cặp 2).
+Trung điểm có cosine $0.98$ tới cả hai ảnh của cặp 1, $0.948$ và $0.962$ ở cặp 2, nên SSCD gọi nó là bản sao của
+\emph{cả hai}; ratio test cho nó trượt (hai ảnh gần nhất cách đều). Ở cosine $0.5$ và phân vị $99\%$ SSCD không tách
+riêng cặp gần trùng: nó cũng gọi trung điểm của sáu trong tám cặp chọn là bản sao của cả hai ảnh; ở phân vị
+$99.9\%$ thì không cái nào.
+
+\subsubsection{Chặn sau handoff (tóm tắt các phát biểu)}
+
+\paperref{A, apx:pf-handoff} Handoff là một xấp xỉ: các ảnh khác vẫn có khối lượng dương. Bài chặn sai lệch
+\emph{hậu nghiệm}. Ký hiệu: $z=(a_i+a_j)/2$, $r=|a_i-a_j|/2$, $e=(a_i-a_j)/2r$, $O$ là các ảnh khác,
+$\rho_l=|a_l-z|/r>1$, $\alpha_l=\langle a_l-z,e\rangle/r$, $\alpha_{\max}$, $\rho_{\max}$ là cực đại trên $O$. Ba prior: nhiễu nhãn tại $y^i,y^j$ và
+đều, hệ số $c=(\tfrac{1+w}2,\tfrac{1+w}2,-w)$, log-odds nửa $B,-B,0$. Biến profile $s=r\beta q$, $q=\langle x-tz,e\rangle$;
+$E_a=-|x-ta|^2/2\eps^2$; $\mu_k$ là khối lượng ngoài cặp của hậu nghiệm $k$;
+\[
+R^u=\sum_{l\in O}\frac{e^{E_{a_l}}}{e^{E_{a_i}}+e^{E_{a_j}}}=\frac{\mu_3}{1-\mu_3},\qquad K_c=(1+w)e^{2B}+w,
+\]
+\[
+\chi(\sigma)=\min_{l\in O}\Bigl[\tfrac12(\rho_l^2-1)-F(\sigma)(\alpha_l-\tanh\sigma)\Bigr].
+\]
+Quy tắc handoff cho $\mu_k<\mathrm{tol}$, nên $R^u<\theta:=\mathrm{tol}/(1-\mathrm{tol})$.
+
+\begin{itemize}[leftmargin=1.5em]
+\item \textbf{Động lực logit} (lem:logit-dynamics). Với $u=x-tz$, $\delta=|a_l-z|^2-|a-z|^2$, $L=E_{a_l}-E_a$:
+  $L=\beta\langle u,a_l-a\rangle-\tfrac{\beta t}2\delta$ và $\dot L=L/t-\beta(\delta/2-\langle\bar m-z,a_l-a\rangle)$. \emph{Mấu chốt}: vì
+  $d(x-ta)/d\tau=\bar m-x-\eps a$ và $d\eps^{-2}/d\tau=2\eps^{-2}$, ta có $\frac{d}{d\tau}\frac{|x-ta|^2}{2\eps^2}=\frac{\langle x-ta,\bar m-a\rangle}{\eps^2}$;
+  phần còn lại là khai triển với $x-ta=u-t(a-z)$.
+\item \textbf{Phương trình profile có dư} (lem:handoff-profile).
+  $ds/d\tau=s/t+r^2\beta F(s)+r\beta\langle\omega,e\rangle$, $\omega=\sum_kc_k\sum_{l\in O}q_{k,l}(a_l-\bar a_k)$, $\bar a_k=z+r\tanh(s+B_k)e$, với
+  $|\langle\omega,e\rangle|\le r(\alpha_{\max}+1)\sum_k|c_k|\mu_k$, $|\omega|\le r(\rho_{\max}+1)\sum_k|c_k|\mu_k$.
+\item \textbf{So sánh prior} (lem:handoff-prior). Với prior Gauss nhiễu nhãn (nhân cực đại tại chính nhãn), $\mu_k\le e^{2B}R^u$
+  cho $k=1,2$, $\mu_3\le R^u$, và $\sum_k|c_k|\mu_k\le K_cR^u$. Bài nhấn mạnh bổ đề dùng cấu trúc này, không đúng với prior bất kỳ.
+\item \textbf{Odds ngoài cặp} (lem:handoff-odds). Khi $R^u\le\tfrac12$: $\dot R^u\le-\beta(\min_l\kappa_l)R^u$ và
+  $\min_l\kappa_l\ge r^2[\chi(s)-K_c(\rho_{\max}+1)^2R^u]$.
+\item \textbf{So sánh sau handoff} (prop:handoff). Nếu hệ ``bao'' (envelope)
+  $\Delta'=(\tfrac1t+r^2\beta\Phi)\Delta+r^2\beta K_c(\alpha_{\max}+1)\bar R$, $\bar R'=-r^2\beta\hat\kappa\bar R$, khởi đầu $\Delta=\epsilon_0$, $\bar R=\theta+\epsilon_0$, có
+  nghiệm với $\bar R\le\tfrac12$ (giả thiết; $\Phi$ chặn trên $F'$ gần $\hat s$, $\hat\kappa$ chặn dưới $\chi$ trừ hiệu chỉnh), thì $|s-\hat s|<\Delta$
+  và $R^u<\bar R$ trên cả khoảng, với $\hat s$ là nghiệm hai nguyên tử. Chứng minh: đặt $T^\ast$ là thời điểm cuối cả hai bất
+  đẳng thức chặt còn đúng; Bước 1 cho $R^u/\bar R$ không tăng; Bước 2 dùng định lý giá trị trung bình và Grönwall cho đạo
+  hàm Dini với $\upsilon=\Delta-|s-\hat s|$ để có $\upsilon\ge\epsilon_0\exp(\cdots)>0$; Bước 3 kéo dài qua $T^\ast$, mâu thuẫn.
+\item \textbf{Phân loại bền} (cor:handoff). (i) Nếu $a:=|\hat s|+\Delta<s_u$, $a/t+r^2\beta F(a)+r^2\beta K_c(\alpha_{\max}+1)\bar R<0$ và
+  $\inf_{|\sigma|\le a}\chi>K_c(\rho_{\max}+1)^2\bar R$ thì quỹ đạo đầy đủ hội tụ về trung điểm. (ii) Nếu $|\hat s|-\Delta>s_u$ (hay $>0$ khi
+  $w\le w_c$) cùng các điều kiện tương tự thì hội tụ về $a_i$ hay $a_j$ theo dấu của $\hat s$.
+\item \textbf{Giữ nguyên tử đơn} (prop:retention). Nếu mọi hậu nghiệm đặt khối lượng $>1-\mathrm{tol}$ lên cùng $a_\star$ và
+  $(\sum_k|c_k|)\theta D_\star<d_\star/2$ ($d_\star,D_\star$ là khoảng cách nhỏ nhất, lớn nhất từ $a_\star$) thì $x_t\to a_\star$. Ý chính: khi
+  $|\bar m-a_\star|<d_\star/2$, mọi logit $L_{j,\star}$ giảm, nên khối lượng ngoài $a_\star$ giảm, nên $\bar m$ càng gần $a_\star$: một lập
+  luận ``tự củng cố'' (bootstrap).
+\end{itemize}
+
+\paragraph{Kiểm tra.} Trên dữ liệu tổng hợp ($d=4$, $N=7$, $B=1$, $w/w_c\in\{0.5,2,5\}$, $12$ tập train, Radau $10^{-12}$, handoff
+ở dung sai cố ý lớn $10^{-2}$ hay $10^{-4}$), $34$ ca tới handoff, và ở mọi thời điểm lưu (tới $211$ mỗi ca) $|s-\hat s|\le\Delta$, $R^u\le\bar R$,
+với $\max|s-\hat s|/\Delta=0.135$, $\max R^u/\bar R=0.93$. Trên CIFAR-10, cả $59\,390$ handoff cặp lưu trữ ($20\,464$ chọn, $6\,683$ ngẫu
+nhiên, $9\,244$ và $9\,390$ ở hai lần chạy độ nhạy, $6\,749$ và $6\,860$ ở các lần chạy $w$ lớn) qua phép thử sau handoff với đúng
+lớp của bản phát lại ($19\,129$ trung điểm, $40\,261$ nguyên tử); $\Delta$ lớn nhất lúc quyết định là $3.05\times10^{-5}$ (đơn vị $s$). Quy tắc
+nguyên tử đơn: $(1+2w)\theta D_\star/(d_\star/2)\le2.7\times10^{-7}$ cho mọi quyết định. \textbf{Giới hạn, như bài}: đây không phải chứng
+nhận quỹ đạo chính xác, vì trạng thái handoff đến từ tích phân dấu phẩy động của trường đầy đủ ở dung sai $10^{-6}$ mà sai số
+không bị chặn, và bao cùng các phép thử được đánh giá bằng dấu phẩy động, không bằng số học khoảng.
+
+\begin{exercise}
+Kiểm bước mấu chốt của động lực logit: với $dt/d\tau=\eps$, $d\eps/d\tau=-\eps$ và $dx/d\tau=\bar m-x$, chứng minh
+$\frac{d}{d\tau}\frac{|x-ta|^2}{2\eps^2}=\frac{\langle x-ta,\bar m-a\rangle}{\eps^2}$.
+\end{exercise}
+
+% ======================================================================
+\subsection{Mạng học trung bình nhãn có dẫn hướng}
+\label{ch06:sec-learned}
+
+\paragraph{Câu hỏi.} Mệnh đề \texttt{prop:regular}(a): một trường học được có hằng số Lipschitz khả tích thì luật
+điểm cuối không có nguyên tử. Để khớp trường chính xác tại một điểm hòa, bộ dự đoán dữ liệu cần hằng số Lipschitz
+cỡ $\eps^{-2}$ (vận tốc: $\eps^{-3}$), vì trung bình hai nguyên tử chính xác thay đổi một lượng cố định qua một lớp bề
+rộng $O(\eps^2)$. Vậy mạng thật có tái tạo lưu vực trộn của \texttt{thm:composition} không?
+
+\begin{intuition}
+Trong biến $\zeta=tx/\eps^2$, mọi thứ xảy ra trong một ``lớp biên'' rộng $\eps^2$ quanh điểm hòa. Một MLP nhận $x$ không
+``nhìn thấy'' lớp này khi $\eps=10^{-5}$. Đưa thêm đầu vào $\chSXasinh(tx/\eps^2)$, đặt tâm tại điểm hòa, là cho mạng một
+cái kính lúp đúng chỗ: nó là một \emph{oracle}, vì phải biết trước điểm hòa ở đâu.
+\end{intuition}
+
+\paragraph{Thiết lập} \paperref{A, app:learned-composition}.
+\begin{enumerate}[leftmargin=1.5em]
+\item Dữ liệu: $\D=\{(-1,-1),(1,1)\}$ với nhiễu nhãn Gauss $h=1$; và ba nguyên tử trên đường tròn đơn vị với nhãn one-hot, $h=1$
+  (tam giác, $\kappa=2$, $w_c=1.160$).
+\item Mạng: MLP rộng $128$, sâu $4$, $2\times10^5$ bước, batch $2048$, AdamW không weight decay, bước học $3\times10^{-3}$ (thấp
+  nhất về loss CFM held-out trong $\{3\times10^{-4},10^{-3},3\times10^{-3}\}$ ở $5\times10^4$ bước, một seed), lịch cosine, cắt gradient ở $1$,
+  bỏ điều kiện (condition dropout) $0.1$, mẫu nội suy mới mỗi bước. Năm seed.
+\item Các biến thể: \emph{vận tốc} (hồi quy $X_1-X_0$); vận tốc với $1-t$ log-đều (có trọng số quan trọng, mục tiêu không
+  đổi); vận tốc với mạng không điều kiện riêng (bốn seed); \emph{dữ liệu} (hồi quy $X_1$) với hay không có đầu vào
+  $\chSXasinh(tx/\eps^2)$; \emph{chưng cất} (distillation): cùng kiến trúc nhưng hồi quy trung bình hậu nghiệm chính xác, một đối
+  chứng dương cho bộ giải và kiến trúc, không phải mô hình học từ dữ liệu.
+\item Tích phân trường ghép từ $2048$ nguồn đầu trong $16\,384$ nguồn Gauss chung, trong $\tau$, trước theo $x$ rồi theo $\zeta$, bằng
+  ROS2 thích nghi từng nguồn ở dung sai $10^{-5}$ và $10^{-7}$. \emph{Độ chiếm} (occupancy) là tỉ lệ nguồn trong bán kính
+  $\delta=0.05$ của trung điểm tại khe $\eps=10^{-5}$.
+\item Kiểm tra bộ giải: giữa hai dung sai, lớp điểm cuối khác nhau tối đa $1.32\%$ nguồn (hai nguyên tử) và $0.98\%$ (tam
+  giác), độ chiếm đổi tối đa $0.005$ và $0.009$. RK4 bước cố định, dùng lúc đầu, bất ổn khi $\beta|F'|\Delta\tau>2.8$, không cho
+  khối lượng trung điểm nào kể cả với đối chứng dương, và bị loại.
+\end{enumerate}
+
+\begin{table}[htb]
+\centering\footnotesize\setlength{\tabcolsep}{3pt}
+\caption{Bảng chính \texttt{tab:learned-main}: tỉ lệ $2048$ nguồn chung trong bán kính $0.05$ của mục tiêu ở $\eps=10^{-5}$, trung
+bình $\pm$ s.d.\ quần thể qua năm seed (sai số chuẩn nhị thức $\le0.011$). ``Exact'': xác suất dưới $\pi_0$ (hai nguyên tử); với tam
+giác, tỉ lệ trong $4096$ nguồn đầu. ``Oracle'': thêm $\chSXasinh(tx/\eps^2)$ đặt tâm tại điểm hòa, một đối chứng dương. --: không đếm.}
+\label{ch06:tab-learned-main}
+\begin{tabular}{@{}llccccc@{}}
+\toprule
+mục tiêu & $w$ & exact & vận tốc & vận tốc, oracle & dữ liệu & dữ liệu, oracle\\
+\midrule
+hai nguyên tử, $B=1$: trung điểm & $2w_c$ & $0.406$ & $0.000\pm0.000$ & $0.294\pm0.152$ & $0.083\pm0.166$ & $0.401\pm0.006$\\
+ & $5w_c$ & $0.878$ & $0.000\pm0.000$ & $0.881\pm0.003$ & $0.000\pm0.000$ & $0.878\pm0.001$\\
+hai nguyên tử, $B=2$: trung điểm & $2w_c$ & $0.182$ & $0.001\pm0.001$ & $0.038\pm0.066$ & $0.000\pm0.000$ & $0.177\pm0.007$\\
+hai nguyên tử, $B=3$: trung điểm & $2w_c$ & $0.069$ & $0.049\pm0.088$ & $0.038\pm0.076$ & $0.000\pm0.000$ & $0.056\pm0.030$\\
+ & $5w_c$ & $0.221$ & $0.051\pm0.094$ & $0.044\pm0.087$ & $0.000\pm0.000$ & $0.167\pm0.084$\\
+tam giác, $\kappa=2$: tâm & $2w_c$ & $0.133$ & $0.000\pm0.000$ & $0.146\pm0.077$ & $0.000\pm0.000$ & $0.143\pm0.004$\\
+ & $5w_c$ & $0.673$ & $0.000\pm0.000$ & $0.579\pm0.262$ & $0.000\pm0.000$ & $0.692\pm0.023$\\
+ & $10w_c$ & $0.952$ & $0.000\pm0.000$ & $0.769\pm0.378$ & $0.000\pm0.000$ & $0.962\pm0.005$\\
+tam giác: trung điểm cạnh & $2w_c$ & $0.426$ & $\le3/2048$ & -- & -- & $\le3/2048$\\
+ & $5w_c$ & $0.306$ & $\le3/2048$ & -- & -- & $\le3/2048$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Cách đọc từng cột.}
+\begin{itemize}[leftmargin=1.5em]
+\item \textbf{Vận tốc chuẩn}: bỏ lỡ blend ở mọi cường độ (tối đa $0.001$ ở $B\in\{1,2\}$, không gì ở tâm tam giác). Ở $B=1$, cả
+  $1-t$ log-đều lẫn mạng không điều kiện riêng không đổi điều đó. Ở $B=3$ ($w_c=0.010$) mạng vận tốc lại đặt khối lượng ở
+  trung điểm ở \emph{mọi} $w$, kể cả $w=0$ ($0.048\pm0.083$, Bảng \texttt{tab:learned-composition}), nơi trường chính xác không đặt gì,
+  với độ lệch chuẩn cỡ trung bình: một \emph{lỗi} của trường học được, không phải lưu vực của trường chính xác.
+\item \textbf{Dữ liệu, oracle}: trong mọi seed ở $B\in\{1,2\}$ nằm trong $0.029$ của tỉ lệ chính xác trên cùng nguồn (qua mọi $w$
+  lưu trữ), và trên tam giác trong $0.018$, trừ một seed ở $5w_c$ (cao hơn $0.055$, và vẫn đang tăng khi $\eps$ giảm). Ở $B=3$ seed
+  $1$--$4$ ở trong $72$ nguồn ($0.036$) của số đếm chính xác, nhưng seed $1$ và $4$ để trống trung điểm ngay trên $w_c$
+  (nơi số đếm chính xác tối đa $72$), và seed $0$ để trống nó tới $5w_c$.
+\item \textbf{Vận tốc, oracle}: chỉ gần như vậy ở một số seed và một số cường độ. Ví dụ ở $B=1$: cả năm seed cho $0.877$--$0.885$ ở
+  $5w_c$, nhưng ở $2w_c$ bốn seed cho $0.299$--$0.406$ và một seed cho $0$. Trên tam giác bốn seed khớp, một seed thất bại ($0.055$ và
+  $0.013$).
+\item \textbf{Dữ liệu, không oracle}: để trống trung điểm ở $w\ge5w_c$ (phù hợp \texttt{prop:regular}(b) cho bộ dự đoán bị chặn, dù mạng
+  không bị cắt), và đạt trung điểm ở đúng một seed tại $B=1$, $2w_c$ ($0.415$, các seed khác $0$; nên trung bình $0.083\pm0.166$).
+\item \textbf{Trung điểm cạnh của tam giác}: mạng chuẩn, mạng dữ liệu (có oracle tâm) và mạng chưng cất để chúng gần như trống ($\le3/2048$),
+  dù trường chính xác đặt $0.426$ và $0.306$ ở đó. Mạng chỉ tái tạo blend \emph{tại điểm hòa mà đầu vào của nó được đặt tâm}.
+\end{itemize}
+
+\begin{table}[htb]
+\centering\footnotesize\setlength{\tabcolsep}{3pt}
+\caption{Một phần bảng theo seed \texttt{tab:learned-perseed}: số nguồn (trong $2048$) trong bán kính $0.05$ của mục tiêu, seed $0$ tới $4$.}
+\label{ch06:tab-perseed}
+\begin{tabular}{@{}lllllll@{}}
+\toprule
+mục tiêu & $w$ & exact & vận tốc & vận tốc, oracle & dữ liệu & dữ liệu, oracle\\
+\midrule
+$B=1$: trung điểm & $2w_c$ & 834 & 0,0,0,0,0 & 821,0,745,613,832 & 0,0,0,849,0 & 812,816,843,826,810\\
+$B=3$: trung điểm & $2w_c$ & 136 & 27,461,0,9,0 & 0,0,388,0,0 & 0,0,0,0,0 & 0,116,159,176,118\\
+tam giác: tâm & $5w_c$ & 1394 & 0,0,0,0,0 & 1471,112,1406,1431,1505 & 0,0,0,0,0 & 1506,1404,1412,1369,1392\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Vì sao không nhìn được bằng loss.} Mạng vận tốc có \emph{rủi ro dư} (excess risk) held-out nhỏ hơn cho $t\ge0.999$
+($1.4\times10^{-7}$ so với $9.4\times10^{-7}$), nhưng trung bình hậu nghiệm của nó bỏ lỡ lớp biên tại điểm hòa: ở $\eps=10^{-5}$, sai số
+bình phương trung bình trên $|\zeta|\le3$ là $0.67$, so với $0.0024$. Bài: loss nhỏ không quyết định điểm cuối nếu không kiểm
+soát được độ chính quy của trường. Ngoài ra, trên tam giác, mạng chuẩn để $0.16\pm0.06$, $0.70\pm0.26$ và $0.79\pm0.38$ nguồn ở $2$, $5$,
+$10\,w_c$ cách xa hơn $0.1$ mọi nguyên tử và tâm; mạng dữ liệu $0.16\pm0.16$ ở $2w_c$.
+
+\paragraph{Đặt tâm sai chỗ, và nút cổ chai nhãn} \paperref{A, apx:bottleneck-runs}. Mạng dữ liệu \lbl{cfm\_x\_o} nhận
+đầu vào đặt tâm tại $(0.3,0.2)$ thay vì điểm hòa: không đặt nguồn nào ở trung điểm ở bất kỳ cường độ hay seed nào, so với $0.133$
+($2w_c$) và $0.952$ ($10w_c$) của trường chính xác; ở $w\le2w_c$ ít nhất $0.96$ nguồn kết thúc trong $0.05$ của một nguyên tử. Biến
+thể \lbl{cfm\_x\_a} (một đầu vào đặt tâm tại mỗi đỉnh) cứng tới mức hai dung sai bất đồng ở $4\%$ và $27\%$ nguồn ngay ở $w=0$, và
+bị dừng. Mạng \lbl{cfm\_x\_sq} chỉ thấy nhãn qua ô $\arg\max_ky_k$ (nút cổ chai như \texttt{prop:bottleneck}), $\kappa_Q=1.2413$,
+$w_c(\kappa_Q)=3.926$: trung bình nhãn của nó theo composite chính xác của các trường ô ở $5$ và $10\,w_c(\kappa_Q)$ ($0.718$, $0.817$,
+$0.747$ so với $0.757$; $0.983$--$0.989$ so với $0.972$), nhưng không ở mọi seed tại $2w_c(\kappa_Q)$ ($0.135$, $0.226$, $0$ so với $0.179$).
+Ở $10w_c(\kappa_Q)\approx39$, dẫn hướng đơn nhãn cho một seed đặt $0.92$ nguồn ở trung điểm và hai seed kia không về nguyên tử
+lẫn trung điểm: lỗi của trường học được, vì điểm cuối chính xác là nguyên tử hầu chắc chắn.
+
+\paragraph{$d=8$ và $d=32$: một giai thoại.} Hai nguyên tử $\pm u$, $B=\ell=h=1$, $w_c=0.724$; mạng MLP rộng $256$. Chỉ $10$ trên $27$
+lần chạy dự kiến hoàn tất (mọi lần ở $d=128$ hết bộ nhớ GPU); không có mạng nào với đầu vào đặt tâm tại điểm hòa hoàn tất. Không
+mạng nào đạt xác suất trung điểm chính xác ($0.400$, $0.879$, $0.997$ ở $d=8$; $0.404$, $0.862$, $0.988$ ở $d=32$, tại $2,5,10\,w_c$); độ
+chiếm lớn nhất tối đa $0.002$, và ở nhiều seed nhiều nguồn không về nguyên tử lẫn trung điểm. Bài coi đây là giai thoại, không
+phải bằng chứng, và nói rõ các lần chạy này không kiểm (cũng không mâu thuẫn) kết quả trong $d\le2$.
+
+\paragraph{Trung bình nhãn học được (không dẫn hướng).} Năm mạng $h=0.1$ của bài toán tuyến tính--Gauss (seed bài toán 1001--1005),
+lấy trung bình dự đoán tại $y-r,y,y+r$ ($r$ theo độ lệch chuẩn nhãn train), ở hai truy vấn train và hai truy vấn mới mỗi seed, $128$
+nguồn ghép cặp, $60$ ô mô hình--truy vấn; so với trung bình chính xác của cùng ba trường tại $T=0.999$ bằng thống kê V năng lượng
+chuẩn hóa.
+
+\begin{table}[htb]
+\centering\small
+\caption{Trung bình nhãn học được so với chính xác qua năm seed bài toán (Bảng \texttt{tab:learned-averages}). Năng lượng chuẩn hóa
+bởi căn của vết hậu nghiệm giải tích; giá trị mô tả, không phải kiểm định.}
+\label{ch06:tab-learned-avg}
+\begin{tabular}{@{}rrrr@{}}
+\toprule
+$r/\operatorname{sd}(y)$ & năng lượng (train) & năng lượng (mới) & khoảng theo seed (mới)\\
+\midrule
+0 & 0.005627 & 0.007227 & 0.001876--0.009327\\
+0.5 & 0.011200 & 0.011054 & 0.001887--0.018859\\
+1.5 & 0.289771 & 0.143176 & 0.001758--0.544995\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Trung bình rộng hơn làm sai lệch trung bình tăng, dù không ở mọi seed: tính nguyên tử chính xác không tự động chuyển sang mạng. Ở
+truy vấn mới, khoảng cách trung bình tới nguyên tử gần nhất là $0.0573$, $0.0916$, $0.1106$ với mạng và $0.00183$, $0.00328$, $0.00479$ với
+trung bình chính xác.
+
+\begin{exercise}
+Từ Bảng~\ref{ch06:tab-perseed}, tính trung bình và độ lệch chuẩn quần thể của cột ``dữ liệu'' ở $B=1$, $2w_c$ (dưới dạng tỉ lệ của
+$2048$) và đối chiếu với $0.083\pm0.166$ của Bảng~\ref{ch06:tab-learned-main}. Vì sao một độ lệch chuẩn lớn gấp đôi trung bình là dấu hiệu
+của hành vi ``tất cả hoặc không'' theo seed?
+\end{exercise}
+
+% ======================================================================
+\subsection{Tổng kết: bằng chứng số nói gì và không nói gì}
+\label{ch06:sec-summary}
+
+\begin{enumerate}[leftmargin=1.5em]
+\item \textbf{Trường chính xác} khớp với các định lý ở mọi chỗ có thể kiểm. Stress test bước cố định chỉ là kiểm tra nhất quán (nó
+  không thấy điểm hòa hút); mọi lưu vực được báo cáo đến từ bộ giải cứng với quy tắc dừng lấy từ chứng minh (đường thẳng), proxy thời
+  gian hữu hạn kèm chặn dưới được chứng nhận bằng số học khoảng (tiêu chí phổ), hoặc handoff với chặn hậu nghiệm dấu phẩy động (CIFAR-10).
+\item \textbf{Ngưỡng} $w_c$: xác suất trung điểm bằng $0$ dưới ngưỡng và tăng tuyến tính ngay trên, theo luật hình thức
+  $\sqrt{2/\pi}(w/w_c-1)/\cosh B$; luật này chưa được chứng minh.
+\item \textbf{Tiêu chí phổ}: các dòng sink có xác suất dương được \emph{chứng nhận}; các dòng source/saddle phù hợp nhưng không kiểm (c).
+\item \textbf{Nhiễu nhãn ở mạng}: mạng bám theo $\tr\Covh$ ở $d=2$, không ở CIFAR-10. Các mẫu không đạt ratio test là do mạng; đa số
+  vẫn là bản sao SSCD của một ảnh; thống kê trung bình cặp không tách mẫu khỏi ảnh test và không chứng tỏ tổ hợp hai bản ghi.
+\item \textbf{Trộn ở mạng}: mạng tái tạo lưu vực trộn trong nhiều hơn một seed chỉ khi được cho biết điểm hòa, và ngay cả khi đó cũng
+  không phải trong mọi seed; chỉ tại điểm hòa được chỉ.
+\end{enumerate}
+
+\begin{addednote}[: một bảng ghi nhớ cho người đọc]
+Khi gặp một con số trong chương này, hãy tự hỏi ba câu: (1) Nó nói về trường chính xác hay mạng? (2) Nó được chứng nhận, được tính
+với quy tắc dừng có chứng minh, hay chỉ là proxy/dấu phẩy động? (3) Nó đúng ở ngưỡng nào (cosine $c$, $\delta$, bán kính $0.05$, khe
+$\eps$)? Ba câu này tóm tắt các cảnh báo mà bài lặp lại nhiều lần.
+\end{addednote}

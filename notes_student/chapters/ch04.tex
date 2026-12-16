@@ -1,0 +1,1545 @@
+% Chương 4: Bài A (4): ghép điều kiện, phép hội và negative prompt.
+% Nguồn: paper_theory/main.tex, mục "Composing conditions" (sec:conjunction),
+% phụ lục "The conjunction under hard conditioning" (apx:pf-hardconj),
+% phụ lục "The conjunction at the critical guidance" (apx:pf-wc);
+% kèm chứng minh của prop:twoatom (apx:pf-twoatom) và prop:negprompt (apx:negprompt).
+\providecommand{\chIVprox}{\operatorname{prox}}
+\providecommand{\chIVdiam}{\operatorname{diam}}
+\providecommand{\chIVunc}{\mathrm{unc}}
+\providecommand{\chIVpos}{\mathrm{pos}}
+\providecommand{\chIVneg}{\mathrm{neg}}
+
+\section{Bài A (4): ghép điều kiện, phép hội và negative prompt}\label{ch:04}
+
+Các chương trước của phần bài A đã dựng xong một bức tranh khá ``bảo thủ'': với prior dương ngặt,
+một hỗn hợp dương các trường chính xác, hay classifier-free guidance (CFG) trên \emph{một} điều kiện,
+hay bất kỳ tổ hợp cố định nào của \emph{hai} trường, đều đưa điểm cuối về một nguyên tử train hầu
+chắc chắn. Ngoại lệ đầu tiên là \emph{guided label averaging}: lấy guidance áp lên trung bình của
+nhiều trường có điều kiện, tức là một tổ hợp có dấu của \emph{ba} trường trở lên. Ở đó trung điểm
+của hai nguyên tử có thể nhận xác suất dương khi cường độ guidance vượt ngưỡng
+$w_c=1/\sinh^2B$.
+
+Chương này đọc kết quả đó dưới góc nhìn của người làm mô hình sinh. Phép \emph{hội} (conjunction)
+của sinh ảnh tổ hợp (compositional generation), dùng để vẽ ``thứ vừa là A vừa là B'', chính là
+guided label averaging. Ta sẽ trả lời bốn câu hỏi:
+\begin{enumerate}[label=(\arabic*),leftmargin=2em]
+\item Khi nào một tổ hợp hệ số hằng của các trường trộn được hai ví dụ train (Mục~\ref{ch04:sec-twoatom})?
+  Câu trả lời là một \emph{quy tắc dấu}: phải \emph{trừ} một trường ``trung gian''.
+\item Negative prompt có trộn được không (Mục~\ref{ch04:sec-neg})? Có, nhưng chỉ trên một khoảng bị
+  chặn của thang âm.
+\item Điều gì xảy ra khi điều kiện là \emph{cứng} (hard conditioning, prior bằng $0$ ngoài các ví
+  dụ mang nhãn)? Khi đó ngưỡng biến mất (Mục~\ref{ch04:sec-hard}).
+\item Đúng tại ngưỡng $w=w_c$ thì sao (Mục~\ref{ch04:sec-crit})? Xác suất của trung điểm bằng $0$,
+  trong mọi tập train.
+\end{enumerate}
+
+\paperref{A, Section ``Composing conditions'' (sec:conjunction); Appendix ``The conjunction under hard
+conditioning'' (apx:pf-hardconj); Appendix ``The conjunction at the critical guidance'' (apx:pf-wc);
+chứng minh của prop:twoatom ở apx:pf-twoatom và của prop:negprompt ở apx:negprompt}.
+
+% =====================================================================
+\subsection{Nhắc lại công cụ}\label{ch04:sec-recap}
+
+Mục này chỉ nhắc lại ký hiệu và các kết quả đã chứng minh ở các chương trước mà chương này dùng như
+hộp đen. Người đọc đã quen có thể bỏ qua.
+
+\paragraph{Nguyên tử, prior, trường.} Các nguyên tử (ví dụ train) $a_1,\dots,a_N\in\R^d$ đôi một
+khác nhau, $\mathcal A=\{a_1,\dots,a_N\}$, $R=\max_j|a_j|$. Thời gian sinh $t\in[0,1)$, $\eps=1-t$.
+Với một vector xác suất $p$ trên $\{1,\dots,N\}$ (gọi là \emph{prior}), trường chính xác của coupling
+``chọn $I\sim p$, đặt $X_1=a_I$'' là
+\[
+v_p(x,t)=\sum_jq_{p,j}(x,t)\,\frac{a_j-x}{\eps},\qquad
+q_{p,j}=\frac{p_je^{\beta b_j}}{\sum_\ell p_\ell e^{\beta b_\ell}},\qquad
+b_j(x,t)=\langle x,a_j\rangle-\tfrac t2|a_j|^2,\qquad \beta=\frac t{\eps^2}.
+\]
+(Với nguồn Gaussian $\pi_0=\N(0,I_d)$, $q_{p,j}\propto p_j\exp(-|x-ta_j|^2/2\eps^2)$; khai triển bình
+phương và bỏ thừa số chung $e^{-|x|^2/2\eps^2}$ cho đúng công thức trên.) Ta gọi
+$m_p=\sum_jq_{p,j}a_j$ là \emph{trung bình hậu nghiệm} (posterior mean), nên $v_p=(m_p-x)/\eps$.
+$\Ppos$ là tập các prior có mọi tọa độ dương ngặt. Trường không điều kiện là $v_{\chIVunc}=v_p$ với
+$p$ đều.
+
+\paragraph{Thời gian $\tau$.} Đặt $\tau=-\log\eps$, nên $t=1-e^{-\tau}$, $dt/d\tau=\eps$ và
+$\beta=e^{2\tau}-e^\tau$ tăng tới $\infty$. Một trường dạng $(m-x)/\eps$ trong thời gian $t$ trở thành
+$\dot x=m-x$ trong thời gian $\tau$ (dấu chấm là $d/d\tau$). Một tổ hợp $\sum_kc_kv_{p_k}$ với
+$\sum_kc_k=1$ do đó đọc là
+\[
+\frac{dx}{d\tau}=\bar m-x,\qquad \bar m=\sum_kc_km_{p_k}.
+\]
+Đạo hàm theo $x$ của trung bình hậu nghiệm là $D_xm_p=\beta\Cov_{q_p}(a)$ (hiệp phương sai của luật
+hậu nghiệm) \paperref{A, Lemma~(lem:basic)(a)}.
+
+\paragraph{Ứng viên.} $\nn(z)$ là tập các nguyên tử gần $z$ nhất. Hai tập ứng viên hữu hạn
+\[
+\mathcal C=\{z:z\in\conv\nn(z)\}\subseteq\mathcal C'=\{z:z\in\aff\nn(z)\}
+\]
+gồm các nguyên tử và các tâm ngoại tiếp của những nhóm nguyên tử gần nhất cách đều. Ví dụ điển hình:
+trung điểm $z=(a+b)/2$ của hai nguyên tử $a,b$ với $\nn(z)=\{a,b\}$ (một \emph{điểm hòa} (tie) của
+hai nguyên tử) thuộc $\mathcal C$.
+
+\paragraph{Các kết quả dùng lại.}
+\begin{itemize}[leftmargin=1.5em]
+\item \emph{Tồn tại, duy nhất, hội tụ} \paperref{A, Lemma~(lem:signedconv)}: với hữu hạn $p_k\in\Ppos$
+  và hệ số hằng $\sum_kc_k=1$, trường $\sum_kc_kv_{p_k}$ có quỹ đạo duy nhất, mọi quỹ đạo hội tụ,
+  và các ánh xạ dòng (flow map) giữa hai thời điểm $<1$ là vi phôi $C^1$ của $\R^d$.
+\item \emph{Hai trường thì giữ nguyên tử} \paperref{A, Theorem~(thm:twofields)}: mọi tổ hợp cố định
+  $c\,v_p+(1-c)\,v_q$ với $p,q\in\Ppos$ (trong đó có CFG với $w\ge0$ cố định) cho điểm cuối là nguyên
+  tử hầu chắc chắn dưới mọi nguồn liên tục tuyệt đối.
+\item \emph{Ba trường có thể trộn} \paperref{A, Theorem~(thm:composition)}: với hai nguyên tử $\pm1$
+  trên đường thẳng, hai prior có điều kiện với nửa log-odds $\pm B$ và prior không điều kiện đều,
+  trường hội $(1+w)\tfrac12(v_++v_-)-w\,v_{\chIVunc}$ đọc là $\dot x=F_w(\zeta)-x$, $\zeta=tx/\eps^2$, với
+  \begin{equation}
+  F_w(\zeta)=\tfrac{1+w}2\bigl[\tanh(\zeta+B)+\tanh(\zeta-B)\bigr]-w\tanh\zeta
+  =\frac{2\tanh\zeta\,\bigl(\cosh^2\zeta-w\sinh^2B\bigr)}{\cosh2\zeta+\cosh2B},
+  \label{ch04:eq-Fw}
+  \end{equation}
+  và trung điểm $0$ có xác suất dương khi và chỉ khi $w>w_c=1/\sinh^2B$.
+\item \emph{Tiêu chí phổ} \paperref{A, Theorem~(thm:spectral)}: cho $z\in\mathcal C'$ không phải nguyên
+  tử, $S=\nn(z)$, $L=\operatorname{span}\{a-z:a\in S\}$, và trường $\sum_kc_kv_{p_k}$ như trên. Với
+  $\xi\in L$, gọi $\pi_k(\xi)$ là prior $p_k$ hạn chế lên $S$ rồi nghiêng (tilt) bởi
+  $e^{\langle\xi,a\rangle}$, và
+  \begin{equation}
+  M(\xi)=\sum_kc_k\E_{\pi_k(\xi)}[a],\qquad \Gamma(\xi)=D_LM(\xi)=\sum_kc_k\Cov_{\pi_k(\xi)}(P_La).
+  \label{ch04:eq-profile-mean}
+  \end{equation}
+  Một \emph{profile} là nghiệm $\xi_\star$ của $M(\xi)=z$; nó \emph{hyperbolic} nếu $\Gamma(\xi_\star)$
+  khả nghịch trên $L$. Biến $\xi=\beta P_L(x-tz)$ là vị trí đã phóng to quanh $z$. Định lý nói:
+  (a) nếu $\Gamma(\xi_\star)\prec0$ trên $L$ thì lưu vực của $\xi_\star$ chứa một tập mở khác rỗng,
+  nên luật điểm cuối có nguyên tử tại $z$; (b) nếu $\Gamma(\xi_\star)$ có trị riêng dương thì lưu
+  vực là tập null; (c) nếu mọi profile đều hyperbolic và một điều kiện về mặt (face condition) thỏa
+  (luôn thỏa khi $|S|=2$), thì $\Pr(X_1=z)>0$ khi và chỉ khi có profile với $\Gamma\prec0$; (d) ngưỡng
+  ma trận $w_c=\lambda_{\max}(D^{-1/2}C_{\mathrm{av}}D^{-1/2})$ cho guided label averaging, với
+  $D=C_{\mathrm u}-C_{\mathrm{av}}\succ0$.
+\end{itemize}
+
+% =====================================================================
+\subsection{Phép hội của sinh ảnh tổ hợp}\label{ch04:sec-conj}
+
+\paragraph{Động cơ.} Trong sinh ảnh tổ hợp, người dùng muốn một mẫu thỏa \emph{đồng thời} nhiều điều
+kiện $c_1,\dots,c_K$ (``một con chó'' \emph{và} ``trên bãi biển''). Công thức phổ biến của
+Liu và cộng sự (ECCV 2022) cộng các số hạng guidance của từng điều
+kiện. Câu hỏi của chương: công thức đó có sinh ra một thứ \emph{không có trong tập train} (trộn hai
+ví dụ) hay không, và khi nào?
+
+\paragraph{Công thức.} Viết cho vận tốc (vận tốc tham gia tuyến tính, nên viết cho vận tốc hay cho
+score là như nhau), phép hội của Liu và cộng sự với trọng số bằng nhau $w_k=(1+w)/K$ tích phân trường
+\begin{equation}
+v_{\chIVunc}+\sum_{k=1}^Kw_k\,(v_{c_k}-v_{\chIVunc})
+=(1+w)\,\frac1K\sum_{k=1}^Kv_{c_k}-w\,v_{\chIVunc}.
+\label{ch04:eq-conjunction}
+\end{equation}
+Kiểm tra đẳng thức: vế trái bằng $v_{\chIVunc}+\frac{1+w}K\sum_kv_{c_k}-K\cdot\frac{1+w}K v_{\chIVunc}
+=(1+w)\frac1K\sum_kv_{c_k}+(1-(1+w))v_{\chIVunc}$, đúng là vế phải. Vế phải là \emph{guidance cường độ
+$w$ áp lên trung bình các trường có điều kiện}: đó chính là guided label averaging của
+\paperref{A, Theorem~(thm:composition)}, với trung bình trên các nhãn lân cận được thay bằng trung bình
+trên các điều kiện đang được ghép. Các hệ số $\frac{1+w}K,\dots,\frac{1+w}K,-w$ có tổng bằng $1$ và có
+dấu hỗn hợp, nên các kết quả ``hai trường'' và ``hỗn hợp dương'' không áp dụng.
+
+\begin{intuition}
+Gần điểm hòa của hai nguyên tử $a,b$, điều kiện thứ nhất ``tin'' vào $a$, điều kiện thứ hai tin vào
+$b$. Trung bình của hai trường có điều kiện gần như triệt tiêu nhau, chỉ còn một lực đẩy nhỏ ra khỏi
+điểm hòa (độ dốc $\sech^2B$). Trường không điều kiện thì phân vân (nửa log-odds $0$), nên nó đẩy ra
+khỏi điểm hòa mạnh (độ dốc $1$). Phép hội \emph{trừ} $w$ lần trường đẩy mạnh này; khi $w$ đủ lớn, lực
+đẩy đổi thành lực hút và điểm hòa thành một điểm cuối có xác suất dương: một ``ví dụ ảo'' nằm giữa
+hai ví dụ thật (Hình~\ref{ch04:fig-Fw}).
+\end{intuition}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.72\textwidth,height=5.2cm,domain=-3:3,samples=181,
+  xlabel={$\zeta$},ylabel={$F_w(\zeta)$},ymin=-0.9,ymax=0.9,
+  axis lines=middle,legend pos=north west,legend style={font=\small,fill=white},
+  every axis x label/.style={at={(current axis.right of origin)},anchor=west},
+  every axis y label/.style={at={(current axis.above origin)},anchor=south}]
+\addplot[exact,thick] {(1+0.362)/2*(tanh(x+1)+tanh(x-1))-0.362*tanh(x)};
+\addlegendentry{$w=w_c/2$}
+\addplot[black,thick,dashed] {(1+0.72406)/2*(tanh(x+1)+tanh(x-1))-0.72406*tanh(x)};
+\addlegendentry{$w=w_c$}
+\addplot[net,thick] {(1+1.44812)/2*(tanh(x+1)+tanh(x-1))-1.44812*tanh(x)};
+\addlegendentry{$w=2w_c$}
+\addplot[only marks,mark=*,mark size=1.6pt,net] coordinates {(-0.8814,0) (0.8814,0)};
+\end{axis}
+\end{tikzpicture}
+\caption{Hàm profile $F_w$ của \eqref{ch04:eq-Fw} với $B=1$ ($w_c=1/\sinh^21\approx0.724$). Dưới
+ngưỡng (xanh) $F_w$ cắt $0$ đi lên tại $\zeta=0$: điểm hòa đẩy. Tại ngưỡng (đứt nét) độ dốc tại $0$
+bằng $0$ nhưng $F_w$ vẫn tăng (Bổ đề~\ref{ch04:lem-wc-mono}). Trên ngưỡng (cam) $F_w$ cắt $0$ đi xuống
+tại $0$: điểm hòa hút; hai nghiệm đẩy $\pm\zeta_u$, $\cosh\zeta_u=\sqrt{w/w_c}$ (chấm, $\zeta_u\approx0.881$
+khi $w=2w_c$) xuất hiện. Đồ thị vẽ từ công thức.}
+\label{ch04:fig-Fw}
+\end{figure}
+
+\paragraph{Ba chế độ.} Bài tóm tắt các điều kiện như sau (đoạn \texttt{conjconditions} của bài).
+\begin{itemize}[leftmargin=1.5em]
+\item \emph{Một điều kiện}, với $w\ge0$ cố định hoặc một lịch (schedule) không âm, bị chặn và có biến
+  phân bị chặn gần điểm cuối, cho một ví dụ train hầu chắc chắn dưới nguồn liên tục tuyệt đối
+  \paperref{A, Theorem~(thm:twofields)}.
+\item \emph{Một phép hội} cho tâm ngoại tiếp $z$ khối lượng dương khi $w$ vượt $w_c$ của ngưỡng ma
+  trận \paperref{A, (eq:wc-matrix)}, dưới ba điều kiện: $z$ là một ứng viên; trung bình có điều kiện
+  và trung bình không điều kiện (đã hạn chế lên $S$) cùng bằng $z$ tại cùng một độ nghiêng $\xi_\star$;
+  và $C_{\mathrm u}-C_{\mathrm{av}}\succ0$ trên không gian điểm hòa $L$ \paperref{A, Theorem~(thm:spectral)(d)}.
+\item \emph{Điều kiện cứng} trên nhãn lớp: ngưỡng biến mất. Nếu $a,b$ nằm ở hai lớp rời nhau và
+  $\nn(z)=\{a,b\}$ với $z=(a+b)/2$, phép hội hai lớp cho $\Pr(X_1=z)>0$ với mọi $w\ge0$ dưới nguồn
+  Gaussian (Định lý~\ref{ch04:thm-hardconj-class}(c)); đây là kết quả địa phương, không nói các nguồn
+  khác kết thúc ở đâu.
+\end{itemize}
+
+\paragraph{Điều kiện càng tự tin, ngưỡng càng nhỏ.} Với phép hội đối xứng hai nguyên tử, log-odds
+$\pm2B$, ngưỡng $w_c=1/\sinh^2B$ thỏa $w_c\approx4e^{-2B}$, vì
+$\sinh^2B=\tfrac14(e^B-e^{-B})^2=\tfrac14e^{2B}(1-e^{-2B})^2$. Nghĩa là: mỗi điều kiện càng nhận diện
+chắc ví dụ của chính nó, phép hội càng trộn chúng ở guidance nhỏ.
+
+\begin{addednote}
+Kiểm số (Python): $B=1$: $w_c=0.7241$, $4e^{-2}=0.5413$; $B=2$: $w_c=0.07602$, $4e^{-4}=0.07326$;
+$B=3$: $w_c=0.009964$, $4e^{-6}=0.009915$. Sai số tương đối của xấp xỉ là $1-(1-e^{-2B})^2\approx2e^{-2B}$,
+nên xấp xỉ chỉ tốt khi $B$ lớn.
+\end{addednote}
+
+\paragraph{Phải có xung đột tại điểm hòa.} Phép hội chỉ trộn nếu các điều kiện \emph{xung đột} tại
+điểm hòa, tức là ưu tiên các ví dụ khác nhau. Nếu cả hai cùng ưu tiên một ví dụ, trường không điều
+kiện bị trừ không còn là ``trung gian'' (nửa log-odds của nó không nằm giữa), và
+Mệnh đề~\ref{ch04:prop-twoatom}(a) cho xác suất trung điểm bằng $0$ với mọi $w\ge0$. So sánh: phép
+chiếu tổ hợp (projective composition) của Bradley và cộng sự (2025) cố ý nhắm tới các tổ hợp nằm ngoài
+giá; các tổ hợp của bài A thì xuất hiện từ guidance cố định trên dữ liệu hữu hạn. Đơn hình đều (sau
+Định lý thm:spectral(d) của bài) là phép hội của $K=N$ điều kiện.
+
+\paragraph{Xung đột thôi chưa đủ.} Ví dụ sau, của bài (đoạn \texttt{opposing}), cho thấy các ưu tiên
+ngược nhau, với trường không điều kiện nằm giữa và bị trừ, vẫn có thể để trung điểm đẩy với mọi
+$w\ge0$.
+
+\begin{example}[Ưu tiên ngược nhau mà vẫn không trộn]\label{ch04:ex-opposing}
+Hai nguyên tử $a,b$; hai prior có điều kiện với odds $p(a)/p(b)$ bằng $3$ và $4/5$, trọng số bằng
+nhau; prior không điều kiện có odds $1$. Như vậy nửa log-odds là $B_1=\tfrac12\log3>0$,
+$B_2=\tfrac12\log\tfrac45<0$ và $B_u=0$ nằm giữa. Phép hội là
+$F(\zeta)=\tfrac{1+w}2[\tanh(\zeta+B_1)+\tanh(\zeta+B_2)]-w\tanh\zeta$. Đặt $x=e^{2\zeta}$. Vì
+$\tanh(\zeta+B)=\frac{e^{2B}x-1}{e^{2B}x+1}$,
+\[
+F=\frac{1+w}2\Bigl[\frac{3x-1}{3x+1}+\frac{\frac45x-1}{\frac45x+1}\Bigr]-w\,\frac{x-1}{x+1}.
+\]
+Quy đồng với mẫu dương $2(x+1)(3x+1)(4x+5)$ (nhân tử $\tfrac45x+1=(4x+5)/5$), tử số bằng $10\,P(x)$ với
+\[
+P(x)=\tfrac{12}5x^3+\bigl(\tfrac{12}5+w\bigr)x^2+\bigl(-1+\tfrac95w\bigr)x-1 .
+\]
+Với $w\ge0$ dãy dấu các hệ số là $+,+,\pm,-$: dù hệ số của $x$ mang dấu gì, có \emph{đúng một} lần
+đổi dấu. Theo quy tắc dấu Descartes, $P$ có đúng một nghiệm dương, và nghiệm này đơn. Vì $P(0)=-1<0$
+và $P(x)\to+\infty$, tại nghiệm đó $P$ đi từ âm sang dương, tức là cắt lên. Do $x=e^{2\zeta}$ tăng và
+mẫu dương, $F$ có đúng một profile và tại đó $F'>0$ (với nghiệm đơn của $P$, $F'\neq0$). Theo
+Định lý thm:spectral(c) (điều kiện về mặt luôn thỏa với hai nguyên tử, xem Bước~1 của chứng minh
+Mệnh đề~\ref{ch04:prop-twoatom}), trung điểm có xác suất $0$ với mọi cường độ $w\ge0$.
+\end{example}
+
+\begin{addednote}
+Đã kiểm bằng \texttt{sympy}: tử số của $F$ sau khi quy đồng với mẫu $2(x+1)(3x+1)(4x+5)$ đúng bằng
+$10P(x)$. Lý do ví dụ không trộn: hai điều kiện \emph{không đối xứng} và cái ưu tiên $b$ rất yếu
+($B_2\approx-0.11$), nên tổ hợp có điều kiện không đủ ``phẳng'' tại profile để trừ đi trường không điều
+kiện làm đổi dấu độ dốc. Đây là diễn giải của người soạn.
+\end{addednote}
+
+\paragraph{Các blend ngoài giá đều đến từ một phép hội có trường bị trừ.} Bài kết mục bằng nhận xét:
+với prior dương, không hỗn hợp dương nào với độ đo trộn cố định, không tổ hợp cố định nào của hai
+trường, không lịch guidance không âm có biến phân bị chặn nào rời khỏi nguyên tử
+\paperref{A, Theorems~(thm:posmix), (thm:twofields)}; phép hội của ba trường thì có thể
+\paperref{A, Theorem~(thm:composition)}, và tại một điểm hòa hai nguyên tử, một tổ hợp hệ số hằng làm
+được điều đó \emph{chỉ khi} nó trừ một trường trung gian (Mệnh đề~\ref{ch04:prop-twoatom}).
+
+\begin{exercise}
+Với $K=3$ điều kiện và trọng số $w_k=(1+w)/3$, viết \eqref{ch04:eq-conjunction} dưới dạng
+$\sum_kc_kv_{p_k}$ và kiểm tra $\sum_kc_k=1$. Hệ số nào âm?
+\end{exercise}
+
+\begin{exercise}
+Trong Ví dụ~\ref{ch04:ex-opposing}, thay odds $4/5$ bằng $1/3$ (đối xứng). Viết lại $P(x)$ và chứng
+tỏ rằng điểm $x=1$ ($\zeta=0$) là một nghiệm với mọi $w$. Tại $w$ nào nghiệm này đổi từ cắt lên sang
+cắt xuống? \emph{Gợi ý:} đây là \eqref{ch04:eq-Fw} với $B=\tfrac12\log3$, nên đáp số là
+$w_c=1/\sinh^2B=3$.
+\end{exercise}
+
+% =====================================================================
+\subsection{Điểm hòa hai nguyên tử: tổ hợp nào trộn được hai ví dụ}\label{ch04:sec-twoatom}
+
+\paragraph{Động cơ.} Định lý hai trường loại trừ mọi tổ hợp cố định của \emph{hai} trường với prior
+dương. Với ba trường trở lên, tại một điểm hòa của hai nguyên tử, câu trả lời lại ngắn gọn. Đó là nội
+dung của Mệnh đề~\ref{ch04:prop-twoatom} dưới đây.
+
+\paragraph{Biến một chiều.} Cho $z$ là trung điểm của hai nguyên tử $a,b$ với $\nn(z)=\{a,b\}$, trong
+số chiều bất kỳ. Với $p\in\Ppos$, \emph{nửa log-odds tại điểm hòa} của $p$ là
+\begin{equation}
+B(p)=\tfrac12\log\frac{p(a)}{p(b)} .
+\label{ch04:eq-tie-logodds}
+\end{equation}
+Hai prior trung bình của định lý thm:composition có $B(p_\pm)=\pm B$ với $B=u_0\ell/h^2$, nên hai cách
+dùng chữ $B$ khớp nhau. Chỉ hạn chế của các prior lên $\{a,b\}$ đi vào $M$ và $\Gamma$ của
+\eqref{ch04:eq-profile-mean}, nên các prior có cùng $B$ tác động y hệt nhau tại điểm hòa này; ta
+\emph{gộp} chúng và cộng hệ số. Trong tọa độ $\zeta=\langle\xi,(a-b)/2\rangle$ phương trình profile là
+\begin{equation}
+F(\zeta)=\sum_kc_k\tanh\bigl(\zeta+B(p_k)\bigr)=0,
+\label{ch04:eq-tie-profile}
+\end{equation}
+và $\Gamma$ cùng dấu với $F'(\zeta)$.
+
+\begin{intuition}
+Mỗi trường $k$ ``nhìn'' điểm hòa qua một con số duy nhất: nửa log-odds $B_k$ của nó giữa $a$ và $b$.
+Xếp các trường trên trục số theo $B_k$. Một trường có $B_k$ lớn đã quyết định chọn $a$; $B_k$ nhỏ
+đã chọn $b$; $B_k$ ở giữa là trường còn phân vân. Hàm $\tanh(\zeta+B_k)$ có độ dốc lớn nhất khi
+$\zeta+B_k\approx0$, tức là trường phân vân nhất tại profile là trường đẩy mạnh nhất. Muốn điểm hòa
+\emph{hút}, tổng độ dốc $F'=\sum_kc_k\sech^2(\zeta+B_k)$ phải âm, nên phải có một trường mang hệ số
+âm đúng ở chỗ độ dốc lớn: trường \emph{trung gian}. Mệnh đề dưới đây biến ý này thành một quy tắc dấu
+chính xác.
+\end{intuition}
+
+\begin{proposition}[Trộn hai ví dụ cần trừ một trường trung gian]\label{ch04:prop-twoatom}
+\emph{Bối cảnh.} Xét $\sum_kc_kv_{p_k}$ với hữu hạn $p_k\in\Ppos$ và hệ số hằng có tổng bằng $1$, tại
+trung điểm $z$ của hai nguyên tử $a,b$ với $\nn(z)=\{a,b\}$, sau khi gộp các prior có cùng $B(p_k)$;
+$B$ và $F$ như trong \eqref{ch04:eq-tie-logodds} và \eqref{ch04:eq-tie-profile}.
+
+\emph{Kết luận.}
+\begin{enumerate}[label=(\alph*),leftmargin=2em]
+\item Tại một profile $\zeta_\star$, $F'(\zeta_\star)=1-\sum_kc_k\tanh^2\bigl(\zeta_\star+B(p_k)\bigr)$.
+  Nếu mọi prior có $B(p_k)$ nằm \emph{ngặt} giữa $\min_kB(p_k)$ và $\max_kB(p_k)$ đều có hệ số không
+  âm, thì $F'>0$ tại mọi profile, và $\Pr(X_1=z)=0$.
+\item Với ba giá trị phân biệt $B(p_1)>B(p_2)>B(p_3)$, nếu $c_2\ge0$, hoặc $c_1\le0$, hoặc $c_3\le0$,
+  thì $F'>0$ tại mọi profile, và $\Pr(X_1=z)=0$.
+\item Phép hội, $c_1=c_3=\tfrac{1+w}2$, $c_2=-w$, $B(p_1)=-B(p_3)=B>0$, $B(p_2)=0$, có một profile với
+  $F'<0$ khi và chỉ khi $w>1/\sinh^2B$.
+\end{enumerate}
+\end{proposition}
+\paperref{A, Proposition~(prop:twoatom); chứng minh ở Appendix apx:pf-twoatom}
+
+\paragraph{Vai trò các giả thiết.}
+\begin{itemize}[leftmargin=1.5em]
+\item $p_k\in\Ppos$: để dùng tiêu chí phổ và bổ đề hội tụ (lem:signedconv), cả hai đều giả thiết
+  prior dương. Với prior cứng, kết luận sai hẳn (Mục~\ref{ch04:sec-hard}).
+\item Hệ số \emph{hằng}: $F$ không phụ thuộc thời gian. Các negative guidance chiếu (projected) hay phụ
+  thuộc thời gian/trạng thái không được phủ (chú thích bảng tab:signrule của bài).
+\item $\nn(z)=\{a,b\}$: để các nguyên tử khác có khối lượng hậu nghiệm tiến về $0$ gần $z$, và để
+  điều kiện về mặt của thm:spectral(c) thỏa.
+\item ``Gộp các prior cùng $B$'': trong (a), ``trung gian'' được hiểu sau khi gộp; một prior trung
+  gian mang hệ số âm có thể bị triệt bởi một prior cùng $B$ mang hệ số dương lớn hơn.
+\end{itemize}
+Chiều ngược lại không đúng: vi phạm giả thiết của (a) và (b) là \emph{cần} để trộn, không đủ
+(Ví dụ~\ref{ch04:ex-opposing}).
+
+\begin{proof}
+\pfstep{Chuẩn bị.} Đặt $\nu=(a-b)/2$, nên $z=(a+b)/2$ và $L=\operatorname{span}\{\nu\}$. Viết
+$\xi\in L$ dưới dạng $\xi=\zeta\nu/|\nu|^2$, để $\langle\xi,\nu\rangle=\zeta$. Đặt $B_k=B(p_k)$ và, với
+$\zeta\in\R$,
+\[
+m_k=\tanh(\zeta+B_k),\qquad V=\sum_kc_km_k^2 .
+\]
+
+\pfstep{Bước 1 (rút gọn: $M(\xi)-z=\nu F(\zeta)$, và $F'>0$ tại mọi profile kéo theo
+$\Pr(X_1=z)=0$).} Trên $S=\{a,b\}$, prior $p_k$ nghiêng bởi $e^{\langle\xi,\cdot\rangle}$ gán cho $a$
+xác suất tỉ lệ với $p_k(a)e^{\langle\xi,a\rangle}$ và cho $b$ tỉ lệ với $p_k(b)e^{\langle\xi,b\rangle}$.
+Log-odds của $a$ so với $b$ là
+\[
+\log\frac{p_k(a)}{p_k(b)}+\langle\xi,a-b\rangle=2B_k+2\langle\xi,\nu\rangle=2(B_k+\zeta).
+\]
+Một luật hai điểm trên $\{a,b\}$ với log-odds $2u$ có $\Pr(a)=\frac{e^{u}}{e^u+e^{-u}}=\frac{1+\tanh u}2$,
+nên trung bình của nó là
+\[
+\tfrac{1+\tanh u}2\,a+\tfrac{1-\tanh u}2\,b=\tfrac{a+b}2+\tanh u\,\tfrac{a-b}2=z+\nu\tanh u .
+\]
+Với $u=\zeta+B_k$: $\E_{\pi_k(\xi)}[a]=z+\nu\tanh(\zeta+B_k)$. Nhân với $c_k$, cộng lại và dùng
+$\sum_kc_k=1$:
+\[
+M(\xi)-z=\nu\,F(\zeta),\qquad
+\Gamma(\xi)=D_LM(\xi)=F'(\zeta)\,\nu\nu^\top,
+\]
+vì $\zeta=\langle\xi,\nu\rangle$ có gradient $\nu$ (quy tắc dây chuyền: $D_\xi[\nu F(\zeta)]=\nu F'(\zeta)\nu^\top$).
+Cách nhìn tương đương: luật hai điểm với xác suất $\tfrac12(1\pm\tanh(\zeta+B_k))$ trên $\{a,b\}$ có
+hiệp phương sai $\nu\nu^\top(1-\tanh^2)=\nu\nu^\top\sech^2(\zeta+B_k)$, và cộng các hiệp phương sai
+này với trọng số $c_k$ cho $\Gamma$. Hệ quả:
+\begin{itemize}[leftmargin=1.5em]
+\item các profile là các nghiệm của $F$;
+\item một profile hyperbolic khi và chỉ khi $F'(\zeta_\star)\neq0$ (trên đường thẳng $L$, $\Gamma$ là
+  nhân $F'|\nu|^2$ theo hướng $\nu$);
+\item $\Gamma$ cùng dấu với $F'$ trên $L$;
+\item các prior có cùng $B_k$ cho cùng một số hạng $\tanh$, nên gộp chúng và cộng hệ số không đổi $F$
+  lẫn $\Gamma$.
+\end{itemize}
+Mọi quỹ đạo hội tụ theo lem:signedconv. Điều kiện về mặt của thm:spectral(c) thỏa: các mặt thực sự
+của đoạn thẳng $\conv P_LS$ là hai đầu mút, còn $P_Lz$ là trung điểm, không nằm trong bao affine của
+một đầu mút. Vậy một khi \emph{mọi} profile có $F'>0$, mọi profile đều hyperbolic với một trị riêng
+dương, không có profile nào với $\Gamma\prec0$, và thm:spectral(c) cho $\Pr(X_1=z)=0$.
+
+\pfstep{Bước 2 (đồng nhất thức $F'=1-V$).} Vì $\tanh'=1-\tanh^2$ và $\sum_kc_k=1$,
+\[
+F'(\zeta)=\sum_kc_k(1-m_k^2)=\sum_kc_k-\sum_kc_km_k^2=1-V,
+\]
+và tại một profile còn có $\sum_kc_km_k=F(\zeta_\star)=0$. Đây là đồng nhất thức trong (a). Như vậy
+tại một profile, $(c_k)$ là một ``độ đo có dấu'' trên các điểm $m_k$ có tổng khối lượng $1$ và kỳ vọng
+$0$, và $V$ là mômen bậc hai của nó.
+
+\pfstep{Bước 3 (phần (a): nếu các hệ số trong đều không âm thì $V<1$ tại mọi profile).} Cố định một
+profile. Gọi $m_-$, $m_+$ là giá trị nhỏ nhất và lớn nhất trong các $m_k$. Vì $\tanh$ tăng ngặt, chúng
+thuộc về các prior có $B_k$ nhỏ nhất và lớn nhất, và mọi $m_k$ khác nằm ngặt giữa chúng (sau khi gộp,
+các $B_k$ phân biệt). Đặt $q(x)=(x-m_-)(x-m_+)=x^2-(m_-+m_+)x+m_-m_+$. Dùng hai ràng buộc tuyến tính
+của Bước~2 ($\sum c_k=1$, $\sum c_km_k=0$):
+\[
+\sum_kc_k\,q(m_k)=\sum_kc_km_k^2-(m_-+m_+)\sum_kc_km_k+m_-m_+\sum_kc_k=V+m_-m_+ .
+\]
+Đa thức $q$ triệt tiêu tại $m_\pm$ và âm ngặt giữa chúng. Ở vế trái, hai số hạng đầu mút bằng $0$;
+mỗi số hạng trong có $q(m_k)<0$ và, theo giả thiết, $c_k\ge0$, nên đóng góp $\le0$. Do đó
+$V+m_-m_+\le0$, và vì $|m_\pm|<1$,
+\[
+V\le-m_-m_+\le|m_-|\,|m_+|<1 .
+\]
+Theo Bước~2, $F'(\zeta_\star)=1-V>0$ tại mọi profile.
+
+\pfstep{Bước 4 (phần (b): $F'(\zeta_\star)>0$ tại mọi profile).} Nếu $c_2\ge0$, chỉ có một prior trong
+($p_2$) và nó có hệ số không âm, nên Bước~3 áp dụng. Giả sử $c_2<0$ và $c_3\le0$; trường hợp $c_1\le0$
+suy ra bằng cách đổi vai $a$ và $b$: phép đổi này thay $\zeta$ và mọi $B_k$ bằng số đối, nên đảo thứ
+tự của các $B_k$ và đổi vai $p_1$, $p_3$. Khi đó
+\[
+c_1=1-c_2-c_3\ge1-c_2>1,\qquad m_3<m_2<m_1 .
+\]
+Viết $c_2=-|c_2|$, $c_3=-|c_3|$. Ràng buộc $\sum_kc_km_k=0$ cho
+\[
+c_1m_1=|c_2|\,m_2+|c_3|\,m_3\le\bigl(|c_2|+|c_3|\bigr)\,m_2=(c_1-1)\,m_2<(c_1-1)\,m_1 ,
+\]
+trong đó bất đẳng thức thứ nhất dùng $m_3<m_2$ (và $|c_3|\ge0$), đẳng thức dùng
+$|c_2|+|c_3|=-(c_2+c_3)=c_1-1$, bất đẳng thức cuối dùng $c_1-1>0$ và $m_2<m_1$. Từ $c_1m_1<(c_1-1)m_1$
+suy ra $m_1<0$, và do thứ tự, cả ba $m_k$ đều âm. Thay $c_1m_1^2=m_1\cdot c_1m_1=m_1(|c_2|m_2+|c_3|m_3)$:
+\[
+V=c_1m_1^2-|c_2|\,m_2^2-|c_3|\,m_3^2=|c_2|\,m_2(m_1-m_2)+|c_3|\,m_3(m_1-m_3)<0 ,
+\]
+vì $m_2,m_3<0$, $m_1-m_2>0$, $m_1-m_3>0$ và $|c_2|>0$. Vậy $F'(\zeta_\star)=1-V>1$.
+
+\pfstep{Bước 5 (phần (c): phép hội).} Ở đây $F=F_w$ của \eqref{ch04:eq-Fw}. Theo dạng đóng
+(vế phải của \eqref{ch04:eq-Fw}), mẫu dương, nên $F_w(\zeta)=0$ khi và chỉ khi $\tanh\zeta=0$ hoặc
+$\cosh^2\zeta=w\sinh^2B$. Nghiệm thứ nhất là $\zeta=0$. Phương trình thứ hai có nghiệm khi và chỉ khi
+$w\sinh^2B\ge1$ (vì $\cosh\ge1$), và khi $w>1/\sinh^2B$ nó cho hai điểm $\pm\zeta_u$,
+$\cosh\zeta_u=\sqrt w\sinh B$, tại đó thừa số $\cosh^2\zeta-w\sinh^2B$ đổi từ âm sang dương khi $|\zeta|$
+tăng, nên $F_w$ cắt lên. Đạo hàm vế trái của \eqref{ch04:eq-Fw} tại $0$:
+\[
+F_w'(0)=\tfrac{1+w}2\bigl[\sech^2B+\sech^2(-B)\bigr]-w=(1+w)\sech^2B-w .
+\]
+Ta có $F_w'(0)<0\iff1+w<w\cosh^2B\iff1<w(\cosh^2B-1)=w\sinh^2B$. Vậy profile $0$ có $F_w'<0$ đúng khi
+$w>1/\sinh^2B$; khi $w\le1/\sinh^2B$ nó là profile duy nhất (với $w=1/\sinh^2B$, $\cosh^2\zeta=1$ chỉ
+cho $\zeta=0$), có $F_w'(0)\ge0$.
+
+\pfstep{Kết luận.} Bước~2 là đồng nhất thức trong (a). Bước~3 và~4 cho $F'>0$ tại mọi profile dưới
+giả thiết của (a) và (b), nên Bước~1 cho $\Pr(X_1=z)=0$. Bước~5 là (c).
+\end{proof}
+
+\begin{example}[Phép hội tại $B=1$, $w=2w_c$]\label{ch04:ex-conj-B1}
+Với $B=1$: $\sech^21\approx0.41997$, $w_c=1/\sinh^21\approx0.72406$. Tại $w=2w_c\approx1.4481$,
+$F_w'(0)=(1+w)\sech^2B-w=\sech^2B(1-w/w_c)=-\sech^21\approx-0.420<0$: điểm hòa hút. Hai profile đẩy
+$\pm\zeta_u$ có $\cosh\zeta_u=\sqrt{w}\sinh B=\sqrt{w/w_c}=\sqrt2$, nên $\zeta_u=\operatorname{arccosh}\sqrt2
+\approx0.881$ (các chấm trong Hình~\ref{ch04:fig-Fw}). Đẳng thức $(1+w)\sech^2B-w=\sech^2B(1-w\sinh^2B)$
+dùng $1+w=w\cosh^2B+(1-w\sinh^2B)$. Bảng tab:learned-main của bài cho xác suất chính xác của trung
+điểm ở cấu hình này là $0.406$ (dưới $\pi_0$).
+\end{example}
+
+\begin{addednote}
+\textbf{Ba trường tại $B=3,2,1$, trường giữa bị trừ.} Bảng quy tắc dấu của bài nói rằng ``trung gian''
+không có nghĩa là ``ít quyết định hơn'': với ba trường tại $B=3,2,1$, trường giữa (đã khá quyết định,
+$B=2$) bị trừ, một profile hút \emph{có thể} tồn tại. Một ví dụ cụ thể (của người soạn): hệ số
+$(c_1,c_2,c_3)=(1,-1,1)$. Khi đó tại $\zeta=-2$,
+\[
+F(-2)=\tanh1-\tanh0+\tanh(-1)=0,\qquad F'(-2)=2\sech^21-1\approx-0.160<0 .
+\]
+Thực ra đây là phép hội đối xứng của \eqref{ch04:eq-Fw} với $B=1$, $w=1$, \emph{tịnh tiến} $\zeta$ đi
+$2$: $F(\zeta)=F_1(\zeta+2)$ với $F_1$ là $F_w$ tại $w=1$. Vì $1>w_c(B=1)\approx0.724$, profile
+$\zeta+2=0$ hút. Kiểm bằng Python (lưới $3\cdot10^5$ điểm trên $[-15,15]$): $F$ có ba nghiệm
+$\zeta\approx-2.584,\,-2,\,-1.416$ với $F'\approx0.276,\,-0.160,\,0.276$. Bộ $(2,-2,1)$ hay $(3,-3,1)$
+thì chỉ có một nghiệm, với $F'>0$.
+\end{addednote}
+
+\paragraph{Quy tắc dấu cho các công thức thường gặp.} Bài tóm tắt mệnh đề trong bảng tab:signrule. Ta
+đọc từng dòng bằng lời; ``trường trung gian'' là trường có $B$ nằm ngặt giữa $B$ nhỏ nhất và lớn nhất
+của các trường được ghép.
+\begin{enumerate}[leftmargin=2em]
+\item \emph{Guidance trên một điều kiện; negative prompt kiểu thay thế}
+  $v_{\chIVneg}+s(v_{\chIVpos}-v_{\chIVneg})$. Chỉ có hai trường, không có trường trung gian. Kết luận: không trộn,
+  xác suất $0$ (thm:twofields).
+\item \emph{Phép hội} $(1+w)\tfrac12(v_a+v_b)-w\,v_{\chIVunc}$, với $B(p)=B,0,-B$. Trường trung gian là
+  trường không điều kiện ($B=0$), bị trừ. Kết luận: trộn, xác suất dương đúng khi $w>w_c$, trong mọi
+  tập dữ liệu (nguồn Gaussian; thm:spectral(a), Mệnh đề~\ref{ch04:prop-twoatom}(c),
+  Hệ quả~\ref{ch04:cor-wc-exact}).
+\item \emph{Prompt dương cho $a$, prompt âm cho $b$, nền không điều kiện},
+  $v_{\chIVunc}+s(v_{\chIVpos}-v_{\chIVunc})-s_{\chIVneg}(v_{\chIVneg}-v_{\chIVunc})$. Trường bị trừ là trường
+  \emph{cực} (có $B$ nhỏ nhất). Kết luận: không trộn, xác suất $0$ (Mệnh đề~\ref{ch04:prop-twoatom}(b)).
+\item \emph{Negative prompt ưu tiên $a$ ít hơn prompt dương}, $0<B(p_{\chIVneg})<B(p_{\chIVpos})$. Trường trung
+  gian là negative prompt, bị trừ. Kết luận: trộn, trên một khoảng bị chặn của $s_{\chIVneg}$ ứng với mỗi
+  $s$, có thể rỗng (Mệnh đề~\ref{ch04:prop-negprompt}).
+\item \emph{Negative prompt không phân biệt $a$ với $b$}, $B(p_{\chIVneg})=0$. Nó được gộp với trường
+  không điều kiện, bất kể dấu. Kết luận: tại điểm hòa này không có gì thay đổi.
+\item \emph{Ba trường tại $B=3,2,1$, trường giữa bị trừ.} Trường trung gian $B=2$ quyết định hơn trường
+  được cộng tại $B=1$. Kết luận: có thể tồn tại profile hút; ``trung gian'' không đồng nghĩa với ``ít
+  quyết định hơn'' (xem hộp ngay trên).
+\item \emph{Phép hội của $N$ điều kiện trên đơn hình đều} (log-trọng số $\kappa$ trên đỉnh được ưu tiên),
+  tại trung điểm một cạnh. $N-2$ điều kiện còn lại có $B(p)=0$ và nhập vào trường không điều kiện.
+  Kết luận: (c) với $\kappa/2$ thay cho $B$ và $2(1+w)/N-1$ thay cho $w$: xác suất dương khi
+  $w>N/(2\tanh^2(\kappa/2))-1$, xác suất $0$ khi $w$ bằng hoặc dưới mức đó (thm:wc, cho phép prior bất
+  kỳ ngoài cạnh; khi $2(1+w)/N-1\le0$ thì dùng Mệnh đề~\ref{ch04:prop-twoatom}(a), vì trường giữa
+  đã gộp có hệ số không âm). Với tam giác ở $\kappa=2$, ngưỡng cạnh bằng $1.368\,w_c$ (thm:spectral).
+\end{enumerate}
+
+\begin{addednote}
+\textbf{Kiểm dòng cuối.} Tại trung điểm cạnh $\{a,b\}$: điều kiện ưu tiên $a$ có trọng số $e^\kappa$
+trên $a$ và $1$ trên $b$, nên $B=\kappa/2$; điều kiện ưu tiên $b$ có $B=-\kappa/2$; $N-2$ điều kiện còn
+lại và trường không điều kiện có $B=0$. Hệ số sau khi gộp: $c=\frac{1+w}N$ tại $\pm\kappa/2$ và
+$1-2c$ tại $0$. Đặt $c=\frac{1+w'}2$ để có dạng phép hội: $w'=\frac{2(1+w)}N-1$. Ngưỡng
+$w'>1/\sinh^2(\kappa/2)$ tương đương $\frac{2(1+w)}N>\frac{\cosh^2}{\sinh^2}=\frac1{\tanh^2(\kappa/2)}$,
+tức $w>\frac N{2\tanh^2(\kappa/2)}-1$. Với $N=3$, $\kappa=2$: ngưỡng cạnh $\approx1.5861$; ngưỡng tâm
+$w_c=(1-m^2)/m^2$, $m=(e^2-1)/(e^2+2)$, là $\approx1.1596$; tỉ số $\approx1.3678$ (Python), khớp $1.368$.
+\end{addednote}
+
+\paragraph{Hình fig:signed của bài, bằng lời.} Hình fig:signed của bài có hai phần. (a) Mỗi hàng vẽ
+các trường của một công thức như các cột đặt tại nửa log-odds $B(p)$ của chúng, hướng lên nếu được
+cộng, xuống nếu bị trừ, chiều cao tỉ lệ với hệ số; mẫu dấu mà mệnh đề đòi hỏi (một trường trung gian
+bị trừ, kẹp giữa hai trường được cộng) được tô màu đỏ son; cột phải ghi xác suất trung điểm. Khi định
+lý trích dẫn ép xác suất bằng $0$ thì kết quả đúng cho cả lớp; các cột chỉ minh họa một lựa chọn ($B=2$,
+guidance $w=2$ và $w=-1/2$, phép hội tại $w=w_c$). (b) Cùng xác suất đó cho ba trường tại
+$B(p)=B,0,-B$ với $B=1$, theo các hệ số $c_+,c_-$ của hai điều kiện và $1-c_+-c_-$ của trường không
+điều kiện, trên lưới bước $0.1$. Đường biên là biên của miền mà $F$ có nghiệm với độ dốc âm. Ở các
+điểm ngoài miền mà mọi nghiệm đơn và đẩy, xác suất bằng $0$; tiêu chí phổ để ngỏ các profile suy biến
+trên biên. Bên trong miền, $18$ ô sát biên có xác suất dưới $0.01$. Không điểm nào của miền có
+$c_+\le0$ hoặc $c_-\le0$, đúng như Mệnh đề~\ref{ch04:prop-twoatom}(b) đòi. Đường đứt nét là phép hội
+cân bằng $c_+=c_-=(1+w)/2$, $w\ge0$, đi vào miền tại $w=w_c$; dấu sao là $w=2w_c$, xác suất $0.406$.
+
+\paragraph{Ngưỡng chính xác trong mọi tập train.} Mệnh đề~\ref{ch04:prop-twoatom}(c) và tiêu chí phổ
+cho phép hội tại điểm hòa hai nguyên tử một ngưỡng đúng, không phụ thuộc các nguyên tử khác.
+
+\begin{corollary}[Ngưỡng chính xác trong mọi tập train]\label{ch04:cor-wc-exact}
+Cho $z$ là trung điểm của hai nguyên tử với $\nn(z)=\{a,b\}$, trong một tập train hữu hạn và số chiều
+bất kỳ; trường là phép hội của Mệnh đề~\ref{ch04:prop-twoatom}(c), dù các prior của nó ngoài
+$\{a,b\}$ thế nào; đặt $w_c=1/\sinh^2B$.
+(a) Nếu $w\le w_c$, các điểm đầu có $x_t\to z$ tạo thành một tập Lebesgue-null, nên $\Pr(X_1=z)=0$ dưới
+mọi nguồn liên tục tuyệt đối.
+(b) Nếu $w>w_c$, chúng chứa một tập mở khác rỗng.
+(c) Do đó, dưới một nguồn liên tục tuyệt đối gán khối lượng dương cho mọi tập mở khác rỗng, chẳng hạn
+$\N(0,I_d)$, $\Pr(X_1=z)>0$ đúng khi $w>w_c$.
+\end{corollary}
+\paperref{A, Corollary~(cor:wc-exact); chứng minh ở Appendix apx:pf-wc}
+
+\emph{Ý chứng minh} (chi tiết ở Mục~\ref{ch04:sec-crit}). Dưới $w_c$ profile duy nhất $\zeta=0$ đẩy
+và thm:spectral(c) áp dụng; trên $w_c$, $F_w'(0)<0$ và thm:spectral(a) áp dụng; tại đúng $w_c$, profile
+$0$ không hyperbolic, $F_w$ không giảm, và Định lý~\ref{ch04:thm-wc} chỉ ra rằng các nguồn tới $z$ tạo
+thành tập null.
+
+\begin{remark}[Bảng tab:learned-main]
+Trong bản ICML, bảng tab:learned-main (mạng học được) được in tại mục này nhưng thuộc về mục ``What a
+learned field needs to reach a blend'' của bài; nội dung của nó (mạng vận tốc chuẩn gần như không bao
+giờ tới trung điểm, ví dụ $0.000\pm0.000$ ở hai nguyên tử $B=1$, $2w_c$, trong khi xác suất chính xác là
+$0.406$; chỉ khi thêm đầu vào ``oracle'' căn giữa tại điểm hòa thì mạng mới tái tạo được blend) thuộc
+chương về bằng chứng số.
+\end{remark}
+
+\begin{exercise}
+Chứng minh trực tiếp (không qua Bước~3) phần (a) của Mệnh đề~\ref{ch04:prop-twoatom} khi chỉ có hai
+giá trị $B_1>B_2$: khi đó không có prior trong, và $F'=1-V$ với $V=c_1m_1^2+c_2m_2^2$,
+$c_1m_1+c_2m_2=0$, $c_1+c_2=1$. \emph{Gợi ý:} giải ra $c_1=-m_2/(m_1-m_2)$, $c_2=m_1/(m_1-m_2)$ và chỉ
+ra $V=-m_1m_2<1$.
+\end{exercise}
+
+\begin{exercise}
+Với $B(p)=B,0,-B$ và hệ số $c_+,1-c_+-c_-,c_-$ (hình fig:signed(b) của bài), chứng minh rằng nếu
+$c_+\le0$ thì xác suất trung điểm bằng $0$. Kiểm rằng phép hội cân bằng $c_+=c_-=(1+w)/2$ có
+$F'(0)=(1+w)\sech^2B-w$.
+\end{exercise}
+
+% =====================================================================
+\subsection{Negative prompt}\label{ch04:sec-neg}
+
+\paragraph{Động cơ.} Negative prompt là một công thức cực kỳ phổ biến: đẩy mẫu \emph{ra xa} một mô tả
+không mong muốn. Trên nền không điều kiện, công thức là
+\[
+v_{\chIVunc}+s(v_{\chIVpos}-v_{\chIVunc})-s_{\chIVneg}(v_{\chIVneg}-v_{\chIVunc}),\qquad s,s_{\chIVneg}>0,
+\]
+tức là tổ hợp của trường không điều kiện, dương và âm với các hệ số $1-s+s_{\chIVneg}$, $s$, $-s_{\chIVneg}$
+(tổng bằng $1$). Có ba trường, một bị trừ: Mệnh đề~\ref{ch04:prop-twoatom} áp dụng.
+
+\paragraph{Điều kiện cần.} Giả sử prompt dương ưu tiên $a$, tức $B(p_{\chIVpos})>0$, và trường không điều
+kiện đều, $B=0$. Theo Mệnh đề~\ref{ch04:prop-twoatom}(b), công thức chỉ có thể trộn nếu trường bị trừ
+là trường giữa, tức $0<B(p_{\chIVneg})<B(p_{\chIVpos})$, \emph{và} hệ số không điều kiện $1-s+s_{\chIVneg}$ dương
+(nếu nó $\le0$ thì trường cực $B=0$ có hệ số không dương, (b) loại trừ). Khi đó
+\[
+F=H+s_{\chIVneg}\Delta,\qquad H(\zeta)=(1-s)\tanh\zeta+s\tanh\bigl(\zeta+B(p_{\chIVpos})\bigr),\]\[
+\Delta(\zeta)=\tanh\zeta-\tanh\bigl(\zeta+B(p_{\chIVneg})\bigr)<0,
+\]
+nên $\zeta$ là profile đúng khi $s_{\chIVneg}=G(\zeta):=-H(\zeta)/\Delta(\zeta)$, và tại đó $F'=-\Delta G'$.
+Công thức có profile hút, và trộn, đúng tại các giá trị mà $G$ nhận trên các đoạn $G$ giảm.
+
+\begin{intuition}
+Thay vì hỏi ``với $s_{\chIVneg}$ cho trước, profile ở đâu'', hãy đảo câu hỏi: ``với profile $\zeta$ cho trước,
+cần $s_{\chIVneg}$ bằng bao nhiêu''. Câu trả lời là một hàm $G(\zeta)$. Đồ thị của $G$ đọc ngang ở độ cao
+$s_{\chIVneg}$ cho mọi profile. Nếu $G$ đơn điệu tăng, mỗi độ cao cắt đúng một lần, ở đó $F'>0$: không trộn.
+Nếu $G$ có một ``bướu'' (tăng, giảm, tăng), các độ cao nằm giữa đáy và đỉnh bướu cắt ba lần, lần giữa
+nằm trên đoạn giảm, ở đó $F'<0$: trộn (Hình~\ref{ch04:fig-G}).
+\end{intuition}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.72\textwidth,height=5.4cm,domain=-2.15:0.85,samples=241,
+  xlabel={$\zeta$},ylabel={$s_{\chIVneg}=G(\zeta)$},ymin=-1,ymax=11,xmin=-2.2,xmax=0.9,
+  legend style={font=\small,at={(0.03,0.97)},anchor=north west}]
+\addplot[exact,thick] {-((1-0.91)*tanh(x)+0.91*tanh(x+2))/(tanh(x)-tanh(x+0.25))};
+\addlegendentry{$G$, $s=0.91$}
+\addplot[net,dashed,domain=-2.2:0.9,forget plot] {6.0551};
+\addplot[net,dashed,domain=-2.2:0.9,forget plot] {3.4073};
+\addplot[blend,thick,domain=-2.2:0.9] {4.7};
+\addlegendentry{$s_{\chIVneg}=4.7\in I_s$}
+\addplot[only marks,mark=*,mark size=1.6pt,black] coordinates {(-1.4186,6.0551) (-0.2386,3.4073)};
+\node[font=\small,anchor=south] at (axis cs:-1.42,6.2) {$x_1$};
+\node[font=\small,anchor=north] at (axis cs:-0.24,3.25) {$x_2$};
+\end{axis}
+\end{tikzpicture}
+\caption{Hàm $G=-H/\Delta$ của negative prompt với $B(p_{\chIVpos})=2$, $B(p_{\chIVneg})=\tfrac14$, $s=0.91$.
+$G$ tăng, giảm trên $[\zeta(x_1),\zeta(x_2)]$ rồi lại tăng; đỉnh và đáy bướu là $g_s(x_1)\approx6.06$ và
+$g_s(x_2)\approx3.41$ (đứt nét), với $x_{1,2}$ là hai nghiệm dương của $Q_s$ và $\zeta=\tfrac12\log x$. Một
+độ cao trong $I_s=(3.41,6.06)$, ví dụ $4.7$, cắt đồ thị ba lần; giao điểm giữa nằm trên đoạn giảm, là một
+profile hút. Đồ thị vẽ từ công thức; các giá trị đã kiểm bằng Python.}
+\label{ch04:fig-G}
+\end{figure}
+
+\begin{proposition}[Negative prompt trộn trên một khoảng bị chặn của thang]\label{ch04:prop-negprompt-int}
+Tại trung điểm $z$ của hai nguyên tử $a,b$ với $\nn(z)=\{a,b\}$, cho $s,s_{\chIVneg}>0$ và
+$B(p_{\chIVpos})>B(p_{\chIVneg})>0$. Với mỗi $s$ có một khoảng mở bị chặn $I_s$, có thể rỗng, sao cho công thức
+cho $z$ xác suất dương dưới $\pi_0$ khi $s_{\chIVneg}\in I_s$, và xác suất $0$ với mọi $s_{\chIVneg}$ khác, trừ
+nhiều nhất hai giá trị, tại đó một profile suy biến.
+\end{proposition}
+\paperref{A, Proposition~(prop:negprompt-int); chứng minh qua Proposition~(prop:negprompt),\\ Appendix apx:negprompt}
+
+Ở đây ``dưới $\pi_0$'' là nguồn Gaussian chuẩn của bài; tính chất cần dùng là $\pi_0$ gán khối lượng
+dương cho mọi tập mở khác rỗng. Mệnh đề này là hệ quả trực tiếp của phiên bản định lượng sau, cho
+hai đầu mút của $I_s$ bằng công thức. Đặt $r_+=e^{2B(p_{\chIVpos})}$, $r_-=e^{2B(p_{\chIVneg})}$ (nên
+$r_+>r_->1$), và với $x>0$,
+\begin{align*}
+g_s(x)&=\frac{h_s(x)\,(1+r_-x)}{2(r_--1)\,x\,(1+r_+x)},\qquad h_s(x)=r_+x^2+(2s-1)(r_+-1)x-1,\\
+Q_s(x)&=r_-r_+^2x^4+2r_-r_+x^3+\kappa_sx^2+2r_+x+1,\qquad \kappa_s=r_+^2+r_--2s(r_+-1)(r_+-r_-).
+\end{align*}
+
+\begin{proposition}[Negative prompt trộn trên một khoảng bị chặn của thang; dạng định lượng]\label{ch04:prop-negprompt}
+\emph{Bối cảnh.} Công thức
+$v_{\chIVunc}+s(v_{\chIVpos}-v_{\chIVunc})-s_{\chIVneg}(v_{\chIVneg}-v_{\chIVunc})$ với $s,s_{\chIVneg}>0$, tại trung điểm $z$
+của hai nguyên tử $a,b$ với $\nn(z)=\{a,b\}$, với $B(p_{\chIVpos})>B(p_{\chIVneg})>0$; $g_s$ và $Q_s$ như trên.
+
+\emph{Kết luận.}
+\begin{enumerate}[label=(\alph*),leftmargin=2em]
+\item Nếu $Q_s$ không có hai nghiệm dương đơn, nói riêng nếu $\kappa_s\ge0$, công thức có một profile
+  cho mỗi $s_{\chIVneg}$. Profile này có $F'>0$, và $\Pr(X_1=z)=0$, trừ khi $Q_s$ có một nghiệm kép
+  $x_0>0$ và $s_{\chIVneg}=g_s(x_0)$.
+\item Ngược lại, gọi $x_1<x_2$ là hai nghiệm dương của $Q_s$, và $I_s=\bigl(g_s(x_2),g_s(x_1)\bigr)$, một
+  khoảng mở bị chặn. Với $s_{\chIVneg}\in I_s$ công thức có đúng ba profile, đều hyperbolic, profile giữa
+  có $F'<0$, và luật điểm cuối từ $\pi_0$ có một nguyên tử tại $z$. Với $s_{\chIVneg}\notin\overline{I_s}$
+  nó có một profile, với $F'>0$, và $\Pr(X_1=z)=0$. Tại hai đầu mút của $I_s$ có một profile suy biến.
+\end{enumerate}
+\end{proposition}
+\paperref{A, Proposition~(prop:negprompt), Appendix apx:negprompt}
+
+\begin{proof}
+\pfstep{Bước 1 (profile là tập mức của $G$).} Với các hệ số $1-s+s_{\chIVneg}$, $s$, $-s_{\chIVneg}$ tại
+$B=0,B(p_{\chIVpos}),B(p_{\chIVneg})$, phương trình \eqref{ch04:eq-tie-profile} là
+\[
+F=(1-s+s_{\chIVneg})\tanh\zeta+s\tanh(\zeta+B(p_{\chIVpos}))-s_{\chIVneg}\tanh(\zeta+B(p_{\chIVneg}))=H+s_{\chIVneg}\Delta .
+\]
+Dùng $\tanh u-\tanh v=\frac{\sinh(u-v)}{\cosh u\cosh v}$:
+\[
+\Delta(\zeta)=\tanh\zeta-\tanh\bigl(\zeta+B(p_{\chIVneg})\bigr)
+=-\frac{\sinh B(p_{\chIVneg})}{\cosh\zeta\,\cosh(\zeta+B(p_{\chIVneg}))}<0 .
+\]
+Vì $\Delta\neq0$, $F(\zeta)=0$ khi và chỉ khi $s_{\chIVneg}=G(\zeta):=-H(\zeta)/\Delta(\zeta)$. Tại một profile,
+$s_{\chIVneg}=-H/\Delta$, nên
+\[
+F'=H'+s_{\chIVneg}\Delta'=H'-\frac{H\Delta'}\Delta=-\Delta\cdot\frac{-H'\Delta+H\Delta'}{\Delta^2}=-\Delta\,G',
+\]
+(vì $G'=-(H'\Delta-H\Delta')/\Delta^2$), và $-\Delta>0$ nên $F'$ cùng dấu với $G'$.
+
+\pfstep{Bước 2 ($G$ theo biến $x=e^{2\zeta}$).} Từ $\tanh\zeta=\frac{x-1}{x+1}$ và
+$\tanh(\zeta+B(p_{\chIVpos}))=\frac{r_+x-1}{r_+x+1}$,
+\[
+H=\frac{(1-s)(x-1)(r_+x+1)+s(r_+x-1)(x+1)}{(1+x)(1+r_+x)}=\frac{h_s(x)}{(1+x)(1+r_+x)},
+\]
+vì tử số khai triển thành $r_+x^2+\bigl[(1-s)(1-r_+)+s(r_+-1)\bigr]x-1=r_+x^2+(2s-1)(r_+-1)x-1$. Từ
+$\cosh\zeta=\frac{1+x}{2\sqrt x}$, $\cosh(\zeta+B(p_{\chIVneg}))=\frac{1+r_-x}{2\sqrt{r_-x}}$ và
+$\sinh B(p_{\chIVneg})=\frac{r_--1}{2\sqrt{r_-}}$,
+\[
+-\Delta=\frac{(r_--1)/(2\sqrt{r_-})}{(1+x)(1+r_-x)/(4x\sqrt{r_-})}=\frac{2(r_--1)x}{(1+x)(1+r_-x)},
+\]
+nên $G=H/(-\Delta)=g_s(x)$. Vì $dx/d\zeta=2x>0$, $G'(\zeta)$ cùng dấu với $g_s'(x)$. Viết
+$u(x)=h_s(x)(1+r_-x)=\sum_{k=0}^3u_kx^k$ với
+\[
+u_0=-1,\quad u_1=(2s-1)(r_+-1)-r_-,\quad u_2=r_++r_-(2s-1)(r_+-1),\quad u_3=r_-r_+,
+\]
+và $v(x)=r_+x^2+x=x(1+r_+x)$, để $g_s=u/(2(r_--1)v)$. Khi đó
+\[
+g_s'=\frac{u'v-uv'}{2(r_--1)v^2},\qquad\text{và}
+\]
+\[
+u'v-uv'=\sum_{k=0}^3u_k\bigl(kx^{k-1}(r_+x^2+x)-x^k(2r_+x+1)\bigr)
+=\sum_{k=0}^3u_k\bigl((k-2)r_+x^{k+1}+(k-1)x^k\bigr).
+\]
+Gom theo lũy thừa: $x^0$: $-u_0=1$; $x^1$: $-2r_+u_0+0\cdot u_1=2r_+$; $x^2$: $-r_+u_1+u_2=\kappa_s$;
+$x^3$: $0\cdot r_+u_2+2u_3=2r_-r_+$; $x^4$: $r_+u_3=r_-r_+^2$. Kiểm hệ số $x^2$:
+$u_2-r_+u_1=r_++r_-(2s-1)(r_+-1)-r_+(2s-1)(r_+-1)+r_+r_-=r_+(1+r_-)-(2s-1)(r_+-1)(r_+-r_-)$, và
+$r_+(1+r_-)+(r_+-1)(r_+-r_-)=r_+^2+r_-$, nên đây là $r_+^2+r_--2s(r_+-1)(r_+-r_-)=\kappa_s$. Vậy
+$u'v-uv'=Q_s(x)$, và vì $r_->1$, $G'(\zeta)$ cùng dấu với $Q_s(x)$.
+
+\pfstep{Bước 3 (nhiều nhất hai điểm tới hạn).} Mọi hệ số của $Q_s$ trừ $\kappa_s$ đều dương, nên dãy
+dấu hệ số đổi dấu nhiều nhất hai lần (và không lần nào nếu $\kappa_s\ge0$). Theo quy tắc Descartes,
+$Q_s$ có nhiều nhất hai nghiệm dương, tính cả bội. Vì $Q_s(0)=1>0$ và $Q_s(x)\to\infty$, chỉ có hai
+khả năng: hoặc $Q_s\ge0$ trên $(0,\infty)$ với nhiều nhất một nghiệm (kép); hoặc $Q_s$ có hai nghiệm
+đơn $x_1<x_2$, âm trên $(x_1,x_2)$ và dương ngoài $[x_1,x_2]$.
+
+\pfstep{Bước 4 (hình dạng của $g_s$ và kết luận).} Vì $h_s(0)=-1$, tử số của $g_s$ tại $0^+$ bằng
+$-1$ còn mẫu $\sim2(r_--1)x\to0^+$, nên $g_s(x)\to-\infty$ khi $x\downarrow0$; tử số có bậc ba và mẫu bậc
+hai, hệ số cao nhất dương, nên $g_s(x)\to\infty$ khi $x\to\infty$.
+\begin{itemize}[leftmargin=1.5em]
+\item \emph{Trường hợp thứ nhất của Bước~3.} $g_s'\ge0$, chỉ bằng $0$ tại nhiều nhất một điểm, nên
+  $g_s$ tăng ngặt, là song ánh $(0,\infty)\to\R$. Mỗi $s_{\chIVneg}$ có đúng một profile, và theo Bước~1, 2
+  nó có $F'>0$ trừ khi nó nằm tại nghiệm kép của $Q_s$.
+\item \emph{Trường hợp thứ hai.} $g_s$ tăng trên $(0,x_1]$, giảm ngặt trên $[x_1,x_2]$ và tăng trên
+  $[x_2,\infty)$, nên $g_s((x_1,x_2))=I_s=(g_s(x_2),g_s(x_1))$. Một giá trị trong $I_s$ được nhận đúng
+  một lần trên mỗi khúc trong ba khúc, với $F'>0$, $F'<0$ và $F'>0$ lần lượt; một giá trị ngoài
+  $\overline{I_s}$ được nhận một lần, ngoài $[x_1,x_2]$, với $F'>0$; một đầu mút của $I_s$ được nhận tại
+  $x_1$ hoặc $x_2$, nơi $F'=0$.
+\end{itemize}
+Theo Bước~1 của chứng minh Mệnh đề~\ref{ch04:prop-twoatom}, $\Gamma=F'\nu\nu^\top$ trên $L$. Một profile
+với $F'<0$ do đó là một điểm hút (sink) hyperbolic, và thm:spectral(a) cho nguyên tử tại $z$. Khi mọi
+profile có $F'>0$, cũng Bước~1 đó cho $\Pr(X_1=z)=0$. Mệnh đề~\ref{ch04:prop-negprompt-int} suy ra
+ngay: $I_s$ là khoảng của (b) (hoặc rỗng trong trường hợp (a)), và các giá trị ngoại lệ là hai đầu
+mút của $I_s$ hoặc giá trị $g_s(x_0)$ tại nghiệm kép.
+\end{proof}
+
+\paragraph{Hệ quả đọc được.}
+\begin{itemize}[leftmargin=1.5em]
+\item \emph{$s$ nhỏ thì không trộn.} Khi $\kappa_s\ge0$, $Q_s$ có mọi hệ số dương, nên không thang âm
+  nào trộn khi $s\le(r_+^2+r_-)/\bigl(2(r_+-1)(r_+-r_-)\bigr)$. Ngưỡng này là $0.525$, $0.591$ và
+  $0.505$ cho ba cặp $B(p_{\chIVpos}),B(p_{\chIVneg})=(2,\tfrac14),(2,1),(3,\tfrac12)$ của bảng tab:negprompt;
+  khớp với hàng đầu của bảng ($s=0.5$: không có khoảng nào).
+\item \emph{Thang bằng nhau.} Với $s_{\chIVneg}=s$, nhân $F$ với $(1+x)(1+r_+x)(1+r_-x)$ cho đa thức bậc ba
+  \[
+  r_-r_+x^3+\bigl(2s(r_+-r_-)-r_+r_-+r_++r_-\bigr)x^2+\bigl(2s(r_+-r_-)-r_+-r_-+1\bigr)x-1,
+  \]
+  mà các nghiệm dương là các profile. Một profile hút cần ba profile, nên (Descartes) cần ba lần đổi
+  dấu, tức dấu xen kẽ $+,-,+,-$: $r_++r_--1<2s(r_+-r_-)<r_+r_--r_+-r_-$. Hai bất đẳng thức tương thích
+  chỉ khi $r_++r_--1<r_+r_--r_+-r_-$, tức $(r_+-2)(r_--2)>3$; vậy không thể khi
+  $(r_+-2)(r_--2)\le3$. Tại $B(p_{\chIVneg})=\tfrac14$, $r_-=e^{1/2}<2$ trong khi $r_+>2$, tích âm, nên thang
+  bằng nhau không bao giờ trộn ở đó, với mọi $s>0$.
+\end{itemize}
+
+\paragraph{Bảng tab:negprompt, bằng lời.} Bảng cho, với ba cặp $B(p_{\chIVpos}),B(p_{\chIVneg})$ và các giá trị
+$s\in\{0.5,0.91,1,1.5,2,3,5,7.5,10\}$, khoảng $I_s$ (đầu mút làm tròn ba chữ số). Vài hàng tiêu biểu:
+tại cặp $(2,\tfrac14)$, $I_s$ là $(3.41,6.06)$ khi $s=0.91$, $(3.83,8.13)$ khi $s=1$ và $(11.3,88.3)$
+khi $s=3$; tại cặp $(2,1)$, khoảng rất hẹp ở $s=0.91$: $(0.811,0.832)$; tại $(3,\tfrac12)$ khoảng rất
+rộng khi $s=10$: $(19.4,1410)$. Hàng $s=0.5$ ghi ``none'' cho cả ba cặp. Cả hai đầu mút đều tăng theo
+$s$: prompt dương càng mạnh thì cần thang âm càng lớn mới trộn. Trong bài, công thức tại cặp
+$(2,\tfrac14)$, $s=0.91$, với xác suất trung điểm $0.316$ nằm trong khoảng $(3.41,6.06)$ của hàng
+tương ứng. Bài tính bảng \emph{độc lập} với mệnh đề (\texttt{negative\_prompt\_region.py}): đánh giá $G$
+tại $600001$ điểm trên $[-30,30]$, lấy hợp các miền giá trị trên các đoạn giảm, và kiểm mỗi khoảng
+bằng một bộ tìm nghiệm tại điểm giữa và $2\%$ ngoài mỗi đầu; mọi ô khớp với $g_s$ tại nghiệm của
+$Q_s$ tới ba chữ số in ra. Với thang bằng nhau trên lưới bước $0.01$ trong $[0.05,10]$, chỉ cặp
+$(2,1)$ trộn, với $s\in[0.97,1.06]$; các cặp khác ngoài bảng thì có, ví dụ $s\in(1.07,5.70)$ tại $(3,2)$.
+
+\begin{addednote}
+\textbf{Kiểm số.} (i) \texttt{sympy} xác nhận $g_s'\cdot2(r_--1)v^2-Q_s\equiv0$ và $G(\zeta)=g_s(e^{2\zeta})$
+(sai khác $<2\cdot10^{-11}$ trên lưới). (ii) Từ nghiệm của $Q_s$ (\texttt{numpy.roots}), mọi ô của bảng
+tab:negprompt được tái tạo, ví dụ $s=0.91$, cặp $(2,\tfrac14)$: $x_1\approx0.0586$, $x_2\approx0.6205$,
+$I_s\approx(3.4073,6.0551)$; $s=10$, cặp $(3,\tfrac12)$: $(19.44,1413.8)$, in thành $1410$ ở ba chữ số.
+(iii) Ba ngưỡng $s$: $0.5255$, $0.5905$, $0.5047$. (iv) Thang bằng nhau tại $(3,2)$: điều kiện $s\in I_s$
+thỏa đúng trên $\approx(1.067,5.695)$, làm tròn thành $(1.07,5.70)$; $(r_+-2)(r_--2)\approx288$ cho
+$(3,\tfrac12)$ nhưng thang bằng nhau vẫn không trộn ở đó trên lưới, nên điều kiện $(r_+-2)(r_--2)>3$ chỉ
+là cần. Con số $0.316$ là một tích phân dòng, người soạn không kiểm lại.
+\end{addednote}
+
+\begin{exercise}
+Chứng minh đẳng thức $\tanh u-\tanh v=\sinh(u-v)/(\cosh u\cosh v)$ và suy ra $\Delta<0$.
+\end{exercise}
+
+\begin{exercise}
+Giải thích vì sao, trong Bước~4, một giá trị $s_{\chIVneg}\in I_s$ được nhận \emph{đúng} một lần trên mỗi khúc
+$(0,x_1)$, $(x_1,x_2)$, $(x_2,\infty)$. \emph{Gợi ý:} trên $(0,x_1]$, $g_s$ tăng ngặt từ $-\infty$ tới
+$g_s(x_1)$ là đầu mút trên của $I_s$; tương tự cho hai khúc kia, rồi dùng định lý giá trị trung gian.
+\end{exercise}
+
+% =====================================================================
+\subsection{Phép hội dưới điều kiện cứng}\label{ch04:sec-hard}
+
+\paragraph{Động cơ.} Mọi kết quả trên giả thiết prior dương ngặt. Trong thực tế điều kiện thường là
+\emph{cứng}: trường có điều kiện tại một nhãn chỉ ``thấy'' các ví dụ mang nhãn đó (băng thông nhãn
+$h=0$). Với điều kiện cứng, chỉ một trung bình hai trường đã trộn: với trọng số $\lambda_i\ge0$ tổng
+bằng một, trường cứng tại $y^i$ là $(a_i-x)/\eps$, nên
+\begin{equation}
+\sum_i\lambda_iv_{e_i}=\frac{z-x}\eps,\qquad z=\sum_i\lambda_ia_i,
+\label{ch04:eq-hard-average}
+\end{equation}
+và dòng của nó, $\dot x=z-x$ trong $\tau$, tức $x_t=\eps x_0+tz$, đưa mọi nguồn về $z$, trong mọi hình
+học của nguyên tử \paperref{A, (eq:hard-average)}. Câu hỏi: phép hội (có trừ trường không điều kiện)
+dưới điều kiện cứng làm gì? Câu trả lời của bài: với nhãn \emph{định danh} (mỗi nhãn một ví dụ) không
+có ngưỡng, mọi nguồn về một điểm duy nhất; với nhãn \emph{lớp} (nhiều ví dụ) chỉ có kết quả địa phương.
+
+\paragraph{Ký hiệu.} Dùng $\tau=-\log\eps$, $\beta=t/\eps^2$, $R=\max_j|a_j|$; với mọi vector xác suất
+$p$ (cho phép tọa độ bằng $0$), trọng số hậu nghiệm $q_{p,j}\propto p_je^{\beta b_j}$ và trung bình
+$m_p$. Một trường $\sum_kc_kv_{p_k}$, $\sum_kc_k=1$, đọc là $\dot x=\sum_kc_km_{p_k}-x$ trong $\tau$.
+Đặt
+\[
+g(x)=\max_j\bigl(\langle x,a_j\rangle-\tfrac12|a_j|^2\bigr),\qquad
+G^p_t(x)=\beta^{-1}\log\sum_jp_je^{\beta b_j(x,t)} .
+\]
+\begin{itemize}[leftmargin=1.5em]
+\item \emph{$g$ và nguyên tử gần nhất.} Vì $|x-a_j|^2=|x|^2-2\bigl(\langle x,a_j\rangle-\tfrac12|a_j|^2\bigr)$,
+  các chỉ số đạt max trong $g$ chính là các nguyên tử gần $x$ nhất. $g$ là max của các hàm affine với
+  gradient $a_j$, nên vi phân dưới (subdifferential) của nó là bao lồi các gradient đang hoạt động:
+  $\partial g(x)=\conv\nn(x)$ (công thức chuẩn cho vi phân dưới của max hữu hạn các hàm affine).
+\item \emph{$G^p_t$ là ``soft-max''.} $G^p_t$ là một log-sum-exp của các hàm affine theo $x$, nên lồi
+  theo $x$, và $\nabla_xG^p_t=\sum_jq_{p,j}a_j=m_p$ \paperref{A, Lemma~(lem:basic)(a)}, chứng minh không
+  dùng $p\in\Ppos$.
+\end{itemize}
+Các điều kiện $k=1,\dots,K$ có prior cứng $p_k$ với giá $S_k\subseteq\{1,\dots,N\}$: tại $h=0$ trường chính
+xác tại nhãn $c_k$ là $v_{p_k}$ với $p_k$ đều trên $S_k=\{i:y^i=c_k\}$ \paperref{A, Lemma~(lem:mixture-coupling)}.
+Với prior không điều kiện $p_u\in\Ppos$ (đều cho trường không điều kiện chính xác), trọng số
+$\lambda_k>0$ tổng bằng một và $w\ge0$, \emph{phép hội tổng quát} là
+\begin{equation}
+v=(1+w)\sum_k\lambda_kv_{p_k}-w\,v_{p_u},\qquad
+\frac{dx}{d\tau}=(1+w)\sum_k\lambda_km_{p_k}-w\,m_{p_u}-x ;
+\label{ch04:eq-hard-conjunction}
+\end{equation}
+trọng số bằng nhau $\lambda_k=1/K$ cho \eqref{ch04:eq-conjunction} với trường có điều kiện cứng.
+
+\paragraph{Tồn tại và duy nhất.} Trung bình tổ hợp $\bar m=(1+w)\sum_k\lambda_km_{p_k}-wm_{p_u}$ là $C^\infty$
+trên $\R^d\times[0,1)$, với $|\bar m|\le(1+w)R+wR=(1+2w)R$ (mỗi $m_p$ nằm trong $\conv\mathcal A$, trong
+quả cầu bán kính $R$) và $|D_x\bar m|\le(1+2w)\beta(2R)^2$ (vì $D_xm_p=\beta\Cov$ và một hiệp phương sai
+của luật trên $\conv\mathcal A$ có chuẩn $\le(2R)^2$). Do đó trên mỗi $[0,t_1]$, $t_1<1$, trường Lipschitz
+toàn cục theo $x$: quỹ đạo tồn tại và duy nhất (Picard--Lindelöf toàn cục), và ánh xạ dòng
+$\Phi_{0,t_1}$ là vi phôi $C^1$ của $\R^d$ (trơn theo điều kiện đầu, nghịch đảo là dòng ngược thời
+gian). Điều này thay cho lem:signedconv, vốn giả thiết prior dương.
+
+\paragraph{Nhãn định danh.} Với \emph{nhãn định danh}, $S_k=\{i_k\}$, trường cứng là $v_{p_k}=(a_{i_k}-x)/\eps$
+(Fact fact:exact(b)(i) của bài), nên $m_{p_k}=a_{i_k}$. Với $z=\sum_k\lambda_ka_{i_k}$ và $m_u=m_{p_u}$,
+\begin{equation}
+\frac{dx}{d\tau}=(1+w)z-w\,m_u(x,t)-x .
+\label{ch04:eq-hard-id}
+\end{equation}
+
+\begin{intuition}
+Khi $t\to1$, $\beta\to\infty$ và soft-max $G^{p_u}_t$ tiến về max cứng $g$, nên $m_u=\nabla G^{p_u}_t$
+tiến về ``một phần tử của $\partial g$''. Phương trình \eqref{ch04:eq-hard-id} khi đó gần với bao hàm
+thức vi phân $\dot x\in(1+w)z-w\,\partial g(x)-x=-\partial\phi_w(x)$, tức là dòng gradient của hàm
+\emph{lồi mạnh}
+\[
+\phi_w(x)=\tfrac12|x-(1+w)z|^2+w\,g(x).
+\]
+Dòng gradient của một hàm $1$-lồi mạnh đưa mọi điểm về cực tiểu duy nhất của nó với tốc độ $e^{-\tau}$.
+Vì vậy mọi nguồn về cùng một điểm $x^\star_w$, không có ngưỡng. Một chiều: nguyên tử $\pm1$, $z=0$,
+$g(x)=|x|-\tfrac12$; $\phi_w=\tfrac12x^2+w|x|$ (bỏ hằng số) có cực tiểu tại $0$: trung điểm hút mọi nguồn.
+\end{intuition}
+
+\begin{theorem}[Phép hội cứng tại nhãn định danh]\label{ch04:thm-hardconj}
+\emph{Bối cảnh.} \eqref{ch04:eq-hard-id} với $w\ge0$ và $p_u\in\Ppos$ có tọa độ nhỏ nhất $p_{u,\min}$; đặt
+\[
+x^\star_w=\operatorname*{argmin}_x\ \tfrac12|x-(1+w)z|^2+w\,g(x)=\chIVprox_{wg}\bigl((1+w)z\bigr).
+\]
+\emph{Kết luận.}
+\begin{enumerate}[label=(\alph*),leftmargin=2em]
+\item $x^\star_w$ là điểm duy nhất với $(1+w)z-x^\star_w\in w\conv\nn(x^\star_w)$.
+\item Mọi quỹ đạo hội tụ về $x^\star_w$; với $t\ge\tfrac12$,
+  \[
+  |x_t-x^\star_w|^2\le4\eps^2\max\{|x_0-x^\star_w|,2wR\}^2+wR^2\eps
+  +4w\log\tfrac1{p_{u,\min}}\,\eps^2\log\tfrac1{2\eps}.
+  \]
+  Do đó luật điểm cuối từ mọi luật nguồn là $\delta_{x^\star_w}$.
+\item Các điều sau tương đương: (i) có $w_0>0$ với $x^\star_{w_0}=z$; (ii) $x^\star_w=z$ với mọi $w\ge0$;
+  (iii) $z\in\conv\nn(z)$, tức là $z\in\mathcal C$. (Tại $w=0$, luôn có $x^\star_0=z$, nên riêng $w=0$
+  không kéo theo (iii).)
+\item $x^\star_w$ là một nguyên tử train khi và chỉ khi $z$ là một nguyên tử train.
+\item \emph{(Điểm hòa hai nguyên tử.)} Nếu $K=2$, $\lambda=(\tfrac12,\tfrac12)$, $z=(a+b)/2$ và
+  $\nn(z)=\{a,b\}$ (trong mọi tập train chứa $a,b$), mọi nguồn hội tụ về trung điểm $z$, với mọi
+  $w\ge0$: $\Pr(X_1=z)=1$. Nếu $N=2$ và $p_u$ đều (trường không điều kiện chính xác), thì
+  $|x_t-tz|\le\eps|x_0|$, như khi $w=0$.
+\end{enumerate}
+\end{theorem}
+\paperref{A, Theorem~(thm:hardconj), Appendix apx:pf-hardconj}
+
+Toán tử $\chIVprox_{f}(y)=\operatorname*{argmin}_x\tfrac12|x-y|^2+f(x)$ là \emph{toán tử gần kề}
+(proximal operator) của hàm lồi $f$. Ở đây $f=wg$ và $y=(1+w)z$.
+
+\paragraph{Vai trò các giả thiết.}
+\begin{itemize}[leftmargin=1.5em]
+\item \emph{Nhãn định danh} ($|S_k|=1$): làm cho các trường có điều kiện là các trường tuyến tính
+  $(a_{i_k}-x)/\eps$, nên toàn bộ phi tuyến nằm trong $m_u$, là gradient của một hàm lồi. Với nhãn lớp,
+  $\sum_k\lambda_km_{p_k}$ cũng là gradient của hàm lồi nhưng mang dấu cộng, nên thế năng là hiệu hai
+  hàm lồi và lập luận lồi hỏng (Định lý~\ref{ch04:thm-hardconj-class}).
+\item $w\ge0$: để $wg$ lồi và $\phi_w$ lồi mạnh. Với $w\in[-1,0)$ trường là tổ hợp dương nhưng prior không
+  dương; bài không phân tích.
+\item $p_u\in\Ppos$: chỉ để $\log(1/p_{u,\min})<\infty$ trong chặn (b), tức để soft-max gần max đều.
+\end{itemize}
+
+\begin{proof}
+\pfstep{Chuẩn bị.} Đặt $c=(1+w)z$ và $\phi_w(x)=\tfrac12|x-c|^2+wg(x)$. Hàm này là tổng của một hàm
+$1$-lồi mạnh và một hàm lồi liên tục, nên $1$-lồi mạnh và liên tục; do đó nó có cực tiểu duy nhất
+$x^\star=x^\star_w$, và (quy tắc tổng của vi phân dưới, hợp lệ vì cả hai hàm hữu hạn khắp nơi)
+$0\in\partial\phi_w(x^\star)=x^\star-c+w\,\partial g(x^\star)$.
+
+Với $w=0$: $x^\star=z$ và \eqref{ch04:eq-hard-id} là $\dot x=z-x$, nên mọi khẳng định suy từ
+$x_t=\eps x_0+tz$ \eqref{ch04:eq-hard-average} (chẳng hạn $|x_t-z|=\eps|x_0-z|$, và $|x_t-tz|=\eps|x_0|$).
+Giả sử $w>0$. Viết
+\[
+m^\star=\frac{c-x^\star}w\in\partial g(x^\star)=\conv\nn(x^\star),\qquad D(\tau)=|x(\tau)-x^\star|,\qquad
+\eta(t)=\tfrac\eps2R^2+\tfrac{\eps^2}t\log\tfrac1{p_{u,\min}} .
+\]
+
+\pfstep{Bước 1 (phần (a)).} Với hàm lồi, $x$ cực tiểu $\phi_w$ khi và chỉ khi $0\in\partial\phi_w(x)$,
+khi và chỉ khi $c-x\in w\,\partial g(x)=w\conv\nn(x)$; và cực tiểu là duy nhất. Đây là (a).
+
+\pfstep{Bước 2 (soft-max gần đều với $g$).} Đặt $h_j(x)=\langle x,a_j\rangle-\tfrac12|a_j|^2$. Vì
+$-\tfrac t2|a_j|^2=-\tfrac12|a_j|^2+\tfrac\eps2|a_j|^2$, ta có $b_j=h_j+\eps|a_j|^2/2$ và
+\[
+G^{p_u}_t(x)=\beta^{-1}\log\sum_jp_{u,j}e^{\beta(h_j(x)+\eps|a_j|^2/2)} .
+\]
+Một log-sum-exp có trọng số $\sum_jp_je^{\beta y_j}$, $\sum_jp_j=1$, nằm giữa $p_{\min}e^{\beta\max y}$
+(giữ lại số hạng lớn nhất) và $e^{\beta\max y}$ (thay mọi $y_j$ bằng max). Lấy $\beta^{-1}\log$:
+\[
+\max_j\bigl(h_j+\tfrac\eps2|a_j|^2\bigr)-\beta^{-1}\log\tfrac1{p_{u,\min}}\le G^{p_u}_t\le\max_j\bigl(h_j+\tfrac\eps2|a_j|^2\bigr).
+\]
+Và $g=\max_jh_j\le\max_j(h_j+\tfrac\eps2|a_j|^2)\le g+\tfrac\eps2R^2$. Do đó
+\[
+-\beta^{-1}\log\tfrac1{p_{u,\min}}\ \le\ G^{p_u}_t(x)-g(x)\ \le\ \tfrac\eps2R^2\qquad\forall x ,
+\]
+và dao động (oscillation, $\sup-\inf$) của $G^{p_u}_t-g$ trên $\R^d$ không vượt quá
+$\tfrac\eps2R^2+\beta^{-1}\log\tfrac1{p_{u,\min}}=\eta(t)$, vì $\beta^{-1}=\eps^2/t$.
+
+\pfstep{Bước 3 (một bất đẳng thức đơn điệu một phía).} Với mọi $x$,
+$\langle x-x^\star,m_u(x,t)-m^\star\rangle\ge-\eta(t)$. Thật vậy:
+\begin{itemize}[leftmargin=1.5em]
+\item tính lồi của $G^{p_u}_t$ (bất đẳng thức tiếp tuyến tại $x$, gradient $m_u$):
+  $G^{p_u}_t(x^\star)\ge G^{p_u}_t(x)+\langle m_u(x,t),x^\star-x\rangle$, tức
+  $\langle m_u(x,t),x-x^\star\rangle\ge G^{p_u}_t(x)-G^{p_u}_t(x^\star)$;
+\item $m^\star\in\partial g(x^\star)$ (định nghĩa vi phân dưới): $g(x)\ge g(x^\star)+\langle m^\star,x-x^\star\rangle$,
+  tức $-\langle m^\star,x-x^\star\rangle\ge g(x^\star)-g(x)$.
+\end{itemize}
+Cộng lại, vế trái lớn hơn hoặc bằng $(G^{p_u}_t-g)(x)-(G^{p_u}_t-g)(x^\star)\ge-\eta(t)$ theo Bước~2.
+
+\pfstep{Bước 4 (bất đẳng thức năng lượng).} Từ \eqref{ch04:eq-hard-id} và $c=x^\star+wm^\star$,
+$\dot x=c-wm_u-x=-(x-x^\star)-w(m_u-m^\star)$, nên theo Bước~3
+\[
+\tfrac12\tfrac{d}{d\tau}D^2=\langle x-x^\star,\dot x\rangle=-D^2-w\langle x-x^\star,m_u-m^\star\rangle\le-D^2+w\,\eta(t).
+\]
+Với $\tau\le\tau_0:=\log2$ (tức $t\le\tfrac12$, nơi $\eta$ chưa nhỏ) ta dùng thay vào đó
+$|m_u-m^\star|\le2R$ (cả hai thuộc $\conv\{a_j\}$, nằm trong quả cầu bán kính $R$). Khi $D>0$,
+$\dot D=\langle x-x^\star,\dot x\rangle/D\le-D+w|m_u-m^\star|\le-D+2wR$. So sánh với nghiệm của
+$\dot y=-y+2wR$: $D(\tau_0)\le e^{-\tau_0}D(0)+(1-e^{-\tau_0})2wR\le\max\{D(0),2wR\}$ (một tổ hợp lồi).
+
+\pfstep{Bước 5 (tích phân; phần (b)).} Với $\tau\ge\tau_0$ thì $t\ge\tfrac12$, nên tại thời điểm $s$
+(trong biến $\tau$), $\eps=e^{-s}$ và $\eps^2/t\le2e^{-2s}$, cho
+\[
+\eta\le\tfrac12R^2e^{-s}+2\log\tfrac1{p_{u,\min}}\,e^{-2s}.
+\]
+Bất đẳng thức $\tfrac{d}{d\tau}D^2\le-2D^2+2w\eta$ và bổ đề so sánh (Grönwall dạng vi phân: nhân với
+$e^{2\tau}$ và tích phân) cho
+\[
+D^2(\tau)\le e^{-2(\tau-\tau_0)}D^2(\tau_0)+2w\int_{\tau_0}^\tau e^{-2(\tau-s)}\eta(s)\,ds .
+\]
+Ba tích phân/thừa số cần thiết:
+\begin{itemize}[leftmargin=1.5em]
+\item $e^{-2(\tau-\tau_0)}=e^{2\tau_0}e^{-2\tau}=4\eps^2$;
+\item $\int_{\tau_0}^\tau e^{-2(\tau-s)}e^{-s}ds=e^{-2\tau}(e^\tau-e^{\tau_0})\le e^{-\tau}=\eps$;
+\item $\int_{\tau_0}^\tau e^{-2(\tau-s)}e^{-2s}ds=e^{-2\tau}(\tau-\tau_0)=\eps^2\bigl(\log\tfrac1\eps-\log2\bigr)=\eps^2\log\tfrac1{2\eps}$.
+\end{itemize}
+Thay vào: $D^2\le4\eps^2\max\{D(0),2wR\}^2+2w\bigl[\tfrac12R^2\eps+2\log\tfrac1{p_{u,\min}}\eps^2\log\tfrac1{2\eps}\bigr]$,
+đúng là chặn của (b). Vế phải tiến về $0$ khi $\eps\to0$ (vì $\eps^2\log\frac1\eps\to0$), nên
+$x_t\to x^\star$ với mọi $x_0$, và luật điểm cuối là $\delta_{x^\star}$ với mọi luật nguồn.
+
+\pfstep{Bước 6 (phần (c)).} Cố định $w>0$. Theo Bước~1, $x^\star_w=z$ khi và chỉ khi
+$c-z=wz\in w\conv\nn(z)$, khi và chỉ khi $z\in\conv\nn(z)$ (chia cho $w>0$), một điều kiện không chứa
+$w$. Do đó (i)$\Rightarrow$(iii) (lấy $w=w_0$); (iii) cho $x^\star_w=z$ với mọi $w>0$, và $x^\star_0=z$
+luôn đúng, nên được (ii); (ii)$\Rightarrow$(i) hiển nhiên.
+
+\pfstep{Bước 7 (phần (d)).} Các nguyên tử phân biệt, nên $\nn(a_j)=\{a_j\}$. Nếu $x^\star=a_j$, Bước~1 cho
+$(1+w)z-a_j\in w\conv\{a_j\}=\{wa_j\}$, tức $(1+w)z=(1+w)a_j$, $z=a_j$. Ngược lại, nếu $z=a_j$ thì
+$z\in\conv\nn(z)$, và $x^\star=z$ theo (c).
+
+\pfstep{Bước 8 (phần (e)).} $z=(a+b)/2\in\conv\{a,b\}=\conv\nn(z)$, nên $x^\star_w=z$ theo (c), và (b)
+áp dụng: mọi nguồn về $z$. Với $N=2$, đặt $\nu=(a-b)/2$. Như trong Bước~1 của chứng minh Example
+ex:hyperplane của bài, log-odds hậu nghiệm của $a$ so với $b$ là
+$2B_u+\beta(b_a-b_b)=2B_u+\beta\bigl(\langle x,a-b\rangle-\tfrac t2(|a|^2-|b|^2)\bigr)=2B_u+2\beta\langle x-tz,\nu\rangle$
+(dùng $|a|^2-|b|^2=\langle a-b,a+b\rangle=4\langle\nu,z\rangle$), nên
+\[
+m_u=z+\nu\tanh\bigl(\beta\langle x-tz,\nu\rangle+B_u\bigr),\qquad B_u=\tfrac12\log(p_{u,a}/p_{u,b}).
+\]
+Vì $\frac{d}{d\tau}(tz)=\eps z$ và $z-\eps z=tz$, \eqref{ch04:eq-hard-id} cho
+$\frac{d}{d\tau}(x-tz)=-(x-tz)-w\nu\tanh(\cdots)$. Với $\varsigma=\langle x-tz,\nu/|\nu|\rangle$,
+\[
+\dot\varsigma=-\varsigma-w|\nu|\tanh(\beta|\nu|\varsigma+B_u),
+\]
+và $P_{\nu^\perp}(x-tz)$ có đạo hàm $-P_{\nu^\perp}(x-tz)$. Khi $B_u=0$, $\varsigma\tanh(\beta|\nu|\varsigma)\ge0$
+nên $\varsigma\dot\varsigma\le-\varsigma^2$, tức $\frac d{d\tau}\varsigma^2\le-2\varsigma^2$, và
+$\varsigma(\tau)^2\le e^{-2\tau}\varsigma(0)^2$; phần vuông góc giảm đúng như $e^{-\tau}$. Cộng lại,
+$|x_t-tz|\le e^{-\tau}|x_0|=\eps|x_0|$, vì $x-tz=x_0$ tại $t=0$.
+
+\pfstep{Kết luận.} Các Bước 1, 5, 6, 7 và 8 là (a)--(e).
+\end{proof}
+
+\begin{example}[Kiểm chặn (b)]
+Lấy các nguyên tử $0,1.5,2$ trên đường thẳng, phép hội của $0$ và $2$ ($z=1$), $p_u$ đều
+($p_{u,\min}=\tfrac13$), $R=2$, $w=0.2$, nên $x^\star_w=0.9$ (xem Nhận xét~\ref{ch04:rem-noncand}). Từ
+$x_0=5$: tại $\tau=6$ ($\eps=e^{-6}$), chặn (b) bằng
+$4\eps^2\cdot4.1^2+0.8\,\eps+0.8\log3\,\eps^2\log\frac1{2\eps}\approx4.1\cdot10^{-4}+1.98\cdot10^{-3}+2.9\cdot10^{-5}\approx2.4\cdot10^{-3}$.
+Số hạng $wR^2\eps$ trội: chặn chỉ giảm như $\eps$, trong khi sai số thật giảm nhanh hơn (xem hộp kiểm số ở cuối mục này).
+\end{example}
+
+\paragraph{So sánh với Liu \& Zuazua.} Sự hội tụ của mọi quỹ đạo về một điểm của tập
+$\{x:(1+w)z-x\in w\conv\nn(x)\}$ đã suy ra được từ Theorem~2.5(i) (phiên bản 2) của Liu và Zuazua (2026).
+Lý do: $\sum_k\lambda_kv_{p_k}=(z-x)/\eps$ là trường chính xác của luật một nguyên tử $\delta_z$, nên
+\eqref{ch04:eq-hard-id} là tổ hợp $(1+w)v_{\delta_z}-w\,v_{p_u}$ của trường của hai luật nguyên tử hữu hạn
+với trọng số dương. Sau phép đổi biến ở Appendix apx:comparison của bài, đó là phép \emph{trộn score}
+(score mixing) của họ với $\lambda=1+w$, và tập cân bằng $E_\lambda$ của họ là tập trong (a).
+Định lý~\ref{ch04:thm-hardconj} thêm ba điều:
+\begin{enumerate}[label=(\roman*),leftmargin=2em]
+\item tập đó là một điểm duy nhất $x^\star_w=\chIVprox_{wg}((1+w)z)$;
+\item chặn trong (b) tường minh và đúng cho mọi nguồn, kể cả khi $x^\star_w$ là một điểm hòa, trong
+  khi tốc độ (2.21) của họ giả thiết $x^\star_w$ có một nguyên tử gần nhất duy nhất;
+\item các phần (c)--(e).
+\end{enumerate}
+
+\paragraph{Nối với phương trình profile.} Tại một điểm hòa hai nguyên tử với $N=2$, phép hội cứng có
+phương trình profile \eqref{ch04:eq-tie-profile} với $B(p_{1,2})=\pm\infty$ (vì $\tanh(\zeta\pm\infty)=\pm1$
+và hai hệ số bằng nhau triệt tiêu), tức là $F(\zeta)=-w\tanh(\zeta+B_u)$, có độ dốc
+$-w\sech^2B_u<0$: điểm hòa hút với mọi $w>0$. Điều này nhất quán với $w_c=1/\sinh^2B\to0$ khi
+$B\to\infty$, và Định lý~\ref{ch04:thm-hardconj}(e) làm cho nó toàn cục, không có tập ngoại lệ.
+
+\begin{remark}[Dưới điều kiện cứng, giới hạn không nhất thiết là ứng viên]\label{ch04:rem-noncand}
+Khuôn (S1) của bài, với giới hạn nằm trong $\mathcal C'$, là đặc thù của prior dương. Lấy các nguyên tử
+$0,1.5,2$ trên đường thẳng và phép hội của $0$ và $2$, nên $z=1$ và $\nn(1)=\{1.5\}$. Theo
+Định lý~\ref{ch04:thm-hardconj}(a), $x^\star_w=1-w/2$ khi $0\le w\le\tfrac12$ (điểm $(1+w)z-1.5w$, nằm trong
+ô Voronoi $(0.75,1.75)$ của $1.5$), và $x^\star_w=0.75$, điểm hòa của $0$ và $1.5$, khi $w\ge\tfrac12$. Với
+$0<w<\tfrac12$, mọi nguồn do đó kết thúc tại một điểm không phải nguyên tử và không thuộc
+$\mathcal C'=\{0,0.75,1.5,1.75,2\}$.
+\end{remark}
+\paperref{A, Remark~(rem:hard-noncandidate)}
+
+Kiểm hai trường hợp bằng (a). Nếu $x$ nằm trong ô Voronoi của $1.5$, $\nn(x)=\{1.5\}$, điều kiện là
+$(1+w)-x=1.5w$, tức $x=1-w/2$, và $x\in(0.75,1.75)$ đúng khi $w<\tfrac12$. Nếu $x=0.75$, $\nn(x)=\{0,1.5\}$,
+điều kiện là $(1+w)-0.75\in w[0,1.5]$, tức $0.25+w\le1.5w$, đúng khi $w\ge\tfrac12$. Tập $\mathcal C'$:
+ba nguyên tử, và trung điểm của các cặp kề nhau $\{0,1.5\}$, $\{1.5,2\}$ (trung điểm $1$ của $0$ và $2$
+có $\nn(1)=\{1.5\}$, nên không thuộc).
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.62\textwidth,height=4.8cm,xmin=0,xmax=3,ymin=0.6,ymax=1.1,
+  xlabel={$w$},ylabel={$x^\star_w$},ytick={0.75,0.9,1},xtick={0,0.5,1,2,3},
+  legend style={font=\small,at={(0.97,0.97)},anchor=north east}]
+\addplot[blend,very thick,domain=0:0.5] {1-x/2};
+\addlegendentry{$x^\star_w$}
+\addplot[blend,very thick,domain=0.5:3,forget plot] {0.75};
+\addplot[gray,dashed,domain=0:3] {0.75};
+\addlegendentry{điểm hòa $0.75$ của $0$ và $1.5$}
+\addplot[only marks,mark=*,mark size=1.6pt,net] coordinates {(0.2,0.9) (0.4,0.8) (0.5,0.75) (1,0.75) (3,0.75)};
+\addlegendentry{giá trị bài kiểm số}
+\end{axis}
+\end{tikzpicture}
+\caption{Điểm cuối chung $x^\star_w$ của phép hội cứng giữa các nguyên tử $0$ và $2$ khi có thêm nguyên tử
+$1.5$ (Nhận xét~\ref{ch04:rem-noncand}). Với $0<w<\tfrac12$ nó là một điểm không phải nguyên tử, không phải
+tâm ngoại tiếp; từ $w=\tfrac12$ nó dính vào điểm hòa $0.75$. Chấm: các giá trị $0.9,0.8,0.75,0.75,0.75$ tại
+$w=0.2,0.4,0.5,1,3$ mà bài báo cáo từ kiểm tra số.}
+\label{ch04:fig-xstar}
+\end{figure}
+
+\paragraph{Nhãn lớp: chỉ có kết quả địa phương.} Với các nhãn bao nhiều ví dụ, bài chỉ có kết quả sau.
+Với $J=(j_1,\dots,j_K,j_u)$, $j_k\in S_k$, đặt
+\[
+v_J=(1+w)\sum_k\lambda_ka_{j_k}-wa_{j_u},
+\]
+gọi là một \emph{nguyên tử ảo} (virtual atom): đó là điểm mà \eqref{ch04:eq-hard-conjunction} hướng tới
+nếu mỗi trung bình có điều kiện $m_{p_k}$ đã chốt vào $a_{j_k}$ và $m_u$ đã chốt vào $a_{j_u}$.
+
+\begin{theorem}[Phép hội cứng với nhãn bao nhiều ví dụ; địa phương]\label{ch04:thm-hardconj-class}
+\emph{Bối cảnh.} \eqref{ch04:eq-hard-conjunction} với các giá $S_k$ đôi một rời nhau (như nhãn lớp),
+$p_u\in\Ppos$, $w\ge0$, và một luật nguồn $\pi_0$ gán khối lượng dương cho mọi tập mở khác rỗng (đúng với
+$\pi_0=\N(0,I_d)$). Định lý xác định các giới hạn hút được các tập mở của nguồn; nó không phân loại luật
+điểm cuối.
+
+\emph{Kết luận.}
+\begin{enumerate}[label=(\alph*),leftmargin=2em]
+\item \emph{(Cấu trúc gradient.)} $\frac{dx}{d\tau}=-\nabla\Psi_t(x)$ với
+  $\Psi_t=\tfrac12|x|^2+wG^{p_u}_t-(1+w)\sum_k\lambda_kG^{p_k}_t$, một hiệu của các hàm lồi, hội tụ đều về
+  $\tfrac12|x|^2+wg-(1+w)\sum_k\lambda_kg_k$, trong đó $g_k(x)=\max_{j\in S_k}\bigl(\langle x,a_j\rangle-\tfrac12|a_j|^2\bigr)$.
+\item \emph{(Nguyên tử ảo.)} Với $J=(j_1,\dots,j_K,j_u)$, $j_k\in S_k$, gọi $\Omega_J$ là tập mở các điểm mà
+  nguyên tử gần nhất trong $\{a_j:j\in S_k\}$ là $a_{j_k}$, duy nhất, với mọi $k$, và nguyên tử gần nhất
+  trong $\mathcal A$ là $a_{j_u}$, duy nhất; đặt $v_J=(1+w)\sum_k\lambda_ka_{j_k}-wa_{j_u}$. Nếu
+  $v_J\in\Omega_J$, các điểm đầu hội tụ về $v_J$ chứa một tập mở khác rỗng, nên $\Pr(X_1=v_J)>0$ dưới
+  $\pi_0$.
+\item \emph{(Điểm hòa.)} Cho $j_k\in S_k$ và $z=\sum_k\lambda_ka_{j_k}$; giả sử $a_{j_k}$ là nguyên tử gần $z$
+  nhất duy nhất trong $\{a_j:j\in S_k\}$ với mỗi $k$, và $z\in\conv\nn(z)$ (nguyên tử gần nhất trong
+  $\mathcal A$). Khi đó các điểm đầu hội tụ về $z$ chứa một tập mở khác rỗng, với mọi $w\ge0$. Nói riêng,
+  một phép hội hai lớp ($\lambda=(\tfrac12,\tfrac12)$) tại một điểm hòa $z=(a+b)/2$ với $a\in S_1$, $b\in S_2$ và
+  $\nn(z)=\{a,b\}$ có $\Pr(X_1=z)>0$ với mọi $w\ge0$.
+\end{enumerate}
+\end{theorem}
+\paperref{A, Theorem~(thm:hardconj-class), Appendix apx:pf-hardconj}
+
+\begin{intuition}
+Gần một điểm $\bar x$ mà mỗi lớp có một ví dụ gần nhất \emph{duy nhất}, hậu nghiệm của mỗi lớp đã chốt
+(sai số mũ theo $\beta$), nên các trường có điều kiện gần như tuyến tính, như trường hợp nhãn định danh.
+Khi đó: nếu cả trường không điều kiện cũng chốt (phần (b)), phương trình gần với $\dot x=v_J-x$, hút về
+$v_J$; nếu trường không điều kiện không chốt vì $z$ là một điểm hòa (phần (c)), ta dùng lại lập luận lồi
+của Định lý~\ref{ch04:thm-hardconj} cho riêng $m_u$. Toàn cục thì không có gì đảm bảo: $\Psi_t$ không lồi.
+\end{intuition}
+
+\begin{proof}
+\pfstep{Chuẩn bị.} $\nabla G^p_t=m_p$ với mọi prior, nên $-\nabla\Psi_t=-x-wm_u+(1+w)\sum_k\lambda_km_{p_k}$,
+là vế phải của \eqref{ch04:eq-hard-conjunction}; đó là (a). Sự hội tụ đều $G^{p_k}_t\to g_k$ là Bước~2 của
+chứng minh Định lý~\ref{ch04:thm-hardconj} (chỉ lấy tổng trên $S_k$), với $p_{u,\min}$ thay bằng tọa độ dương
+nhỏ nhất của $p_k$. Với (b) và (c), cố định một tâm $\bar x$ ($v_J$ hoặc $z$) và $\rho>0$, và đặt
+$U=B(\bar x,2\rho)$. Khoảng cách $\Delta_S$ dưới đây chỉ định nghĩa cho giá có $|S|\ge2$; khi $|S|=1$,
+hậu nghiệm của prior chính là nguyên tử duy nhất của nó và không cần khoảng cách.
+
+\pfstep{Bước 1 (hậu nghiệm của lớp tập trung).} Cho $p$ có giá $S$, và $a_{j^\star}$, $j^\star\in S$, là
+nguyên tử gần $\bar x$ nhất duy nhất trong $\{a_j:j\in S\}$. Với $j\in S$,
+\[
+\frac{q_{p,j}}{q_{p,j^\star}}=\frac{p_j}{p_{j^\star}}\exp\Bigl\{-\frac{t^2}{2\eps^2}\bigl(|x/t-a_j|^2-|x/t-a_{j^\star}|^2\bigr)\Bigr\}
+\]
+(vì $|x-ta_j|^2=t^2|x/t-a_j|^2$). Nếu $|S|=1$ thì $m_p=a_{j^\star}$. Nếu $|S|\ge2$, nên
+$\chIVdiam S:=\max_{j,j'\in S}|a_j-a_{j'}|>0$, đặt $\Delta_{S,j}=|\bar x-a_j|^2-|\bar x-a_{j^\star}|^2$ và
+$\Delta_S=\min_{j\in S\setminus\{j^\star\}}\Delta_{S,j}>0$. Với $y\in U$, khai triển $|y-a|^2=|\bar x-a|^2+2\langle y-\bar x,\bar x-a\rangle+|y-\bar x|^2$
+cho
+\[
+|y-a_j|^2-|y-a_{j^\star}|^2=\Delta_{S,j}+2\langle\bar x-y,a_j-a_{j^\star}\rangle,\qquad
+|\langle\bar x-y,a_j-a_{j^\star}\rangle|\le2\rho\chIVdiam S,
+\]
+nên chọn $\rho\le\Delta_S/(8\chIVdiam S)$ được
+\[
+\gamma:=\inf_{y\in U}\min_{j\in S\setminus\{j^\star\}}\bigl(|y-a_j|^2-|y-a_{j^\star}|^2\bigr)\ge\Delta_S-4\rho\chIVdiam S\ge\Delta_S/2 .
+\]
+Khi đó, với $x/t\in U$, vì $m_p-a_{j^\star}=\sum_{j\neq j^\star}q_{p,j}(a_j-a_{j^\star})$ và
+$q_{p,j}\le q_{p,j}/q_{p,j^\star}$,
+\[
+|m_p-a_{j^\star}|\le\chIVdiam(S)\,|S|\,\max_j\frac{p_j}{p_{j^\star}}\,e^{-t^2\gamma/2\eps^2}=:e_S(t),
+\]
+một hàm không tăng theo $t$ khi $t\ge\tfrac12$ (vì $t^2/\eps^2$ tăng) và tiến về $0$.
+
+\pfstep{Bước 2 (phần (b)).} Áp dụng Bước~1 cho mỗi $S_k$ (với $j^\star=j_k$) và cho $\mathcal A$ với prior
+$p_u$ ($j^\star=j_u$); điều này được vì $v_J\in\Omega_J$ cho các khoảng cách dương. Trên $\{x/t\in U\}$,
+$\dot x=v_J-x+r(x,t)$ với
+\[
+|r|\le(1+w)\sum_k\lambda_ke_{S_k}(t)+w\,e_{\mathcal A}(t)=:e(t),
+\]
+nên (tại $x\neq v_J$) $\frac{d}{d\tau}|x-v_J|\le-|x-v_J|+e(t)$. Chọn $t_1\ge\tfrac12$ sao cho $e(t)<\rho/2$ và
+$(\rho+\eps|v_J|)/t\le2\rho$ với $t\ge t_1$ (được vì $e\to0$, $\eps\to0$, $t\to1$). Điều kiện sau cho
+$x/t\in U$ khi $|x-v_J|\le\rho$, vì $|x/t-v_J|=|x-tv_J|/t\le(|x-v_J|+\eps|v_J|)/t$. Tại $|x-v_J|=\rho$, đạo
+hàm của $|x-v_J|$ không vượt quá $-\rho+\rho/2<0$, nên quả cầu $B(v_J,\rho)$ bất biến tiến sau $t_1$, và
+trong đó, theo Grönwall,
+$|x-v_J|\le e^{-(\tau-\tau_1)}\rho+\int_{\tau_1}^\tau e^{-(\tau-s)}e(s)\,ds\to0$ (tích phân chập của
+$e^{-u}$ với một hàm tiến về $0$ thì tiến về $0$).
+
+\pfstep{Bước 3 (phần (c)).} Áp dụng Bước~1 cho mỗi $S_k$ (không cho $\mathcal A$: tại $z$ trường không
+điều kiện \emph{không} chốt). Trên $\{x/t\in U\}$, $\dot x=(1+w)z-wm_u-x+r$ với
+$|r|\le(1+w)\sum_k\lambda_ke_{S_k}(t)=:e(t)$. Bước~2 và~3 của chứng minh Định lý~\ref{ch04:thm-hardconj} với
+$x^\star=m^\star=z$, hợp lệ vì $z\in\partial g(z)=\conv\nn(z)$ (chỉ cần điều này ở Bước~3 đó), cho
+$\langle x-z,m_u-z\rangle\ge-\eta(t)$ với mọi $x$, do đó
+\[
+\tfrac12\tfrac{d}{d\tau}|x-z|^2=-|x-z|^2-w\langle x-z,m_u-z\rangle+\langle x-z,r\rangle\le-|x-z|^2+w\eta(t)+|x-z|e(t).
+\]
+Chọn $t_1$ với $w\eta(t)+\rho e(t)<\rho^2/2$ và $(\rho+\eps|z|)/t\le2\rho$ với $t\ge t_1$. Tại $|x-z|=\rho$ vế phải
+$<-\rho^2+\rho^2/2<0$, nên $B(z,\rho)$ bất biến tiến sau $t_1$; trong đó
+$\frac d{d\tau}|x-z|^2\le-2|x-z|^2+2w\eta+2\rho e$, với vế phải ngoài số hạng đầu tiến về $0$, nên
+$|x-z|^2\to0$ như ở Bước~5 của chứng minh kia. Với điểm hòa hai lớp: $\nn(z)=\{a,b\}$ và hai lớp rời nhau
+làm cho $a$ (tương ứng $b$) là nguyên tử gần $z$ nhất duy nhất của $S_1$ (tương ứng $S_2$) (mọi nguyên tử
+khác của $S_1$ xa $z$ hơn $a$ ngặt, vì nó không thuộc $\nn(z)$ và khác $b\notin S_1$), và $z\in\conv\{a,b\}$.
+
+\pfstep{Kết luận.} Ở (b) và (c), các trạng thái tại thời điểm $t_1$ nằm trong quả cầu mở $B(\bar x,\rho)$ hội tụ
+về tâm. Ánh xạ dòng $\Phi_{0,t_1}$ là vi phôi của $\R^d$, nên tập các điểm đầu
+$\Phi_{0,t_1}^{-1}(B(\bar x,\rho))$ mở và khác rỗng, và theo giả thiết về $\pi_0$ nó có xác suất dương.
+\end{proof}
+
+\paragraph{Những gì định lý không nói.} Định lý~\ref{ch04:thm-hardconj-class} không chỉ ra mọi quỹ đạo hội tụ,
+cũng không chỉ ra luật điểm cuối nằm trên các nguyên tử ảo và các điểm hòa: $\Psi_t$ không lồi, và lập
+luận năng lượng của lem:signedconv cần prior trong $\Ppos$. Bài đưa hai ví dụ trên đường thẳng:
+\begin{itemize}[leftmargin=1.5em]
+\item $S_1=\{0,10\}$, $S_2=\{4\}$, prior không điều kiện đều trên $\{0,4,10\}$, $\lambda=(\tfrac12,\tfrac12)$. Các
+  điểm hòa $2$ và $7$ của hai lớp có $\nn(2)=\{0,4\}$ và $\nn(7)=\{4,10\}$, nên theo (c) cả hai có xác suất
+  dương với mọi $w\ge0$. (Kiểm giả thiết: nguyên tử gần $2$ nhất của $S_1$ là $0$, gần $7$ nhất là $10$, đều
+  duy nhất; $z=\tfrac12(0+4)=2$ và $z=\tfrac12(10+4)=7$.)
+\item $S_1=\{0,6\}$, $S_2=\{2\}$, một nguyên tử không nhãn $1.4$, $w=\tfrac12$. Nguyên tử ảo với $j_1=0$, $j_2=2$,
+  $j_u=1.4$ là $v_J=(1+w)\cdot1-1.4w=1-0.4w=0.8$, nằm trong ô Voronoi $(0.7,1.7)$ của $1.4$, và nguyên tử
+  gần $0.8$ nhất của $S_1$ là $0$: phần (b) áp dụng. Điểm $4=(2+6)/2$ là một điểm hòa ($\nn(4)=\{2,6\}$):
+  phần (c) áp dụng.
+\end{itemize}
+Script \texttt{paperA\_hard\_conjunction\_check.py} của bài tích phân cả hai ví dụ từ $81$ nguồn trong
+$[-6,14]$ tới $\tau=12$: tại mỗi $w\in\{0,0.5,2\}$ ví dụ đầu đưa $25$ nguồn về $2$ và $56$ về $7$, nên không
+điểm cuối tính được nào là một ví dụ train; ví dụ thứ hai (định nghĩa tại $w=\tfrac12$) đưa $25$ về $0.8$ và $56$ về $4$. Việc mọi nguồn
+kết thúc tại một trong các điểm này là một quan sát số, không phải định lý. Cùng script kiểm
+Định lý~\ref{ch04:thm-hardconj} trên $16$ thể hiện ngẫu nhiên ($d\le4$, $N\le7$, $K\ge2$ điều kiện,
+$w\in\{0,0.3,1,3,10\}$, $6$ nguồn mỗi thể hiện; Radau, sai số tương đối $10^{-10}$): mọi điểm cuối tại
+$\tau=12$ cách $x^\star_w$ (tính độc lập từ bài toán đối ngẫu) không quá $2.6\times10^{-4}$, sai số bình
+phương không vượt quá $0.2501$ lần chặn (b) tại $120$ mốc mỗi quỹ đạo (thừa số $\tfrac14$ đạt tại $w=0$, nơi
+sai số là $\eps|x_0-z|$), và $x^\star_w=z$ đúng khi $z\in\mathcal C$, theo một phép kiểm bình phương tối thiểu
+không âm độc lập; trên các nguyên tử $0,1.5,2$ nó cho $x^\star_w=0.9,0.8,0.75,0.75,0.75$ tại $w=0.2,0.4,0.5,1,3$,
+như Nhận xét~\ref{ch04:rem-noncand}.
+
+\begin{addednote}
+\textbf{Tái lập độc lập (người soạn).} Tích phân \eqref{ch04:eq-hard-conjunction} bằng Radau
+(\texttt{rtol}$=10^{-10}$) tới $\tau=12$, với $p_k$ đều trên $S_k$ và $p_u$ đều.
+\begin{itemize}[leftmargin=1.5em]
+\item Nhận xét~\ref{ch04:rem-noncand}: từ $5$ nguồn trong $[-3,5]$, điểm cuối cách giá trị dự đoán
+  $0.9,0.8,0.75,0.75,0.75$ (tại $w=0.2,0.4,0.5,1,3$) không quá $2.2\cdot10^{-5}$. Với $w=0.2$, $x_0=5$, sai số bình
+  phương là $8.1\cdot10^{-5}$ tại $\tau=6$ (chặn (b): $2.4\cdot10^{-3}$) và $5.0\cdot10^{-10}$ tại $\tau=12$
+  (chặn: $4.9\cdot10^{-6}$).
+\item Ví dụ $S_1=\{0,10\}$, $S_2=\{4\}$: tại $w=0,0.5,2$, $81$ nguồn đều trong $[-6,14]$ cho $25$ điểm cuối tại $2$
+  và $56$ tại $7$, khớp bài.
+\item Ví dụ $S_1=\{0,6\}$, $S_2=\{2\}$, nguyên tử $1.4$: tại $w=0.5$, $25$ tại $0.8$ và $56$ tại $4$, khớp bài. Ở
+  các $w$ khác nguyên tử ảo $v_J=1-0.4w$ di chuyển: tại $w=0$, $26$ tại $1.0$ và $55$ tại $4$ (đúng là $v_J=1=\tfrac12(0+2)$ tại $w=0$); tại
+  $w=2$, $v_J=0.2$ nằm ngoài ô Voronoi $(0.7,1.7)$ của $1.4$, và $24$ nguồn về $0.7$ (điểm hòa của $0$ và $1.4$,
+  như trong Nhận xét~\ref{ch04:rem-noncand}), $57$ về $4$. Vậy câu ``$25$ tại $0.8$'' của bài chỉ đúng ở
+  $w=\tfrac12$, đúng như ví dụ được định nghĩa.
+\end{itemize}
+\end{addednote}
+
+\begin{exercise}
+Chứng minh $\partial g(x)=\conv\nn(x)$ trong một chiều với hai nguyên tử $\pm1$: $g(x)=|x|-\tfrac12$.
+Tính $x^\star_w=\chIVprox_{wg}((1+w)z)$ với $z=\tfrac12(-1)+\tfrac12(1)=0$, và với $z=0.8\cdot1+0.2\cdot(-1)=0.6$
+(trọng số $\lambda=(0.8,0.2)$). \emph{Gợi ý:} với $z=0.6$ thử $x>0$: $x=(1+w)0.6-w=0.6-0.4w$, hợp lệ khi
+$w<1.5$; với $w\ge1.5$, $x^\star_w=0$.
+\end{exercise}
+
+\begin{exercise}
+Trong Bước~4 của chứng minh Định lý~\ref{ch04:thm-hardconj}, vì sao cần tách riêng khoảng $\tau\le\log2$?
+\emph{Gợi ý:} $\eta(t)$ chứa $\eps^2/t$, nổ khi $t\to0$.
+\end{exercise}
+
+% =====================================================================
+\subsection{Phép hội tại đúng ngưỡng $w=w_c$}\label{ch04:sec-crit}
+
+\paragraph{Động cơ.} Tại $w=w_c$, profile $0$ của phép hội có $F_w'(0)=0$: không hyperbolic. Tiêu chí phổ
+không áp dụng, và Định lý thm:composition(b) chỉ giải quyết nó cho một tập train \emph{hai} nguyên tử
+(bằng một rào chắn một chiều). Mục này chỉ ra rằng trung điểm có xác suất $0$ tại $w=w_c$ trong
+\emph{mọi} tập train hữu hạn, hoàn tất Hệ quả~\ref{ch04:cor-wc-exact}.
+
+\begin{intuition}
+Tại $w_c$, $F_w(\zeta)\approx c\,\zeta^3$ gần $0$ (đứt nét trong Hình~\ref{ch04:fig-Fw}): vẫn \emph{tăng}, chỉ
+yếu. Trong phương trình profile còn có số hạng đẩy $s/t$ (từ việc phóng to). Hai thứ cùng đẩy profile ra
+khỏi $0$. Các nguyên tử khác chỉ tạo nhiễu cỡ $e^{-c\beta}$, nhỏ gấp đôi mũ theo $\tau$, nên tổng nhiễu có
+tích phân hữu hạn $Q(\tau)$. Một profile vượt quá $Q$ thì không bao giờ quay lại (Bổ đề~\ref{ch04:lem-wc-pin}).
+Vì $F$ không giảm, hai quỹ đạo cùng tới $z$ không thể cách nhau theo hướng $e$ nhiều hơn theo hướng vuông
+góc, nên tập các quỹ đạo như thế là một đồ thị Lipschitz, có độ đo $0$ (Định lý~\ref{ch04:thm-wc-null}).
+\end{intuition}
+
+\paragraph{Bối cảnh và ký hiệu.} Cho $a_i,a_j\in\mathcal A$, $z=(a_i+a_j)/2$ với $\nn(z)=\{a_i,a_j\}$, và
+trường $\sum_kc_kv_{p_k}$ với hữu hạn $p_k\in\Ppos$ và hằng số $\sum_kc_k=1$. Ký hiệu (từ phụ lục apx:pf-handoff
+của bài, dùng cho trường tổng quát loại này):
+\begin{itemize}[leftmargin=1.5em]
+\item $r=|a_i-a_j|/2$, $e=(a_i-a_j)/2r$ (vector đơn vị), $S=\{i,j\}$, $O=\{l:l\neq i,j\}$ (các nguyên tử ``ngoài
+  cặp'');
+\item $\alpha_l=\langle a_l-z,e\rangle/r$, $\alpha_{\max}=\max_O|\alpha_l|$;
+\item $q=\langle x-tz,e\rangle$ và biến profile $s=r\beta q$ (đây là $\zeta$ ở trên); $B_k=B(p_k)$ là nửa log-odds
+  của $a_i$ so với $a_j$;
+\item $q_{k,l}$ là trọng số hậu nghiệm của $p_k$, $\mu_k=\sum_{l\in O}q_{k,l}$ là khối lượng ngoài cặp;
+\item $F$ là \eqref{ch04:eq-tie-profile}; $L=\operatorname{span}\{e\}$; $\eta=P_{L^\perp}(x-z)$;
+\item $D_A=\max_{j,i}|a_j-a_i|$, $\delta_{\min}=\min_{a_l\notin S}\bigl(|a_l-z|^2-r^2\bigr)>0$,
+  $\Lambda=\max$ của $|\log(p_{k,l}/p_{k,l'})|$ trên mọi prior và mọi cặp chỉ số (Bước~2 của chứng minh
+  thm:spectral); nếu $O=\emptyset$ thì phần dư $\omega\equiv0$ và có thể dùng bất kỳ $\delta_{\min}>0$;
+\item $\|\cdot\|$ là chuẩn toán tử.
+\end{itemize}
+\emph{Phép hội} là trường hợp mà sau khi gộp các prior cùng $B_k$, các giá trị $B,0,-B$ với $B>0$ mang hệ số
+$\tfrac{1+w}2,-w,\tfrac{1+w}2$, $w\ge0$, bất kể prior ngoài $\{a_i,a_j\}$ thế nào. Khi đó $F=F_w$ của
+\eqref{ch04:eq-Fw} và $w_c=1/\sinh^2B$. Phép hội nhiễu nhãn với prior không điều kiện đều có dạng này.
+
+\paragraph{Phương trình profile có phần dư (nhắc lại).} Bổ đề lem:handoff-profile của bài (chứng minh chỉ dùng
+$\sum_kc_k=1$) cho, dọc mọi quỹ đạo,
+\begin{equation}
+\frac{ds}{d\tau}=\frac st+r^2\beta F(s)+r\beta\langle\omega,e\rangle,\qquad
+\omega=\bar m-z-rF(s)e=\sum_kc_k\sum_{l\in O}q_{k,l}(a_l-\bar a_k),
+\label{ch04:eq-handoff}
+\end{equation}
+với $\bar a_k=z+r\tanh(s+B_k)e$ và $|\langle\omega,e\rangle|\le r(\alpha_{\max}+1)\sum_k|c_k|\mu_k$. Ý chứng
+minh: hậu nghiệm của $p_k$ điều kiện trên $S$ là luật hai điểm với log-odds $2B_k+2s$, có trung bình
+$\bar a_k$; tách $m_{p_k}=(1-\mu_k)\bar a_k+\sum_{l\in O}q_{k,l}a_l$ cho $\bar m=z+rF(s)e+\omega$; rồi
+$\dot q=\langle\bar m-z,e\rangle-q$ và $\dot\beta=\beta(1+t)/t$ cho
+$\dot s=r\dot\beta q+r\beta\dot q=r\beta q(1+t)/t-r\beta q+r\beta\langle\bar m-z,e\rangle=s/t+r\beta\langle\bar m-z,e\rangle$.
+
+\begin{lemma}[Chặn Lipschitz cho phần dư ngoài cặp]\label{ch04:lem-wc-lip}
+Với mọi $x$ và $\tau$,
+\[
+\|D_x\omega(x,\tau)\|\le3D_A^2\,\beta\sum_k|c_k|\mu_k(x,\tau).
+\]
+\end{lemma}
+\paperref{A, Lemma~(lem:wc-lip)}
+
+\begin{proof}
+\pfstep{Chuẩn bị.} $q_{k,l}\propto p_{k,l}\exp(-|x-ta_l|^2/2\eps^2)$ và $t/\eps^2=\beta$, nên
+$D_xm_{p_k}=\beta\Cov_k$, ma trận hiệp phương sai của hậu nghiệm của $p_k$. Hiệp phương sai của một luật trên
+một tập có đường kính $\le D_A$ có chuẩn $\le D_A^2$ (với vector đơn vị $u$, $u^\top\Cov u=\Var\langle u,X\rangle
+\le\E\langle u,X-X'\rangle^2/2\le D_A^2$, $X'$ bản sao độc lập).
+
+\pfstep{Bước 1 (phần cặp).} Vì $\nabla_xs=r\beta e$ và $F'(s)=\sum_kc_k\sech^2(s+B_k)$,
+\[
+D_x\bigl[rF(s)e\bigr]=rF'(s)\,e\,(r\beta e)^\top=\beta\sum_kc_kC_{S,k},\qquad C_{S,k}=r^2\sech^2(s+B_k)\,ee^\top,
+\]
+và $C_{S,k}$ là hiệp phương sai của hậu nghiệm của $p_k$ điều kiện trên $\{a_i,a_j\}$ (luật hai điểm với
+trung bình $\bar a_k$, phương sai $r^2(1-\tanh^2)$ theo hướng $e$). Do đó, vì $D_x\bar m=\beta\sum_kc_k\Cov_k$,
+\[
+D_x\omega=\beta\sum_kc_k(\Cov_k-C_{S,k}).
+\]
+
+\pfstep{Bước 2 (phần ngoài cặp).} Nếu $\mu_k=0$ thì $\Cov_k=C_{S,k}$. Ngược lại, hậu nghiệm của $p_k$ là hỗn
+hợp, với trọng số $1-\mu_k$ và $\mu_k$, của các luật điều kiện trên $\{a_i,a_j\}$ và trên $O$, có hiệp
+phương sai $C_{S,k}$, $C_{O,k}$ và trung bình sai khác nhau một vector $v_k$ với $|v_k|\le D_A$. Công thức
+phương sai toàn phần (law of total variance) cho
+\[
+\Cov_k=(1-\mu_k)C_{S,k}+\mu_kC_{O,k}+\mu_k(1-\mu_k)\,v_kv_k^\top,
+\]
+nên $\Cov_k-C_{S,k}=\mu_k\bigl(C_{O,k}-C_{S,k}+(1-\mu_k)v_kv_k^\top\bigr)$ và
+\[
+\|\Cov_k-C_{S,k}\|\le\mu_k\bigl(\|C_{S,k}\|+\|C_{O,k}\|+|v_k|^2\bigr)\le3D_A^2\mu_k .
+\]
+
+\pfstep{Kết luận.} Lấy chuẩn trong Bước~1, bất đẳng thức tam giác với trọng số $|c_k|$, và Bước~2.
+\end{proof}
+
+\begin{lemma}[Tại guidance tới hạn, profile phép hội tăng]\label{ch04:lem-wc-mono}
+Cho $B>0$. Nếu $w=w_c$ thì $F_w'(\zeta)>0$ với $\zeta\neq0$ và $F_w'(0)=0$, nên $F_w$ tăng (ngặt) trên $\R$. Nếu
+$0\le w<w_c$ thì $F_w'(0)=\sech^2B\,(1-w/w_c)>0$.
+\end{lemma}
+\paperref{A, Lemma~(lem:wc-mono)}
+
+\begin{proof}
+\pfstep{Chuẩn bị.} Tại $w=w_c$, $w\sinh^2B=1$ và $\cosh^2\zeta-1=\sinh^2\zeta$, nên theo \eqref{ch04:eq-Fw}
+$F_w=N_F/D_F$ với $N_F=2\tanh\zeta\sinh^2\zeta$ và $D_F=\cosh2\zeta+\cosh2B$.
+
+\pfstep{Bước 1 ($\zeta>0$).} $N_F'=2\sech^2\zeta\sinh^2\zeta+4\tanh\zeta\sinh\zeta\cosh\zeta=2\tanh^2\zeta+4\sinh^2\zeta$
+và $D_F'=2\sinh2\zeta$. Vì $\tanh\zeta\sinh2\zeta=\frac{\sinh\zeta}{\cosh\zeta}2\sinh\zeta\cosh\zeta=2\sinh^2\zeta$,
+$N_FD_F'=2\sinh^2\zeta\cdot2\tanh\zeta\sinh2\zeta=8\sinh^4\zeta$. Còn $\cosh2B>1$ cho (bỏ số hạng
+$2\tanh^2\zeta\,D_F\ge0$)
+\[
+N_F'D_F>4\sinh^2\zeta(\cosh2\zeta+1)=8\sinh^2\zeta\cosh^2\zeta>8\sinh^4\zeta .
+\]
+Do đó $F_w'=(N_F'D_F-N_FD_F')/D_F^2>0$.
+
+\pfstep{Bước 2 ($\zeta\le0$).} $F_w$ lẻ, nên $F_w'$ chẵn, và $F_w'(0)=0$ vì $N_F=O(\zeta^3)$ (cả $\tanh\zeta$ lẫn
+$\sinh\zeta$ là $O(\zeta)$) còn $D_F(0)>0$.
+
+\pfstep{Kết luận.} Bước~1 và~2 cho trường hợp $w=w_c$: $F_w'>0$ trừ tại một điểm, nên $F_w$ tăng ngặt. Với
+$w<w_c$, Bước~5 của chứng minh Mệnh đề~\ref{ch04:prop-twoatom} cho
+$F_w'(0)=(1+w)\sech^2B-w=\sech^2B\,(1-w\sinh^2B)$, dương.
+\end{proof}
+
+\begin{lemma}[Ghim profile]\label{ch04:lem-wc-pin}
+Giả sử phép hội với $0\le w\le w_c$, và một quỹ đạo có $x_t\to z$. Đặt $C_0=Ne^{\Lambda}\sum_k|c_k|$,
+\[
+p(\tau)=r^2(\alpha_{\max}+1)\,C_0\,\beta e^{-\beta\delta_{\min}/8},\qquad
+Q(\tau)=\int_\tau^\infty p(\sigma)\,d\sigma .
+\]
+Có $\tau_x$ với $|s(\tau)|\le Q(\tau)$ khi $\tau\ge\tau_x$. Nói riêng $s(\tau)\to0$.
+\end{lemma}
+\paperref{A, Lemma~(lem:wc-pin)}
+
+\begin{proof}
+\pfstep{Chuẩn bị.} Theo Bước~3 của chứng minh thm:spectral, dọc một quỹ đạo có $x_t\to z$, log-odds ngoài
+cặp $\log(q_{k,l}/q_{k,i})$, $l\in O$, không vượt quá $\Lambda-\beta t\delta_{\min}/2+o(\beta)$. (Lý do: công
+thức logit (eq:pd-logit) của bài cho $\log\frac{p_l}{p_i}-\frac{\beta t}2\delta_l+\beta\langle\eps P_{L^\perp}z+\eta,a_l-a_i\rangle
++\langle\xi,a_l-a_i\rangle$, và dọc quỹ đạo đó $\eta\to0$, $\xi/\beta\to0$, $\eps\to0$, nên hai số hạng cuối là
+$o(\beta)$.) Lấy $\tau_x$ sao cho $t\ge\tfrac12$ và $o(\beta)\le\beta\delta_{\min}/8$ khi $\tau\ge\tau_x$; khi đó
+log-odds $\le\Lambda-\beta\delta_{\min}/4+\beta\delta_{\min}/8=\Lambda-\beta\delta_{\min}/8$, và
+$\mu_k\le\sum_{l\in O}q_{k,l}/q_{k,i}\le Ne^{\Lambda}e^{-\beta\delta_{\min}/8}$. Theo \eqref{ch04:eq-handoff},
+\[
+\frac{ds}{d\tau}=\frac st+r^2\beta F_w(s)+P,\qquad P=r\beta\langle\omega,e\rangle,\qquad
+|P|\le r\beta\cdot r(\alpha_{\max}+1)\sum_k|c_k|\mu_k\le p\quad(\tau\ge\tau_x),
+\]
+và $Q<\infty$ vì $p$ giảm gấp đôi mũ theo $\tau$ ($\beta\sim e^{2\tau}$, nên $\beta e^{-\beta\delta_{\min}/8}$
+khả tích). Vì $w\sinh^2B\le1$, Bước~7 của chứng minh thm:composition cho
+\begin{equation}
+F_w(\zeta)\ge c_\star\min\{\zeta^3,1\}\ge0\quad(\zeta\ge0),\qquad c_\star=\frac1{\cosh2+\cosh2B},
+\label{ch04:eq-cubic}
+\end{equation}
+và $F_w$ lẻ. (Nhắc lại: $\cosh^2\zeta-w\sinh^2B\ge\sinh^2\zeta$, nên $F_w\ge2\tanh\zeta\sinh^2\zeta/(\cosh2\zeta+\cosh2B)$.
+Trên $[0,1]$: $\tanh\zeta\ge\zeta\tanh1\ge\zeta/2$, $\sinh\zeta\ge\zeta$, $\cosh2\zeta\le\cosh2$, cho $\ge c_\star\zeta^3$.
+Trên $[1,\infty)$: $\tanh\zeta\ge\tanh1$, $u/(1+2u+\cosh2B)$ với $u=\sinh^2\zeta$ tăng theo $\zeta$, và
+$2\tanh1\sinh^21>1$, cho $\ge c_\star$.)
+
+\pfstep{Bước 1 (trên $Q$, profile không quay về $0$).} Giả sử $s(\tau_1)>Q(\tau_1)$ với một $\tau_1\ge\tau_x$;
+đặt $u=s-Q$ và $\delta=u(\tau_1)>0$. Vì $Q'=-p$, trên mọi đoạn $[\tau_1,\tau_2]$ mà $s>0$,
+\[
+u'=s'+p=\frac st+r^2\beta F_w(s)+P+p\ge0
+\]
+(cả bốn số hạng không âm: $s>0$, $F_w(s)\ge0$, $P+p\ge0$), nên $s\ge u\ge\delta$ trên đoạn đó. Theo tính liên
+tục, $s$ không thể chạm $0$ (trước khi chạm nó đã $\ge\delta$), nên $s\ge\delta$ trên $[\tau_1,\infty)$.
+
+\pfstep{Bước 2 (rào bậc ba đẩy $s$ lên bậc $\beta$).} Với $s\ge\delta$, \eqref{ch04:eq-cubic} và tính tăng của
+$\min\{\zeta^3,1\}$ cho $F_w(s)\ge c_\star\min\{\delta^3,1\}$. Vì $p/\beta\to0$, có $\tau_2$ với
+\[
+s'\ge r^2\beta c_\star\min\{\delta^3,1\}-p\ge c_1\beta\quad\text{trên }[\tau_2,\infty),\qquad
+c_1=\tfrac12r^2c_\star\min\{\delta^3,1\}
+\]
+(bỏ số hạng $s/t\ge0$). Khi đó $s(\tau)\ge c_1\int_{\tau_2}^\tau\beta\,d\sigma$, và
+$\int_0^\tau\beta\,d\sigma/\beta(\tau)\to\tfrac12$ (vì $\beta=e^{2\tau}-e^\tau$), nên
+$\liminf q=\liminf s/(r\beta)\ge c_1/(2r)>0$.
+
+\pfstep{Bước 3 (mâu thuẫn).} $x_t\to z$ và $t\to1$ cho $q=\langle x-tz,e\rangle\to0$, mâu thuẫn với Bước~2.
+Trường hợp $s(\tau_1)<-Q(\tau_1)$ là ảnh gương, vì $F_w$ lẻ.
+
+\pfstep{Kết luận.} $|s|\le Q$ trên $[\tau_x,\infty)$, và $Q(\tau)\to0$.
+\end{proof}
+
+\begin{remark}[Vì sao cần rào bậc ba]
+Tại $w=w_c$ độ dốc $F_w'(0)$ triệt tiêu, nhưng phương trình profile vẫn giữ số hạng đẩy $s/t$ sinh ra từ phép
+phóng to. Ở phía $s>0$ nó cùng dấu với $F_w$, nên nhiễu $P$ chỉ có thể dịch profile một lượng bằng tích phân
+$Q$ của nó. Rào bậc ba là cần thiết vì riêng sự tăng của $s$ với tốc độ $1$ (từ $s/t$) vẫn tương thích với
+$q=s/(r\beta)\to0$; phải có tốc độ tăng cỡ $\beta$, mà chỉ số hạng $r^2\beta F_w(s)$ với $F_w(s)$ bị chặn dưới
+mới cho được.
+\end{remark}
+
+\begin{theorem}[Profile đơn điệu của một điểm hòa hai nguyên tử có lưu vực null]\label{ch04:thm-wc-null}
+Trong bối cảnh trên, cho $\zeta_\star\in\R$ và $\rho>0$ sao cho $F$ không giảm trên
+$[\zeta_\star-\rho,\zeta_\star+\rho]$. Khi đó tập
+\[
+E(\zeta_\star)=\{x_0:\ x_t\to z\ \text{và}\ s(\tau)\to\zeta_\star\}
+\]
+là Lebesgue-null, nên $\Pr(X_1=z,\ s\to\zeta_\star)=0$ với mọi nguồn liên tục tuyệt đối.
+\end{theorem}
+\paperref{A, Theorem~(thm:wc-null)}
+
+\begin{proof}
+\pfstep{Chuẩn bị.} Lưu ý $\xi=\beta P_L(x-tz)=\beta qe=(s/r)e$. Áp dụng Bước~2 của chứng minh thm:spectral cho
+compact $K=\{(\zeta/r)e:|\zeta-\zeta_\star|\le\rho\}$; nó cho $\tau_0$ và một bán kính $r_0$ (ở đó gọi là $r$) sao
+cho $\mu_k\le C_Ke^{-\beta\delta_{\min}/16}$, với $C_K=N\exp(\Lambda+D_A\max_K|\xi|)$, mỗi khi $\xi\in K$, $|\eta|\le r_0$
+và $\tau\ge\tau_0$. Với $\tau\ge\tau_0$ đặt
+\[
+U_\tau=\{x:\ |s(x,\tau)-\zeta_\star|\le\rho,\ |P_{L^\perp}(x-z)|\le r_0\},\qquad
+\lambda(\tau)=3D_A^2\Bigl(\sum_k|c_k|\Bigr)C_K\,\beta e^{-\beta\delta_{\min}/16}>0 .
+\]
+$U_\tau$ lồi, vì $s$ và $P_{L^\perp}(x-z)$ affine theo $x$ (tại $\tau$ cố định). Theo Bổ đề~\ref{ch04:lem-wc-lip},
+$\|D_x\omega\|\le\lambda(\tau)$ trên $U_\tau$, và bất đẳng thức giá trị trung bình trên đoạn thẳng nối hai điểm
+(nằm trong $U_\tau$ vì lồi) cho
+\begin{equation}
+|\omega(x,\tau)-\omega(x',\tau)|\le\lambda(\tau)\,|x-x'|\qquad(x,x'\in U_\tau).
+\label{ch04:eq-wc-lip}
+\end{equation}
+$\lambda$ giảm gấp đôi mũ, nên có thể cố định một số nguyên $N_0\ge\tau_0$ với $\int_{N_0}^\infty\lambda\le1/15$.
+
+\pfstep{Bước 1 (phân tách).} Với số nguyên $n\ge N_0$ gọi $E_n$ là tập các $x_0\in E(\zeta_\star)$ có
+$x(\tau)\in U_\tau$ với mọi $\tau\ge n$. Mọi $x_0\in E(\zeta_\star)$ có $s\to\zeta_\star$ và $\eta\to0$, nên từ một
+lúc nào đó nằm trong $U_\tau$; do đó $E(\zeta_\star)=\bigcup_{n\ge N_0}E_n$.
+
+\pfstep{Bước 2 (một hình nón tại thời điểm $n$).} Cố định $n\ge N_0$ và $x_0,x_0'\in E_n$ với quỹ đạo
+$x(\tau),x'(\tau)$; viết $\Delta=x-x'$, $\alpha=\langle\Delta,e\rangle$ (thành phần dọc cặp) và
+$\gamma=|P_{L^\perp}\Delta|$ (thành phần vuông góc). \emph{Khẳng định:} $|\alpha(n)|\le\gamma(n)$.
+
+Giả sử ngược lại $\alpha(n)>\gamma(n)$; trường hợp $-\alpha(n)>\gamma(n)$ suy ra bằng cách đổi vai $x$ và $x'$. Vì
+$\bar m=z+rF(s)e+\omega$ \eqref{ch04:eq-handoff} và $d\Delta/d\tau=\bar m(x)-\bar m(x')-\Delta$,
+\[
+\alpha'=r\bigl(F(s)-F(s')\bigr)+\langle\Delta\omega,e\rangle-\alpha,\qquad
+(P_{L^\perp}\Delta)'=P_{L^\perp}\Delta\omega-P_{L^\perp}\Delta,\qquad
+|\Delta\omega|\le\lambda(|\alpha|+\gamma),
+\]
+theo \eqref{ch04:eq-wc-lip} (và $|\Delta|\le|\alpha|+\gamma$), trong đó $\Delta\omega=\omega(x)-\omega(x')$. Đặt
+\[
+I(\tau)=\int_n^\tau\lambda,\qquad \theta=e^{-7I}\in[e^{-7/15},1]\subset[\tfrac12,1],\qquad \varphi=\alpha-\theta\gamma,
+\]
+nên $\varphi(n)=\alpha(n)-\gamma(n)>0$. Giả sử $\varphi$ có không điểm đầu tiên $\tau_1>n$.
+\begin{itemize}[leftmargin=1.5em]
+\item Nếu $\gamma(\tau_1)=0$ thì $\alpha(\tau_1)=0$, nên $\Delta(\tau_1)=0$, và tính duy nhất của quỹ đạo
+  (lem:signedconv) cho $\Delta\equiv0$, mâu thuẫn với $\alpha(n)>0$. Vậy $\gamma(\tau_1)>0$, và $\gamma=|P_{L^\perp}\Delta|$
+  khả vi $C^1$ gần $\tau_1$, với $\gamma'=\langle P_{L^\perp}\Delta,(P_{L^\perp}\Delta)'\rangle/\gamma\le-\gamma+|\Delta\omega|$.
+\item Trên $[n,\tau_1]$, $\alpha\ge\theta\gamma\ge0$, nên $s-s'=r\beta\alpha\ge0$ và $F(s)\ge F(s')$, vì $F$ không giảm
+  trên cửa sổ (cả $s,s'$ thuộc $[\zeta_\star-\rho,\zeta_\star+\rho]$ do $x,x'\in U_\tau$). Ngoài ra $\gamma\le\alpha/\theta\le2\alpha$,
+  nên $|\alpha|+\gamma\le3\alpha$.
+\item Do đó $\alpha'\ge-\alpha-\lambda\cdot3\alpha=-(1+3\lambda)\alpha$ và $\gamma'\le-\gamma+3\lambda\alpha$.
+\end{itemize}
+Tại $\tau_1$, dùng $\theta'=-7\lambda\theta$ và $\alpha=\theta\gamma$:
+\[
+\varphi'(\tau_1)=\alpha'-\theta'\gamma-\theta\gamma'\ge-(1+3\lambda)\theta\gamma+7\lambda\theta\gamma+\theta\gamma-3\lambda\theta^2\gamma
+=\lambda\theta\gamma\,(4-3\theta)>0,
+\]
+mâu thuẫn với $\varphi>0$ trên $[n,\tau_1)$ và $\varphi(\tau_1)=0$ (khi đó phải có $\varphi'(\tau_1)\le0$). Vậy
+$\alpha>\theta\gamma\ge0$ với mọi $\tau\ge n$, do đó $\alpha'\ge-(1+3\lambda)\alpha$ trên cả $[n,\infty)$, và theo
+Grönwall
+\[
+\alpha(\tau)\ge\alpha(n)e^{-(\tau-n)-3\int_n^\tau\lambda}\ge\alpha(n)e^{-(\tau-n)}e^{-1/5},\qquad\text{tức}\qquad
+e^{\tau}\alpha(\tau)\ge e^{n}\alpha(n)e^{-1/5}>0 .
+\]
+Mặt khác $|\alpha|=|s-s'|/(r\beta)\le2\rho/(r\beta)$ (cả $s,s'$ trong cửa sổ độ rộng $2\rho$) và
+$e^\tau/\beta=e^{-\tau}/t\to0$, nên $e^\tau\alpha(\tau)\to0$. Mâu thuẫn này chứng minh khẳng định.
+
+\pfstep{Bước 3 (tập null).} Gọi $\Phi_n$ là ánh xạ dòng từ thời điểm $0$ tới $\tau=n$, một vi phôi $C^1$
+(lem:signedconv). Theo Bước~2, $P_{L^\perp}$ đơn ánh trên $\Phi_n(E_n)$ (hai điểm cùng hình chiếu có $\gamma=0$,
+nên $\alpha=0$), và $\Phi_n(E_n)$ nằm trong đồ thị $\{y+g(y)e:\ y\in L^\perp\}$ của một hàm $1$-Lipschitz $g$ (vì
+$|\alpha|\le\gamma$ nghĩa là $|g(y)-g(y')|\le|y-y'|$), xác định trên $P_{L^\perp}\Phi_n(E_n)$ và thác triển lên
+$L^\perp$ với cùng hằng số (thác triển McShane cho hàm thực Lipschitz). Mỗi đường thẳng song song với $e$ cắt
+đồ thị đúng một lần, nên theo Fubini đồ thị có độ đo Lebesgue $0$; vi phôi $C^1$ $\Phi_n^{-1}$ biến tập null
+thành tập null, nên $E_n\subseteq\Phi_n^{-1}(\text{đồ thị})$ null.
+
+\pfstep{Kết luận.} $E(\zeta_\star)$ là hợp đếm được của các tập null (Bước~1 và~3), nên null, và một nguồn
+liên tục tuyệt đối gán cho nó xác suất $0$.
+\end{proof}
+
+\begin{theorem}[Phép hội tại guidance tới hạn, trong mọi tập train]\label{ch04:thm-wc}
+Giả sử phép hội với $0\le w\le w_c=1/\sinh^2B$, nói riêng $w=w_c$. Khi đó tập các điểm đầu có $x_t\to z$ là
+Lebesgue-null, và $\Pr(X_1=z)=0$ dưới mọi nguồn liên tục tuyệt đối.
+\end{theorem}
+\paperref{A, Theorem~(thm:wc)}
+
+\begin{proof}
+\pfstep{Chuẩn bị.} Gọi $E$ là tập các điểm đầu có $x_t\to z$.
+\pfstep{Bước 1 ($E=E(0)$).} Theo Bổ đề~\ref{ch04:lem-wc-pin}, mọi $x_0\in E$ có $s\to0$; ngược lại
+$E(0)\subseteq E$ theo định nghĩa.
+\pfstep{Bước 2 ($F_w$ không giảm gần $0$).} Trên cả $\R$ nếu $w=w_c$, và trên một lân cận của $0$ nếu $w<w_c$,
+vì $F_w'(0)>0$ và $F_w'$ liên tục (Bổ đề~\ref{ch04:lem-wc-mono}).
+\pfstep{Kết luận.} Định lý~\ref{ch04:thm-wc-null} với $\zeta_\star=0$ cho $E$ null, và $\Pr(X_1=z)=\pi_0(E)=0$.
+\end{proof}
+
+\begin{proof}[Chứng minh Hệ quả~\ref{ch04:cor-wc-exact}]
+\pfstep{Bước 1 (phần (a)).} Đây là Định lý~\ref{ch04:thm-wc}.
+\pfstep{Bước 2 (phần (b)).} Với $w>w_c$, Bước~5 của chứng minh Mệnh đề~\ref{ch04:prop-twoatom} cho $F_w'(0)<0$ tại
+profile $0$, nên $\Gamma(0)=r^2F_w'(0)\,ee^\top\prec0$ trên $L$ (Bước~1 của chứng minh đó, với $\nu=re$), và
+thm:spectral(a) cho một lưu vực của $z$ có phần trong khác rỗng.
+\pfstep{Kết luận.} (c) suy từ (a) và (b). Thiếu giả thiết của (c), (b) cho độ đo Lebesgue dương nhưng không
+cho xác suất dương, vì một nguồn liên tục tuyệt đối có thể không đặt khối lượng nào lên lưu vực.
+\end{proof}
+
+\paragraph{Những gì chưa được xử lý.} Định lý~\ref{ch04:thm-wc-null} cần $F$ không giảm gần profile; các profile
+không hyperbolic khác, như các nếp gấp (fold: $F=F'=0\neq F''$, xảy ra với prior bất đối xứng tại ngưỡng
+guidance của chúng), không được xử lý tổng quát.
+
+\paragraph{Kiểm số của bài tại ngưỡng.} Trong một phép tích phân dấu phẩy động của trường chính xác với năm
+nguyên tử khác quanh một điểm hòa trong $d=2$ ($B=1$), bài đo độ dài của khoảng các điểm đầu (tại $\tau_s=1$,
+trên một đường thẳng cố định) mà profile còn trong khoảng cách $1$ của điểm hòa tại thời điểm $\tau_f$. Hai đầu
+của khoảng được tìm bằng cách tích phân ngược từ các đường $s(\tau_f)=\pm1$ (LSODA, sai số tương đối
+$10^{-12}$), dọc đó hướng dọc-điểm-hòa co lại, nên độ dài được phân giải dù ngắn đến đâu. Tại $w=w_c$, độ dài
+giảm từ $4.4\times10^{-3}$ tại $\tau_f=3$ xuống $1.8\times10^{-7}$ tại $\tau_f=8$, khoảng $e^{2}$ lần mỗi đơn
+vị $\tau_f$, và nằm trong $0.4\%$ của độ dài cho cặp cô lập; tại $0.8\,w_c$ nó là $4.6\times10^{-9}$ tại $\tau_f=3$
+và dưới mức làm tròn từ $\tau_f=4$; tại $1.5\,w_c$ nó giữ ở $0.169$ với mọi $\tau_f$ ($0.159$ trên một đường
+lệch $0.4$ theo phương pháp tuyến với điểm hòa). Ở nơi tích phân xuôi phân giải được khoảng ($\tau_f\le6$,
+$w\le w_c$), tích phân xuôi từ hai đầu đạt $|s(\tau_f)|$ trong $5\%$ của $1$. Đây là một kiểm tra dấu phẩy động
+trên một cấu hình, không phải chứng minh, và bài không khẳng định một tốc độ tổng quát
+(\texttt{critical\_tie\_embedded\_backward.py}).
+
+\begin{addednote}
+\textbf{Kiểm số của người soạn.} (i) Bổ đề~\ref{ch04:lem-wc-mono}: với $B\in\{0.3,1,2.5\}$, đạo hàm số của
+$F_{w_c}$ trên lưới $2\cdot10^5$ điểm của $[-6,6]$ có cực tiểu $\approx0$ (cỡ $10^{-9}$, do sai phân) đạt tại
+$\zeta=0$, và dạng đóng \eqref{ch04:eq-Fw} khớp dạng tổng tới $10^{-14}$. (ii) Các con số trong Ví dụ~\ref{ch04:ex-conj-B1}.
+(iii) Phép hội cứng: xem hộp ``Tái lập độc lập'' ở Mục~\ref{ch04:sec-hard}.
+\end{addednote}
+
+\begin{exercise}
+Kiểm công thức phương sai toàn phần dùng trong Bổ đề~\ref{ch04:lem-wc-lip} cho một hỗn hợp hai luật với trọng
+số $1-\mu,\mu$, trung bình $m_S,m_O$: $\Cov=(1-\mu)C_S+\mu C_O+\mu(1-\mu)(m_O-m_S)(m_O-m_S)^\top$.
+\end{exercise}
+
+\begin{exercise}
+Trong Bước~2 của Định lý~\ref{ch04:thm-wc-null}, thay $\theta=e^{-7I}$ bằng $\theta=e^{-kI}$. Chứng tỏ phép tính
+tại $\tau_1$ cho $\varphi'(\tau_1)\ge\lambda\theta\gamma\,(k-3-3\theta)$, nên cần $k>6$ (vì $\theta$ có thể gần $1$), và
+lập luận còn cần $\theta\ge\tfrac12$ (để $\gamma\le2\alpha$), tức $\int_{N_0}^\infty\lambda\le(\log2)/k$. Kiểm rằng
+$k=7$ và $\int_{N_0}^\infty\lambda\le1/15$ thỏa cả hai.
+\end{exercise}
+
+% =====================================================================
+\subsection{Tóm tắt chương}\label{ch04:sec-summary}
+
+\begin{itemize}[leftmargin=1.5em]
+\item Phép hội của sinh ảnh tổ hợp \eqref{ch04:eq-conjunction} là guidance trên trung bình các trường có điều
+  kiện; nó là tổ hợp có dấu của ba trường trở lên, nằm ngoài phạm vi của các định lý ``giữ nguyên tử''.
+\item Tại điểm hòa hai nguyên tử mọi thứ quy về hàm một biến $F(\zeta)=\sum_kc_k\tanh(\zeta+B_k)$, và
+  $F'=1-\sum_kc_k\tanh^2$ tại profile. \emph{Quy tắc dấu} (Mệnh đề~\ref{ch04:prop-twoatom}): trộn hai ví dụ cần
+  trừ một trường trung gian; điều này cần, không đủ (Ví dụ~\ref{ch04:ex-opposing}).
+\item Phép hội trộn đúng khi $w>w_c=1/\sinh^2B\approx4e^{-2B}$, trong mọi tập train
+  (Hệ quả~\ref{ch04:cor-wc-exact}); tại đúng $w_c$ xác suất bằng $0$ (Định lý~\ref{ch04:thm-wc}), nhờ $F_{w_c}$
+  vẫn tăng và một lập luận hình nón.
+\item Negative prompt trên nền không điều kiện trộn chỉ khi prompt âm ưu tiên cùng ví dụ nhưng yếu hơn prompt
+  dương, và khi đó chỉ trên một khoảng bị chặn $I_s$ của thang âm (Mệnh đề~\ref{ch04:prop-negprompt}).
+\item Dưới điều kiện cứng với nhãn định danh, phép hội là (xấp xỉ) dòng gradient của một hàm lồi mạnh: mọi
+  nguồn về một điểm $x^\star_w=\chIVprox_{wg}((1+w)z)$, là $z$ đúng khi $z\in\mathcal C$, không có ngưỡng
+  (Định lý~\ref{ch04:thm-hardconj}); với nhãn lớp chỉ có kết quả địa phương: các điểm hòa và nguyên tử ảo hút
+  các tập mở (Định lý~\ref{ch04:thm-hardconj-class}).
+\end{itemize}
