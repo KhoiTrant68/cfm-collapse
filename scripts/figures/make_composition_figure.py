@@ -123,7 +123,7 @@ def main() -> None:
     ax1.set_xlabel(r"guidance relative to threshold, $w/w_c$")
     ax1.set_ylabel(r"profile $\zeta=tx/\varepsilon^2$ at the tie")
     ax1.grid(False)
-    panel_title(ax1, "a", r"At $w_c$ the tie turns attracting")
+    panel_title(ax1, "a", r"Above $w_c$ the tie attracts")
     style(ax1)
 
     # (b) scaling collapse of the basin probability
