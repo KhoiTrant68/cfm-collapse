@@ -1,13 +1,12 @@
 """Numbering concordance between paper A's conference submission and its extended version.
 
-The conference submission (paper_theory/main_conf.tex, built as A_icml_conf / A_iclr_conf) and the
-extended version in its supplementary material (paper_theory/main.tex, built as A_icml / A_iclr)
-share their labels but number several appendix results, figures and tables differently. This script
+The conference submission (paper_theory/main_conf.tex, built as A_icml_conf) and the extended
+version in its supplementary material (paper_theory/main.tex, built as A_icml) share their labels but number several appendix results, figures and tables differently. This script
 reads the label numbers that submit/build.py keeps in submit/aux/<target>.aux and
 
   * writes a concordance (submission number -> extended-version number, for every shared label whose
     number differs) into main.tex between the BEGIN-CONCORDANCE / END-CONCORDANCE markers, printed
-    only in the ICML and ICLR layouts;
+    only in the ICML layout;
   * writes the extended-version numbers of the results that are proved only there (the per-source
     trapping test, the post-handoff envelope, the retention rule and the lemmas behind them) into
     main_conf.tex between the BEGIN-SUPPNUMBERS / END-SUPPNUMBERS markers.
@@ -17,8 +16,8 @@ appendix around it. When such a label is cited in the submission and lands in a 
 of the extended version, the concordance names it through PARAGRAPH_NAMES; a shifted paragraph label
 without an entry there stops the script.
 
-Run it after building A_icml_conf, A_iclr_conf, A_icml and A_iclr, then rebuild all four (the
-inserted text changes no number). With --check it changes nothing and exits 1 if either file would
+Run it after building A_icml_conf and A_icml, then rebuild both (the inserted text changes no
+number). With --check it changes nothing and exits 1 if either file would
 change, so a stale concordance is caught.
 submit/build.py calls check_packages when it builds supp_A, so an ICML package whose printed
 numbers no longer match the shipped extended version stops the build.
@@ -33,7 +32,9 @@ ROOT = Path(__file__).resolve().parents[2]
 AUX = ROOT / "submit" / "aux"
 EXT = ROOT / "paper_theory" / "main.tex"
 CONF = ROOT / "paper_theory" / "main_conf.tex"
-PAIRS = {"icml": ("A_icml_conf", "A_icml"), "iclr": ("A_iclr_conf", "A_iclr")}
+# One layout since ICLR was dropped (2026-12-17); the dict shape is kept so a second venue can
+# be added back as one entry.
+PAIRS = {"icml": ("A_icml_conf", "A_icml")}
 
 # Label prefix -> printed name. Sectioning labels count only when the label sits on a real
 # sectioning command (hyperref anchor section./subsection./...), not on a \phantomsection.
@@ -135,12 +136,12 @@ def concordance_paragraph(rows, paras):
 
 def render_concordance(rows_by_layout, paras_by_layout):
     out = ["% BEGIN-CONCORDANCE: written by scripts/checks/make_concordance_A.py, do not edit by hand."]
-    for layout in ("icml", "iclr"):
-        out.append(("\\ificml" if layout == "icml" else "\\else\\ificlr") + "%")
+    for layout in PAIRS:
+        out.append("\\ificml%")
         para = concordance_paragraph(rows_by_layout[layout], paras_by_layout[layout])
         if para:
             out.append(para)
-    out.append("\\fi\\fi")
+    out.append("\\fi")
     out.append("% END-CONCORDANCE")
     return "\n".join(out)
 
@@ -165,15 +166,14 @@ def supp_macros(ext, layout):
 
 def suppnumbers_line(ext, layout):
     """The line of the SUPPNUMBERS block that the given layout reads."""
-    return f"\\ificml{supp_macros(ext, 'icml')}%" if layout == "icml" else f"\\else{supp_macros(ext, 'iclr')}\\fi"
+    return f"\\ificml{supp_macros(ext, layout)}\\fi"
 
 
 def render_suppnumbers(ext_by_layout):
     return "\n".join([
         "% BEGIN-SUPPNUMBERS: numbers of results proved only in the extended version (supplement);",
         "% written by scripts/checks/make_concordance_A.py from submit/aux, do not edit by hand.",
-        suppnumbers_line(ext_by_layout["icml"], "icml"),
-        suppnumbers_line(ext_by_layout["iclr"], "iclr"),
+        *(suppnumbers_line(ext_by_layout[layout], layout) for layout in PAIRS),
         "% END-SUPPNUMBERS",
     ])
 
@@ -189,12 +189,10 @@ def check_packages(layout, conf_pkg, ext_pkg):
     if suppnumbers_line(ext, layout) not in conf_pkg:
         problems.append(f"{conf_t} cites extended-version numbers ({chr(92)}SUPP*) that differ from {ext_t}; "
                         "run scripts/checks/make_concordance_A.py and rebuild")
-    # The block is "\\ificml%", the ICML paragraph, "\\else\\ificlr%", the ICLR paragraph, "\\fi\\fi";
-    # look for this layout's paragraph in its own branch (the two paragraphs are often equal).
+    # The block is "\\ificml%", the concordance paragraph, "\\fi".
     para = concordance_paragraph(rows, paras)
     body = "" if para is None else para + "\n"
-    branch = ("\\ificml%\n" + body + "\\else\\ificlr%" if layout == "icml"
-              else "\\else\\ificlr%\n" + body + "\\fi\\fi")
+    branch = "\\ificml%\n" + body + "\\fi"
     if branch not in ext_pkg:
         problems.append(f"{ext_t} prints a numbering concordance that differs from {conf_t}; "
                         "run scripts/checks/make_concordance_A.py and rebuild")
