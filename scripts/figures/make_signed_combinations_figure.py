@@ -50,6 +50,8 @@ PROB = Path("results/theory_signed_probability_20261121")
 COMP = Path("results/theory_composition_20261019/summary.json")
 # The ICLR layout numbers Section 5 differently (one result of the TMLR text moves to the appendix), so
 # it gets its own copy: LAYOUT=iclr writes fig_signed_combinations_iclr.pdf with the ICLR numbers.
+# The _iclr copy is what the ICML build uses (\ificlr is true there); the name is kept
+# because main.tex selects it by filename. ICLR itself was dropped on 2026-12-17.
 LAYOUT = os.environ.get("LAYOUT", "tmlr")
 OUT = Path("paper_theory/figures/fig_signed_combinations" + ("_iclr" if LAYOUT == "iclr" else "") + ".pdf")
 WIDTH = FULL_W                    # printed at the full text width (\textwidth)

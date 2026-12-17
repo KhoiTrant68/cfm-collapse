@@ -2,16 +2,16 @@
 """Build the submission packages from paper_theory/ and paper_mechanism/.
 
 Targets (each written to submit/<name>/, PDF copied to submit/pdf/<name>.pdf):
-  A_tmlr     paper A, anonymous, for TMLR (upload the PDF on OpenReview)
   A_arxiv    paper A, [preprint] with authors from authors_A_arxiv.tex (upload the zip)
   B_neurips  paper B, anonymous, NeurIPS 2026 layout (neurips_2026.sty, 9-page main text, paper
              checklist); replace the .sty with neurips_2027.sty when it is released
   B_tmlr     paper B, anonymous, full-length TMLR layout (the former B_neurips)
-  A_iclr, B_iclr  papers A and B, anonymous, in the ICLR 2027 layout (iclr2027_conference.sty);
-             replace the .sty/.bst with the ICLR 2028 files when they are released
-  A_icml     paper A, anonymous, ICML 2027 layout (icml2027.sty/.bst, two columns, 8-page main body)
-  A_icml_conf, A_iclr_conf  paper A's conference version (main_conf.tex, shortened appendix) in the
-             ICML and ICLR layouts; A_icml and A_iclr built from main.tex are its extended versions
+  B_iclr     paper B, anonymous, in the ICLR 2027 layout (iclr2027_conference.sty); replace the
+             .sty/.bst with the ICLR 2028 files when they are released
+  A_icml_conf  paper A's ICML 2027 submission (main_conf.tex, shortened appendix; icml2027.sty/.bst,
+             two columns, 8-page main body)
+  A_icml     the extended version of A_icml_conf (main.tex, same layout). A_icml_conf cites its
+             numbers through the \\SUPP macros and supp_A ships it, so it is not optional
   supp_A, supp_B  anonymised code supplements (zip): the scripts each paper names, the
              results/ folders they read (no checkpoints or logs) and a README to run them.
              supp_A ships submit/pdf/A_icml.pdf as extended_version.pdf, so it needs A_icml and
@@ -29,7 +29,7 @@ become zeros and PDF dates UTC (anonymize_shipped); then the name of every file,
 every file and of every archive member, and the text of every PDF are scanned (scan_shipped).
 
 Usage:  python submit/build.py            (all targets, in the order of ALL_TARGETS)
-        python submit/build.py A_tmlr B_neurips
+        python submit/build.py A_icml_conf B_neurips
 Exit code 0 only if every requested target built and passed its checks.
 """
 import ast
@@ -176,15 +176,13 @@ def edit_icml(text):
 
 
 TARGETS = {
-    "A_tmlr": {"src": "paper_theory", "edit": None, "anon": True, "zip": False},
     "A_arxiv": {"src": "paper_theory", "edit": edit_A_arxiv, "anon": False, "zip": True},
     "B_neurips": {"src": "paper_mechanism", "edit": edit_neurips, "anon": True, "zip": False},
     "B_tmlr": {"src": "paper_mechanism", "edit": None, "anon": True, "zip": False},
-    "A_iclr": {"src": "paper_theory", "edit": edit_iclr, "anon": True, "zip": False},
     "A_icml": {"src": "paper_theory", "edit": edit_icml, "anon": True, "zip": False},
     "B_iclr": {"src": "paper_mechanism", "edit": edit_iclr, "anon": True, "zip": False},
     # Parallel conference version of A with a shortened appendix (main_conf.tex, built as main.tex);
-    # main.tex stays the full source for A_tmlr, A_arxiv, A_iclr and A_icml.
+    # main.tex stays the full source for A_icml and A_arxiv.
     "A_icml_conf": {"src": "paper_theory", "main": "main_conf.tex", "edit": edit_icml,
                     "anon": True, "zip": False},
     # Restyled drafts in paper_restyle/ (copies of the sources above, rewritten in a new style); they
@@ -193,8 +191,6 @@ TARGETS = {
                             "anon": True, "zip": False},
     "B_restyle_neurips": {"src": "paper_restyle/B_neurips", "edit": edit_neurips, "anon": True,
                           "zip": False},
-    "A_iclr_conf": {"src": "paper_theory", "main": "main_conf.tex", "edit": edit_iclr,
-                    "anon": True, "zip": False},
 }
 
 
@@ -906,7 +902,7 @@ def build_supp(name, notes):
     paper = "paper_theory" if name == "supp_A" else "paper_mechanism"
     tex = (ROOT / paper / "main.tex").read_text(encoding="utf-8")
     if name == "supp_A":
-        # A_icml_conf / A_iclr_conf point to "the supplementary material" for the material they cut;
+        # A_icml_conf points to "the supplementary material" for the material it cuts;
         # the full anonymous ICML build (from main.tex) carries it, so it must be a build of the
         # current sources that passed its checks (build_paper records both). The conference PDF cites
         # results of this extended version by number (\SUPP* macros) and the extended version maps
@@ -914,15 +910,6 @@ def build_supp(name, notes):
         # check them against the packages that were actually built.
         problems = check_built("A_icml_conf") + check_built("A_icml")
         problems = problems or check_concordance("icml")
-        # A_iclr_conf prints the numbers of A_iclr (the ICLR extended version, not shipped here);
-        # that pair is checked when both are builds of the current sources, and otherwise only
-        # reported: rebuild both and rerun supp_A (or make_concordance_A.py --check) before an ICLR
-        # submission.
-        if not check_built("A_iclr_conf") + check_built("A_iclr"):
-            problems += check_concordance("iclr")
-        else:
-            print("[note] supp_A: A_iclr_conf/A_iclr not built from the current sources, "
-                  "ICLR numbering not checked")
         if problems:
             raise BuildError("supp_A: " + "; ".join(problems))
     dst = OUT / name
@@ -1309,9 +1296,9 @@ def open_notes():
     return notes
 
 
-# Every target, ordered so that supp_A finds both pairs it checks (A_icml_conf/A_icml and
-# A_iclr_conf/A_iclr) already built.
-ALL_TARGETS = ["A_icml_conf", "A_iclr_conf", "A_icml", "A_iclr", "A_tmlr", "A_arxiv",
+# Every target, ordered so that supp_A finds the pair it checks (A_icml_conf/A_icml)
+# already built.
+ALL_TARGETS = ["A_icml_conf", "A_icml", "A_arxiv",
                "B_neurips", "B_tmlr", "B_iclr", "supp_A", "supp_B"]
 # Built only when named on the command line.
 ON_REQUEST = ["A_restyle_icml_conf", "B_restyle_neurips"]

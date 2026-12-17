@@ -52,6 +52,8 @@ ROOT = Path("results/theory_basin_map_20261121")
 IMAGES = Path("results/cifar_composition_replay/selected_images.npz")
 PAIR = ("158", "230")
 # LAYOUT=iclr writes fig_unrolled_exact_iclr.pdf, the page-2 data figure of the 9-page ICLR main text:
+# The _iclr copy is what the ICML build uses (\ificlr is true there); the name is kept
+# because main.tex selects it by filename. ICLR itself was dropped on 2026-12-17.
 # the same panels without the two group headers (0.26 in lower; the caption's first sentence says it).
 LAYOUT = os.environ.get("LAYOUT", "tmlr")
 HEADERS = LAYOUT != "iclr"

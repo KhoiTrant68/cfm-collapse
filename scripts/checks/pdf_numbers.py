@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Snapshot and compare the decimal numbers printed in a PDF (gate: no number changes silently).
 
-  python scripts/checks/pdf_numbers.py snapshot submit/pdf/A_tmlr.pdf docs/plan/baseline_numbers_A.txt
-  python scripts/checks/pdf_numbers.py compare  submit/pdf/A_tmlr.pdf docs/plan/baseline_numbers_A.txt
+  python scripts/checks/pdf_numbers.py snapshot submit/pdf/A_arxiv.pdf docs/plan/baseline_numbers_A.txt
+  python scripts/checks/pdf_numbers.py compare  submit/pdf/A_arxiv.pdf docs/plan/baseline_numbers_A.txt
 
 Only numbers with a decimal point or at least three digits are compared (page and section numbers
 are noise). compare prints the multiset difference; exit 1 if it is nonempty.
