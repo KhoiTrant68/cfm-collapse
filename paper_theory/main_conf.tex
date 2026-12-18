@@ -454,143 +454,163 @@ label-noise reference, and a sizeable fraction fails the nearest-neighbour ratio
 \citet{yoon2023memorization}, although most of those remain copies of one training image under self-supervised copy
 detection (SSCD, \citealp{pizzi2022self}) at cosine $0.5$ and under the extraction criterion of \citet[Section~5.1]{carlini2023extracting}
 (Section~\ref{sec:intervention-tests}; Table~\ref{tab:criteria}).
-\begin{itemize}[leftmargin=1.5em,itemsep=2pt]
+
 \ificlr\else
-\item \textbf{What transfers to trained samplers, and what does not.} An intervention that only
-    reweights the exact field as $t\uparrow1$, with positive priors, leaves the limiting regression
-  target on the training set: the share of outputs that copy some training record stays one in that
-  limit, so a reduction of that share in a trained sampler, measured at a threshold
-  (Table~\ref{tab:criteria}), comes from the fit, the finite cutoff or
-  the discretisation, which we separate only for our own networks
-  (Section~\ref{sec:intervention-tests}; Appendix~\ref{app:learned-composition}), while how often each record is returned is set by
-  the endpoint weights, which the intervention does change. The
-  atom-versus-blend dichotomy does not transfer: a learned field with integrable Lipschitz bounds
-  has an atomless endpoint law (Proposition~\ref{prop:regular}), the exact blend lives in a boundary
-  layer of width $O(\eps^2)$ that needs a data predictor with Lipschitz constant of order $\eps^{-2}$, our standard
-  velocity MLPs in $d\le2$ miss it, and networks reach it in more than one seed only with an input
-  centred at a known tie, and even then not in every seed (Table~\ref{tab:learned-main}).
-  Conversely, trained label-noise networks put $0.168$ to $0.276$ of their CIFAR-10 samples outside
-  the nearest-neighbour ratio test, where the exact field from the same sources puts none;
-  most of those remain SSCD copies of one image, and about one in six of those ratio-test failures
-  has SSCD cosine above $0.5$ to a pair average and higher than to either image, but among samples
-  and held-out test images that clear that floor similar shares are nearer the pair average, so this
-  does not show composites of two records (Section~\ref{sec:intervention-tests}).
-  The theorems neither predict nor bound what a trained sampler returns.
+Some of this transfers to trained samplers and some does not. An intervention that only
+reweights the exact field as $t\uparrow1$, with positive priors, leaves the limiting regression
+target on the training set. The share of outputs that copy some training record stays one in that
+limit, so a reduction of that share in a trained sampler, measured at a threshold
+(Table~\ref{tab:criteria}), comes from the fit, the finite cutoff or the discretisation. We separate
+these only for our own networks (Section~\ref{sec:intervention-tests}; Appendix~\ref{app:learned-composition}). How often each
+record is returned is set by the endpoint weights, and the intervention does change those.
+
+The atom-versus-blend dichotomy does not transfer. A learned field with integrable Lipschitz bounds
+has an atomless endpoint law (Proposition~\ref{prop:regular}), and the exact blend lives in a boundary
+layer of width $O(\eps^2)$ that needs a data predictor with Lipschitz constant of order $\eps^{-2}$. Our standard
+velocity MLPs in $d\le2$ miss it, and networks reach it in more than one seed only with an input
+centred at a known tie, and even then not in every seed (Table~\ref{tab:learned-main}).
+
+The converse also holds. Trained label-noise networks put $0.168$ to $0.276$ of their CIFAR-10 samples outside
+the nearest-neighbour ratio test, where the exact field from the same sources puts none.
+Most of those remain SSCD copies of one image. About one in six of those ratio-test failures
+has SSCD cosine above $0.5$ to a pair average and higher than to either image, but among samples
+and held-out test images that clear that floor similar shares are nearer the pair average, so this
+does not show composites of two records (Section~\ref{sec:intervention-tests}).
+The theorems neither predict nor bound what a trained sampler returns.
 \fi
-\item \textbf{Under the exact field, these knobs carry no guarantee against replication.} With label
-  noise, label averaging, guidance with $w\in[-1,0)$ and bounded nonnegative guidance schedules of bounded
-  variation, the exact field only reweights the training examples in the limit $t\uparrow1$, with positive
-  priors: the share of outputs that copy some training record is one in that limit, and only the
-  endpoint weights, which set how often each record is returned, change. Randomising the
-  conditioning reduces copying in trained text-to-image models~\citep{somepalli2023copying}, and
-  withholding guidance early reduces memorisation~\citep{jain2025attraction}; both report a
-  percentile of an SSCD similarity, not the copy share. Both use variance-preserving latent
-  diffusion, not the linear interpolant. The bridge is a change of variables
-  (Appendix~\ref{apx:comparison}): for $x_t=\alpha_tx_0+\sigma_tz$, the probability-flow ODE in
-  $y=x/\alpha_t$ and the noise-to-signal ratio $\varsigma=\sigma_t/\alpha_t$ is the heat-flow ODE
-  into which our field also changes, and classifier-free guidance combines noise predictions with
-  coefficients $1+w$ and $-w$, which sum to one, so it is the same combination of scores. The bridge
-  covers the exact fields of the latent training codes and deterministic integrators of that ODE;
-  the atoms are then latent codes of training images, not the images. \citet{jain2025attraction}
-  sample with the multistep DPM-Solver~\citep{lu2022dpm} in $50$ steps, a deterministic integrator;
-  \citet{somepalli2023copying} sample in $50$ steps at guidance $7.5$ with the default settings of
-  their library and do not name the sampler, so for them what follows holds only if it is
-  deterministic. \citet{somepalli2023copying} fine-tune on
-  LAION-10k with each image's own caption and prompt with the training captions; their arm that
-  adds Gaussian noise to the text embedding during training is label noise and gives positive
-  priors, whereas random caption replacement gives them only at prompts its replacement law can
-  produce, which we do not check. \citet{jain2025attraction} sample unconditionally up to a fixed
-  time $t_0$ and guide with a fixed weight after it, at LAION training captions and at an
-  Imagenette template shared by every image of a class. On $[0,t_0]$ the exact fields are
-  Lipschitz, so the flow map to $t_0$ preserves null sets (Appendix~\ref{apx:delayed-guidance}), and from $t_0$ the schedule is one of
-  Theorem~\ref{thm:twofields}(c); the same argument covers their opposite guidance before $t_0$, a
-  fixed combination of exact fields, but not a transition time that depends on the trajectory.
-  So with positive priors, or at a prompt that identifies one training image under hard
-  conditioning (Theorem~\ref{thm:twofields}(b), whose time-dependent extension in
-  Appendix~\ref{apx:pf-cfgatom} starts at any $t_0$), the exact-field result says that a reduction
-  of the copy share does not come from the limiting regression target. This covers the
-  Gaussian-noise arm, and the runs at LAION training captions if those captions identify one image,
-  which we have not checked; for a template shared by several images we prove only local results
-  (last column of Table~\ref{tab:interventions}). We do not test where any reported reduction comes
-  from. For
-  label averaging and guidance with $w\in[-1,0)$ we know of no such evidence. Moving the support needs a mechanism
-  such as endpoint noise (Proposition~\ref{prop:tgtnoise}), a smoothed bootstrap whose source record
-  $M$ repeated queries recover to Euclidean error of order $\rho\sqrt{d/M}$ (under label noise,
-  after the queries are clustered by record); formal guarantees come from private
-  training~\citep{dockhorn2023differentially,dwork2014algorithmic}.
-\item \textbf{Which record is returned is computable from the labels.} Under label noise the record
-  and its probability $p_i^{(h)}(y)$ follow from the training labels, $h$ and the query, so anyone
-  who holds the labels can rank the records the exact field returns for any label. Labels are
-  public when they are released with a model or a dataset, as captions or class names are, and when
-  they are part of the record, as in inpainting, where the label is the observed part of an image.
-  The adversary of \citet[Section~5.3]{carlini2023extracting} holds the observed half of a
-  CIFAR-10 training image, not the image, and asks the sampler to complete it; our CIFAR-10 design
-  instantiates it, with $y^i$ the top half of $a_i$. Under the exact field its one-query success
-  probability is the self-weight $p_i^{(h)}(y^i)$. We call the probability that a query returns a
-  record its exposure at that query (Table~\ref{tab:criteria}); it is not the canary exposure
-  of \citet{carlini2019secret}. Over the $48$ conditions of
-  Table~\ref{tab:cifar-kernel} the self-weight has minimum, median and maximum $0.194$, $0.930$ and
-  $1.000$ at $h=4$, $0.057$, $0.497$ and $0.998$ at $h=5$, and $0.024$, $0.148$ and $0.934$ at
-  $h=6$, and at every condition and bandwidth the largest weight $\max_jp_j^{(h)}(y^i)$ is the
-  self-weight, so its distribution is the same. With $M$ queries at $y$, whose sources are
-  independent, record $i$ is returned at least once with probability $1-(1-p_i^{(h)}(y))^M$; for
-  probability $\tfrac12$ the median condition needs $1$ query at $h=4$ and $5$ at $h=6$, and the
-  worst $4$ and $29$. An adversary who holds all the labels and chooses the query does better: if
-  $y^i$ is a vertex of the convex hull of the labels, as all $2000$ labels of our CIFAR-10 draw are
-  (Appendix~\ref{app:kernel-protocol}), the query $y^i+\lambda u$ with $\langle u,y^j-y^i\rangle<0$
-  for every $j\ne i$ sends $p_i^{(h)}$ to $1$ as $\lambda\to\infty$, for every $h>0$. In privacy terms,
-  $p_i^{(h)}(y)$ is also the true-positive rate, at zero false-positive rate, of a one-query
-  membership test by an adversary who holds $a_i$ and tests for an exact match, since the exact
-  field never returns a non-member exactly unless it duplicates a member. An
-  $(\varepsilon,\delta)$-differentially private sampler bounds that rate by
-  $e^{\varepsilon}\cdot0+\delta$, so for distinct records the exact field is differentially private
-  only with $\delta\ge\max_ip_i^{(h)}(y)\ge1/N$. The effective
-  number of records $n_{\mathrm{eff}}=1/\sum_i(p_i^{(h)}(y))^2$ summarises the exposure at a query:
-  the most exposed record is returned with probability at least $1/n_{\mathrm{eff}}$, and on
-  CIFAR-10 the mean of $n_{\mathrm{eff}}$ over the $48$ conditions
-  is $2.6$ at $h=4$ and $74.9$ at $h=6$. This is an idealised reference: no result orders the leakage of a trained sampler below it, and trained
-  networks put samples outside the nearest-neighbour ratio test where the exact field puts
-  none (Appendix~\ref{app:kernel-protocol}). Under guidance the support is the same, but the weights have no closed
-  form, and neither ranking transfers to our trained image networks; an external auditor with
-  black-box access cannot use it.
-\item \textbf{A sign rule marks the boundary.} With positive priors, among positive mixtures, fixed
-  combinations of two fields and nonnegative schedules of bounded variation none changes the support
-  without added noise; a signed combination of three or more fields can, and at a two-example tie
-  a combination with constant coefficients does so only when an intermediate field is subtracted.
-  The conjunction is one such combination, and there the blend arises for conditions that conflict
-  at a tie, favouring different examples; a positive prompt with a milder negative prompt that
-  favours the same example is another, and it blends only for a bounded interval of negative scales
-  (Section~\ref{sec:conjunction}). The two-atom conjunction threshold is exponentially
-  small in the confidence $B$ of each condition, and $w>w_c$ exactly when $B>\operatorname{asinh}(1/\sqrt w)$;
-  whether the guidance strengths of a deployed sampler exceed it depends on its $B$, which we do not
-  estimate, and which has no direct analogue for class or text conditioning. Fixed-step explicit
-  samplers are not a reliable mitigation: in our positive control, fixed-step RK4 ends at the blend when the
-  field is coded through logits, a rounding effect, and leaves the attracting tie for the training
-  atoms when it is coded in the blow-up coordinate (Appendix~\ref{app:intervention-protocol}).
-\item \textbf{Whether a blend leaks depends on the criterion.} These remarks concern exact blends of
-  the exact field. We say that a record leaks when the sampler returns it, a copy, or a point from
-  which it can be reconstructed. An exact midpoint is equidistant from its two records, so the ratio
-  criterion of \citet[Section~5.1]{carlini2023extracting}, the $\ell_2$ distance to a record over
-  $0.5$ times the mean distance to the $50$ nearest training images, flags it as a copy of both
-  records or of neither. A pixelwise average of two images may reveal both to a perceptual test or a copy-detection
-  descriptor~\citep{pizzi2022self}, and an exact midpoint $z$ of $a_i$ and $a_j$ gives
-  $a_j=2z-a_i$ to an adversary who holds $a_i$ and knows the pairing. Blends alone can suffice. If
-  the pairs whose midpoints are returned contain an odd cycle $i_1,\dots,i_{2r+1}$, the alternating
-  sum of its midpoints $m_{jk}=(a_j+a_k)/2$ gives a record,
-  $a_{i_1}=\sum_{s=1}^{2r+1}(-1)^{s+1}m_{i_si_{s+1}}$ with $i_{2r+2}=i_1$, so on a triangle
-  $a_i=m_{ij}+m_{ik}-m_{jk}$, and the centroid $c$ and one midpoint give the third vertex,
-  $a_k=3c-2m_{ij}$; along an even cycle the alternating sum vanishes and gives nothing. Duplicated records add their
-  weights to one atom, and a blend of two near-duplicates is a copy of both. At two CIFAR-10
-  near-duplicate pairs, each completed by adding one image to a training draw, the exact composite sends $0.125$ and $0.357$ of
-  its sources to the midpoint at $2w_c$; the midpoint has SSCD cosine above $0.94$ to both images,
-  and the ratio test of Appendix~\ref{app:kernel-protocol} fails it, but at
-  $32\times32$ the descriptor also calls the midpoints of six of our eight distinct pairs copies of
-  both, at cosine at most $0.81$ to the farther image (Appendix~\ref{app:cifar-composition}).
-\item \textbf{The statements concern support at fixed $N$.} The floor in~\eqref{eq:w2floor} is the
-  mean squared distance from the posterior to the nearest training atom, which typically decreases
-  like $N^{-2/d}$~\citep{graf2000quantization}, so atomic support is compatible with a small
-  distance to the posterior at large $N$.
-\end{itemize}
+
+Under the exact field, label noise, label averaging, guidance with $w\in[-1,0)$ and bounded nonnegative guidance
+schedules of bounded variation carry no guarantee against replication: with positive priors they only reweight
+the training examples in the limit $t\uparrow1$.
+\ificlr The share of outputs that copy some training record is one in that limit, and only the endpoint weights,
+which set how often each record is returned, change.\fi{}
+Randomising the conditioning reduces copying in trained text-to-image models~\citep{somepalli2023copying}, and
+withholding guidance early reduces memorisation~\citep{jain2025attraction}. Both report a
+percentile of an SSCD similarity, not the copy share, and both use variance-preserving latent
+diffusion, not the linear interpolant.
+
+The bridge between the two settings is a change of variables
+(Appendix~\ref{apx:comparison}). For $x_t=\alpha_tx_0+\sigma_tz$, the probability-flow ODE in
+$y=x/\alpha_t$ and the noise-to-signal ratio $\varsigma=\sigma_t/\alpha_t$ is the heat-flow ODE
+into which our field also changes. Classifier-free guidance combines noise predictions with
+coefficients $1+w$ and $-w$, which sum to one, so it is the same combination of scores. The bridge
+covers the exact fields of the latent training codes and deterministic integrators of that ODE;
+the atoms are then latent codes of training images, not the images.
+
+The two studies set up their runs differently. \citet{jain2025attraction}
+sample with the multistep DPM-Solver~\citep{lu2022dpm} in $50$ steps, a deterministic integrator.
+\citet{somepalli2023copying} sample in $50$ steps at guidance $7.5$ with the default settings of
+their library and do not name the sampler, so for them what follows holds only if it is
+deterministic. \citet{somepalli2023copying} fine-tune on
+LAION-10k with each image's own caption and prompt with the training captions. Their arm that
+adds Gaussian noise to the text embedding during training is label noise and gives positive
+priors, whereas random caption replacement gives them only at prompts its replacement law can
+produce, which we do not check. \citet{jain2025attraction} sample unconditionally up to a fixed
+time $t_0$ and guide with a fixed weight after it, at LAION training captions and at an
+Imagenette template shared by every image of a class. On $[0,t_0]$ the exact fields are
+Lipschitz, so the flow map to $t_0$ preserves null sets (Appendix~\ref{apx:delayed-guidance}), and from $t_0$ the schedule is one of
+Theorem~\ref{thm:twofields}(c). The same argument covers their opposite guidance before $t_0$, a
+fixed combination of exact fields, but not a transition time that depends on the trajectory.
+
+So with positive priors, or at a prompt that identifies one training image under hard
+conditioning (Theorem~\ref{thm:twofields}(b), whose time-dependent extension in
+Appendix~\ref{apx:pf-cfgatom} starts at any $t_0$), the exact-field result says that a reduction
+of the copy share does not come from the limiting regression target. This covers the
+Gaussian-noise arm, and the runs at LAION training captions if those captions identify one image,
+which we have not checked; for a template shared by several images we prove only local results
+(last column of Table~\ref{tab:interventions}). We do not test where any reported reduction comes
+from. For label averaging and guidance with $w\in[-1,0)$ we know of no such evidence.
+
+Moving the support needs a mechanism such as endpoint noise (Proposition~\ref{prop:tgtnoise}), a smoothed
+bootstrap whose source record $M$ repeated queries recover to Euclidean error of order $\rho\sqrt{d/M}$ (under label noise,
+after the queries are clustered by record). Formal guarantees come from private
+training~\citep{dockhorn2023differentially,dwork2014algorithmic}.
+
+Which record is returned is computable from the labels. Under label noise the record
+and its probability $p_i^{(h)}(y)$ follow from the training labels, $h$ and the query, so anyone
+who holds the labels can rank the records the exact field returns for any label. Labels are
+public when they are released with a model or a dataset, as captions or class names are, and when
+they are part of the record, as in inpainting, where the label is the observed part of an image.
+The adversary of \citet[Section~5.3]{carlini2023extracting} holds the observed half of a
+CIFAR-10 training image, not the image, and asks the sampler to complete it; our CIFAR-10 design
+instantiates it, with $y^i$ the top half of $a_i$. Under the exact field its one-query success
+probability is the self-weight $p_i^{(h)}(y^i)$. We call the probability that a query returns a
+record its exposure at that query (Table~\ref{tab:criteria}); it is not the canary exposure
+of \citet{carlini2019secret}.
+
+Over the $48$ conditions of
+Table~\ref{tab:cifar-kernel} the self-weight has minimum, median and maximum $0.194$, $0.930$ and
+$1.000$ at $h=4$, $0.057$, $0.497$ and $0.998$ at $h=5$, and $0.024$, $0.148$ and $0.934$ at
+$h=6$. At every condition and bandwidth the largest weight $\max_jp_j^{(h)}(y^i)$ is the
+self-weight, so its distribution is the same. With $M$ queries at $y$, whose sources are
+independent, record $i$ is returned at least once with probability $1-(1-p_i^{(h)}(y))^M$; for
+probability $\tfrac12$ the median condition needs $1$ query at $h=4$ and $5$ at $h=6$, and the
+worst $4$ and $29$.
+
+An adversary who holds all the labels and chooses the query does better: if
+$y^i$ is a vertex of the convex hull of the labels, as all $2000$ labels of our CIFAR-10 draw are
+(Appendix~\ref{app:kernel-protocol}), the query $y^i+\lambda u$ with $\langle u,y^j-y^i\rangle<0$
+for every $j\ne i$ sends $p_i^{(h)}$ to $1$ as $\lambda\to\infty$, for every $h>0$. In privacy terms,
+$p_i^{(h)}(y)$ is also the true-positive rate, at zero false-positive rate, of a one-query
+membership test by an adversary who holds $a_i$ and tests for an exact match, since the exact
+field never returns a non-member exactly unless it duplicates a member. An
+$(\varepsilon,\delta)$-differentially private sampler bounds that rate by
+$e^{\varepsilon}\cdot0+\delta$, so for distinct records the exact field is differentially private
+only with $\delta\ge\max_ip_i^{(h)}(y)\ge1/N$. The effective
+number of records $n_{\mathrm{eff}}=1/\sum_i(p_i^{(h)}(y))^2$ summarises the exposure at a query:
+the most exposed record is returned with probability at least $1/n_{\mathrm{eff}}$, and on
+CIFAR-10 the mean of $n_{\mathrm{eff}}$ over the $48$ conditions
+is $2.6$ at $h=4$ and $74.9$ at $h=6$.
+
+This is an idealised reference: no result orders the leakage of a trained sampler below it, and trained
+networks put samples outside the nearest-neighbour ratio test where the exact field puts
+none (Appendix~\ref{app:kernel-protocol}). Under guidance the support is the same, but the weights have no closed
+form, and neither ranking transfers to our trained image networks; an external auditor with
+black-box access cannot use it.
+
+A sign rule marks the boundary. With positive priors, none of positive mixtures, fixed
+combinations of two fields and nonnegative schedules of bounded variation changes the support
+without added noise. A signed combination of three or more fields can, and at a two-example tie
+a combination with constant coefficients does so only when an intermediate field is subtracted.
+The conjunction is one such combination, and there the blend arises for conditions that conflict
+at a tie, favouring different examples. A positive prompt with a milder negative prompt that
+favours the same example is another, and it blends only for a bounded interval of negative scales
+(Section~\ref{sec:conjunction}).
+
+The two-atom conjunction threshold is exponentially
+small in the confidence $B$ of each condition, and $w>w_c$ exactly when $B>\operatorname{asinh}(1/\sqrt w)$.
+Whether the guidance strengths of a deployed sampler exceed it depends on its $B$, which we do not
+estimate, and which has no direct analogue for class or text conditioning. Fixed-step explicit
+samplers are not a reliable mitigation: in our positive control, fixed-step RK4 ends at the blend when the
+field is coded through logits, a rounding effect, and leaves the attracting tie for the training
+atoms when it is coded in the blow-up coordinate (Appendix~\ref{app:intervention-protocol}).
+
+Whether a blend leaks depends on the criterion. These remarks concern exact blends of
+the exact field. We say that a record leaks when the sampler returns it, a copy, or a point from
+which it can be reconstructed. An exact midpoint is equidistant from its two records, so the ratio
+criterion of \citet[Section~5.1]{carlini2023extracting}, the $\ell_2$ distance to a record over
+$0.5$ times the mean distance to the $50$ nearest training images, flags it as a copy of both
+records or of neither. A pixelwise average of two images may reveal both to a perceptual test or a copy-detection
+descriptor~\citep{pizzi2022self}, and an exact midpoint $z$ of $a_i$ and $a_j$ gives
+$a_j=2z-a_i$ to an adversary who holds $a_i$ and knows the pairing.
+
+Blends alone can suffice. If
+the pairs whose midpoints are returned contain an odd cycle $i_1,\dots,i_{2r+1}$, the alternating
+sum of its midpoints $m_{jk}=(a_j+a_k)/2$ gives a record,
+$a_{i_1}=\sum_{s=1}^{2r+1}(-1)^{s+1}m_{i_si_{s+1}}$ with $i_{2r+2}=i_1$, so on a triangle
+$a_i=m_{ij}+m_{ik}-m_{jk}$, and the centroid $c$ and one midpoint give the third vertex,
+$a_k=3c-2m_{ij}$; along an even cycle the alternating sum vanishes and gives nothing. Duplicated records add their
+weights to one atom, and a blend of two near-duplicates is a copy of both. At two CIFAR-10
+near-duplicate pairs, each completed by adding one image to a training draw, the exact composite sends $0.125$ and $0.357$ of
+its sources to the midpoint at $2w_c$; the midpoint has SSCD cosine above $0.94$ to both images,
+and the ratio test of Appendix~\ref{app:kernel-protocol} fails it, but at
+$32\times32$ the descriptor also calls the midpoints of six of our eight distinct pairs copies of
+both, at cosine at most $0.81$ to the farther image (Appendix~\ref{app:cifar-composition}).
+
+The statements concern support at fixed $N$. The floor in~\eqref{eq:w2floor} is the
+mean squared distance from the posterior to the nearest training atom, which typically decreases
+like $N^{-2/d}$~\citep{graf2000quantization}, so atomic support is compatible with a small
+distance to the posterior at large $N$.
 }%
 
 \ificlr\else
