@@ -10,7 +10,10 @@ reads the label numbers that submit/build.py keeps in submit/aux/<target>.aux an
     only in the ICML and ICLR layouts;
   * writes the extended-version numbers of the results that are proved only there (the per-source
     trapping test, the post-handoff envelope, the retention rule and the lemmas behind them) into
-    main_conf.tex between the BEGIN-SUPPNUMBERS / END-SUPPNUMBERS markers.
+    main_conf.tex between the BEGIN-SUPPNUMBERS / END-SUPPNUMBERS markers;
+  * writes the extended-version number of every label that main_conf.tex cites through \\extref (the
+    items cut from the conference appendix, printed there as Table S9, Appendix SF.2, ...) into
+    main_conf.tex between the BEGIN-SNUMBERS / END-SNUMBERS markers, as \\snumdef lines.
 
 A label on a paragraph inside an appendix (not on a sectioning command) takes the number of the
 appendix around it. When such a label is cited in the submission and lands in a different appendix
@@ -178,6 +181,27 @@ def render_suppnumbers(ext_by_layout):
     ])
 
 
+EXTREF = re.compile(r"\\extref\{([^}]+)\}")
+
+
+def snum_lines(ext, conf_text):
+    """The \\snumdef lines: the extended-version number of every label cited through \\extref."""
+    keys = sorted(set(EXTREF.findall(COMMENT.sub(r"\1", conf_text))))
+    lost = [k for k in keys if k not in ext]
+    if lost:
+        sys.exit(f"labels cited through \\extref but missing from the extended version: {lost}")
+    return [f"\\snumdef{{{k}}}{{{ext[k][0]}}}" for k in keys]
+
+
+def render_snumbers(ext, conf_text):
+    return "\n".join([
+        "% BEGIN-SNUMBERS: extended-version numbers of the items cut from this version (\\extref);",
+        "% written by scripts/checks/make_concordance_A.py from submit/aux, do not edit by hand.",
+        *snum_lines(ext, conf_text),
+        "% END-SNUMBERS",
+    ])
+
+
 def check_packages(layout, conf_pkg, ext_pkg):
     """Compare the packaged sources of one layout (texts of submit/<target>/main.tex) with the label
     numbers of the same builds (submit/aux). Returns the problems found; empty when the \\SUPP*
@@ -186,6 +210,9 @@ def check_packages(layout, conf_pkg, ext_pkg):
     rows, paras, ext = concordance(layout, conf_pkg)
     conf_t, ext_t = PAIRS[layout]
     problems = []
+    if layout == "icml" and any(line not in conf_pkg for line in snum_lines(ext, conf_pkg)):
+        problems.append(f"{conf_t} prints extended-version numbers (S...) that differ from {ext_t}; "
+                        "run scripts/checks/make_concordance_A.py and rebuild")
     if suppnumbers_line(ext, layout) not in conf_pkg:
         problems.append(f"{conf_t} cites extended-version numbers ({chr(92)}SUPP*) that differ from {ext_t}; "
                         "run scripts/checks/make_concordance_A.py and rebuild")
@@ -221,6 +248,8 @@ def main():
     ext_new = splice(ext_old, "% BEGIN-CONCORDANCE", "% END-CONCORDANCE", render_concordance(rows, paras), EXT)
     conf_new = splice(conf_old, "% BEGIN-SUPPNUMBERS", "% END-SUPPNUMBERS",
                       render_suppnumbers(exts), CONF)
+    conf_new = splice(conf_new, "% BEGIN-SNUMBERS", "% END-SNUMBERS",
+                      render_snumbers(exts["icml"], conf_new), CONF)
     stale = [p.name for p, a, b in ((EXT, ext_old, ext_new), (CONF, conf_old, conf_new)) if a != b]
     for layout in PAIRS:
         print(f"{layout}: {len(rows[layout])} shifted labels")

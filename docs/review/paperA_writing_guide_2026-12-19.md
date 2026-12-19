@@ -212,3 +212,38 @@ Kiểm tra:
 
 **Giới hạn:** em chỉ đồng bộ những chỗ mà hai đợt sửa đã chạm tới. Phần văn bản chỉ có ở bản mở rộng
 chưa được rà lại theo panel hay writing guide.
+
+## 8. Rút gọn phụ lục bản hội nghị (2026-12-19)
+
+**Lý do.** Em so với 16 bài lý thuyết diffusion/flow matching ở ICML/NeurIPS (bản arXiv). Các bài đó dài
+14–79 trang, trung vị khoảng 40 trang và 19 nghìn từ. Bản hội nghị của A dài 94 trang, khoảng 77 nghìn từ,
+trong khi bản mở rộng 97 trang đã được nộp kèm làm supplement.
+
+**Đã cắt khỏi `main_conf.tex`** (bản mở rộng `main.tex` vẫn giữ đủ):
+- A.1: hình tổng quan và danh sách "What this means in practice".
+- A.2: related work đầy đủ.
+- A.4: bản đầy đủ của §7.
+- F: toàn bộ giao thức số liệu, bảng thí nghiệm, certified sink test và bound sau handoff.
+
+**Giữ nguyên:** A.3 (phát biểu của Fact A.1, Theorem A.2, Theorem 5.1, 5.2, Table 6 và các ví dụ của §5) và
+B–E (chứng minh của mọi kết quả phát biểu trong thân bài).
+
+**Tham chiếu tới phần đã cắt:**
+- In bằng số của bản mở rộng kèm tiền tố S, ví dụ Table S9, Appendix SF.2.
+- Macro `\extref{label}` lấy số từ khối `BEGIN-SNUMBERS`. Khối này do `scripts/checks/make_concordance_A.py`
+  sinh từ `submit/aux/A_icml.aux`. `--check` và kiểm tra gói `supp_A` sẽ báo lỗi khi số lệch.
+- Có 31 label đổi sang `\extref`.
+- Quy ước S được giải thích ở chú thích Hình 1 (lần dùng đầu tiên) và trong "Organization of the
+  appendix". Em đã thử đặt lời giải thích ở footnote và ở dòng Contributions, nhưng cả hai đều đẩy
+  3 dòng sang trang 9.
+
+**Kết quả:**
+- `A_icml_conf` còn 67 trang (trước là 94). References giảm từ khoảng 100 xuống 57 mục, vì các trích dẫn
+  chỉ có trong A.2 và F đã biến mất.
+- Thân bài vẫn kết thúc ở trang 8, không có `??`.
+- Số hiệu thân bài không đổi. Trong phụ lục, A.3 thành A.1 và ba hình/bảng của phụ lục lùi số (Figure 4→3,
+  5→4, Table 8→7); bảng concordance in trong bản mở rộng đã được cập nhật.
+- Kiểm tra trước khi đóng gói `supp_A` (build hiện hành và concordance) đạt.
+
+**Cần tác giả xem:** bằng chứng số của §7 (Table S9, S20, S21…) và certified sink test (được Limitations
+trích) giờ chỉ nằm trong bản mở rộng.
