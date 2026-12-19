@@ -65,7 +65,7 @@ model **already** tracks the population optimum `Cov_h` closely (ratio ≈ 1.00)
 
 ## Setup verified first (guarding against "right for the wrong reason")
 
-`scripts/sanity_checks.py`, all PASS:
+`scripts/sanity_checks.py` (removed in commit `670cbae`; `git show 670cbae^:scripts/sanity_checks.py` recovers it), all PASS:
 1. The analytic posterior satisfies the **normal equations** (residual `1.8e-15`) and
    matches a Monte Carlo posterior.
 2. Integrating the **exact closed-form field (★)** sends every `x₀ → x⁽ⁱ⁾` (error ~ε, as
@@ -558,7 +558,7 @@ computed exactly from `A`). This is over-smoothing, not noise.
 ### Control — noise on the interpolant (Prop 17c: *predicted* NOT to restore)
 
 Interpolant noise `x_t += σ√(t(1−t))·Z` (with the target corrected to
-`x₁−x₀+γ̇(t)Z`, eq. C.2; see `scripts/verify_prop17.py`, 4/4 closed-form checks pass):
+`x₁−x₀+γ̇(t)Z`, eq. C.2; see `scripts/verify_prop17.py`, removed in commit `670cbae` (`git show 670cbae^:scripts/verify_prop17.py`), 4/4 closed-form checks pass):
 
 | interp σ | 0.1 | 0.3 |
 |----------|-----|-----|
@@ -885,7 +885,7 @@ config's `device: auto` picks CUDA, with no change to the training code).
 - `python scripts/checks/test_kernel_theory.py`: unit tests for the kernel module + reproduces the §0 reference table (<0.05%).
 - `python scripts/theory/analyze_p7_kernel.py` → `_theory/raw/p7_kernel{,_summary}.csv`: `ratio_to_kernel`.
 - `python scripts/checks/verify_kernel_theory.py` → `_theory/raw/kernel_verification.csv` + figure: (†)/(‡).
-- `python scripts/verify_prop17.py`: closed-form checks of Prop 17/Cor 18 (interpolant noise).
+- `scripts/verify_prop17.py`: closed-form checks of Prop 17/Cor 18 (interpolant noise). Removed in commit `670cbae`; run it from `git show 670cbae^:scripts/verify_prop17.py`.
 
 > **Reproducibility note:** the three theory-check scripts above reload **model
 > checkpoints** (`checkpoints/ckpt_*.pt`), not only `metrics.csv`. `.gitignore` lists

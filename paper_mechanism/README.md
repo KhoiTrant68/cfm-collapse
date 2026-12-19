@@ -4,7 +4,7 @@
 `paper_split_plan_2026-11-21.md` (removed, in git history), assembled on 2026-11-21 from
 the pre-split `paper/main.tex` (removed on 2026-11-23; it is in the git history). This file is edited on its own.
 
-Draft title: *Trained Samplers Choose Early and Land Late*.
+Title: *Copying or Just Converging? A Held-Out Test for Memorisation in Diffusion Samplers* (retitled on 2026-12-03; the earlier draft title was *Trained Samplers Choose Early and Land Late*).
 
 The NeurIPS 2027 style file is not out yet, so the draft is built on the same TMLR setup as
 `paper_theory/` (anonymous by default; the ICLR `\moveblock`/`\placeblock` machinery is dropped).
