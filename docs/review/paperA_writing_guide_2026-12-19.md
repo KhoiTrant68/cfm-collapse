@@ -180,3 +180,35 @@ concordance vẫn đạt.
 
 Build lại: thân bài vẫn kết thúc ở trang 8 (cột phải còn khoảng 3 dòng), không có `??`, số hiệu label giữ
 nguyên, concordance đạt.
+
+## 7. Đồng bộ bản mở rộng `main.tex` (2026-12-19)
+
+Khi kiểm tra, em thấy `main.tex` (target `A_icml`, nộp kèm dưới tên `extended_version.pdf`) không chỉ
+thiếu các sửa của writing guide. Nó còn thiếu cả bốn commit sửa của panel ICML 12-18 (`2825854`,
+`7c5a681`, `e4bebfd`, `7610984`), vì các đợt đó chỉ sửa `main_conf.tex`. Ví dụ, Conclusion của bản mở
+rộng vẫn còn câu sai "none for three or more fields".
+
+Em đã áp toàn bộ diff của `main_conf.tex` từ 9a75c86 đến hiện tại (31 hunk) lên `main.tex`:
+- 22 hunk khớp đúng ngữ cảnh, không cần fuzz.
+- 9 hunk lệch vì bản mở rộng diễn đạt khác. Em sửa tay từng hunk, giữ lời văn dài hơn của bản mở rộng ở
+  những chỗ đó:
+  - Intro đoạn 2: giữ nhánh `\ificml…\else` cũ.
+  - "What the answer changes": giữ câu spectral đầy đủ, chuyển vế hard conditioning xuống cuối đoạn,
+    kèm Theorems B.5, B.7 và Table 1.
+  - Câu Liu & Zuazua: thêm vế "for guidance between nested supports…" vào cả hai nhánh.
+  - Câu (S2): đổi thành "Θ ≥ c > 0 … measure at least δ > 0".
+  - Đoạn spectral scope: áp câu R7.
+  - Tách đoạn Limitations.
+  - Conclusion: giữ vế "not a trained sampler" của bản mở rộng, thêm vế "whether trained compositional
+    samplers reach the blends is open".
+  - Thêm mục lục phụ lục, đặt trước khối concordance tự sinh.
+  - Chứng minh Cor. 5.6(a), trường hợp w<0 (R10).
+
+Kiểm tra:
+- `A_icml` build ra 97 trang (thêm 1 trang mục lục). Conclusion vẫn ở trang 9 như bản đã commit.
+- Không có `??`, số hiệu mọi label giữ nguyên, concordance đạt.
+- "e.g.\ ", "neighborhood", "standard CFM network" và "none for three or more" không còn trong `main.tex`.
+- MLP được định nghĩa ở lần dùng đầu tiên.
+
+**Giới hạn:** em chỉ đồng bộ những chỗ mà hai đợt sửa đã chạm tới. Phần văn bản chỉ có ở bản mở rộng
+chưa được rà lại theo panel hay writing guide.
