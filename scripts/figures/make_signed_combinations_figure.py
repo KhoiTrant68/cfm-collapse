@@ -59,7 +59,7 @@ GREY = "#555555"
 REF = {"thm:endpoint": "4.2", "thm:posmix": "5.1", "thm:twofields": "5.3", "thm:composition": "5.4",
        "prop:twoatom": "5.6"}
 if LAYOUT == "iclr":
-    REF = {"thm:endpoint": "4.2", "thm:posmix": "5.1", "thm:twofields": "5.2", "thm:composition": "5.3",
+    REF = {"thm:endpoint": "A.2", "thm:posmix": "5.1", "thm:twofields": "5.2", "thm:composition": "5.3",
            "prop:twoatom": "5.5"}
 
 
@@ -90,7 +90,7 @@ def rows(basins: dict) -> list[dict]:
              cite=f"Thm {R('thm:posmix')}(d)"),
         dict(name=r"Negative guidance, $w\in[-1,0)$", bars=[(2.0, 0.5), (0.0, 0.5)], p=None,
              cite=f"Thm {R('thm:posmix')}(e)"),
-        dict(group="two fields, any signs", name=r"Guidance, $w\geq0$, fixed or scheduled",
+        dict(group="two fields, any signs", name=r"Guidance, $w\geq0$, fixed or BV schedule",
              bars=[(2.0, 3.0), (0.0, -2.0)], p=None,
              cite=f"Thm {R('thm:twofields')}(a), (c)"),
     ]
