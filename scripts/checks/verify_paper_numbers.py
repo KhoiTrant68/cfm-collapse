@@ -29,6 +29,18 @@ import pandas as pd
 tex = "\n".join(pathlib.Path(p).read_text(encoding="utf-8")
                 for p in (os.environ.get("PAPER_A_TEX", "paper_theory/main.tex"),
                           "paper_mechanism/main.tex"))
+# The conference version cuts Appendices A.1, A.2, A.4 and F, which the extended version keeps and
+# the conference text cites with the S prefix. In the conference run, text that is missing from
+# main_conf.tex but sits in one of those cut parts of main.tex is checked there and tagged [ext].
+CONF = "main_conf" in os.environ.get("PAPER_A_TEX", "")
+_ext_only = ""
+if CONF:
+    _m = pathlib.Path("paper_theory/main.tex").read_text(encoding="utf-8")
+    for _a, _b in ((r"\label{app:moved}", r"\label{app:moved-theory}"),
+                   (r"\label{app:moved-experiments}", r"\label{app:proofs}"),
+                   (r"\label{app:expdetails}", r"\end{document}")):
+        _ext_only += _m[_m.index(_a):_m.index(_b)] + "\n"
+ext = 0
 reev = {f"{float(r['h']):.0f}": r
         for r in json.loads(pathlib.Path("results/exp3/_cifar_ddpm/reeval.json")
                             .read_text(encoding="utf-8"))}
@@ -46,10 +58,21 @@ def check(label, claimed, actual, tol=5e-3):
 
 
 def in_tex(s):
-    global ok, fail
+    global ok, fail, ext
     good = s in tex
-    print(f"  {'OK ' if good else 'BAD'} present in main.tex: {s[:60]!r}")
+    tag = ""
+    if not good and s in _ext_only:
+        good, tag, ext = True, " [ext]", ext + 1
+    print(f"  {'OK ' if good else 'BAD'} present in main.tex: {s[:60]!r}{tag}")
     ok, fail = ok + good, fail + (not good)
+
+
+def _src(anchor, src):
+    """src if it holds anchor; in the conference run, else the cut parts of the extended version."""
+    if anchor in src or not CONF or anchor not in _ext_only:
+        return src
+    print(f"  [ext] {anchor!r} is only in the extended version; read from there")
+    return _ext_only
 
 
 print("CIFAR/DDPM, per bandwidth")
@@ -737,8 +760,9 @@ for _v in ("cfm_v", "cfm_v_tis", "cfm_v_sep", "cfm_x_s", "distill_x_s"):
 
 # Table rows: every cell of tab:learned-composition against the recomputation. The label sits
 # above the \lctable definition, so the rows are read from the definition to its first use.
-_lc0 = tex.index(r"\newcommand{\lctable}")
-_tab = tex[_lc0:tex.index(r"{\lctable}", _lc0 + len(r"\newcommand{\lctable}"))]
+_lcs = _src(r"\newcommand{\lctable}", tex)
+_lc0 = _lcs.index(r"\newcommand{\lctable}")
+_tab = _lcs[_lc0:_lcs.index(r"{\lctable}", _lc0 + len(r"\newcommand{\lctable}"))]
 _names = {"exact": "exact", "velocity CFM": "cfm_v", r"\quad log-uniform $1-t$": "cfm_v_tis",
           r"\quad separate unconditional": "cfm_v_sep", "data, rescaled input": "cfm_x_s",
           "distillation (control)": "distill_x_s", r"\quad rescaled input": "cfm_v_s",
@@ -949,7 +973,7 @@ for _s in (r"with values in $(-1,0)$ arbitrarily close to $t=1$ without", r"only
            r"which we separate", r"cosine above $0.5$ to a pair average and higher than to"):
     in_tex(_s)
 for _s in (r"doubling the networks' step moves", r"of its samples fails the ratio test at $\eps=10^{-4}$ for any of the six networks",
-           r"samples have the same nearest training image at both steps", r"fractions $0.169$ and $0.270$" if "main_conf" in os.environ.get("PAPER_A_TEX", "") else r"a fraction $0.169$ against $0.168$"):
+           r"samples have the same nearest training image at both steps", r"a fraction $0.169$ against $0.168$"):
     in_tex(_s)
 # --- Panel 2026-12-10, S22/S23: non-member controls (scripts/experiments/nonmember_controls.py) ---
 _nm = json.loads(pathlib.Path("results/nonmember_controls_20261210/summary.json").read_text())
@@ -1633,6 +1657,7 @@ _R9 = pathlib.Path("results/paperA_rev_20261209")
 
 def _table_rows(label, src=_texA):
     """Body rows (cells split on &) of the table whose \\label is `label`."""
+    src = _src(rf"\label{{{label}}}", src)
     i = src.index(rf"\label{{{label}}}")
     body = src[src.index(r"\midrule", i) + len(r"\midrule"):src.index(r"\bottomrule", i)]
     return [[c.strip() for c in ln.strip().rstrip("\\").split("&")] for ln in body.splitlines()
@@ -1733,7 +1758,7 @@ check("follow: exact triangle 2w_c same sources", 283, _psd[("triangle, B=2: cen
 check("follow: triangle overshoot 112/2048 printed as 0.055", 0.055, round(112 / 2048, 3), 0)
 for _s in (r"data predictors end within $0.029$ of the exact",
            r"on the triangle except one seed at $5w_c$ ($0.055$",
-           (r"over), but not at $B=3$ (Table~\ref{tab:learned-perseed})" if "main_conf" in os.environ.get("PAPER_A_TEX", "")
+           (r"over), but not at $B=3$ (Table~\extref{tab:learned-perseed})" if "main_conf" in os.environ.get("PAPER_A_TEX", "")
             else r"at $B=3$ seed~$0$ leaves the midpoint empty up to $5w_c$ and seeds~$1$ and~$4$ just above $w_c$"),
            r"leaves the midpoint empty up to $5w_c$",
            r"put $0.048$ of their sources at the midpoint at $w=0$",
@@ -1752,8 +1777,9 @@ for _s in (r"data predictors end within $0.029$ of the exact",
 _lcrows = {"exact": "exact", "velocity": "velocity CFM", "velocity, oracle": r"\quad rescaled input",
            "data": "data, plain input", "data, oracle": "data, rescaled input"}
 _full, _cfg = {}, None
-_lc0 = tex.index(r"\newcommand{\lctable}")
-_lctab = tex[_lc0:tex.index(r"{\lctable}", _lc0 + len(r"\newcommand{\lctable}"))]
+_lcs = _src(r"\newcommand{\lctable}", tex)
+_lc0 = _lcs.index(r"\newcommand{\lctable}")
+_lctab = _lcs[_lc0:_lcs.index(r"{\lctable}", _lc0 + len(r"\newcommand{\lctable}"))]
 for _line in _lctab.splitlines():
     _cells = [c.strip() for c in _line.rstrip("\\").split("&")]
     if len(_cells) != 8:
@@ -2064,5 +2090,6 @@ for _s in (r"$\delta=1.273$ flags $1\%$ of them and $\delta=0.899$ flags", r"cri
            r"report $1280$ extracted images, $2.5\%$ of CIFAR-10, among", r"\label{tab:criteria}",
            r"not the canary exposure of" + "\n" + r"\citet{carlini2019secret}"):
     in_tex(_s)
-print(f"\n{ok} checks passed, {fail} failed")
+print(f"\n{ok} checks passed, {fail} failed"
+      + (f" ({ext} text checks read from the extended version's cut appendices)" if ext else ""))
 raise SystemExit(1 if fail else 0)
