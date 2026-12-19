@@ -133,3 +133,50 @@ số hiệu mọi label giữ nguyên. Kiểm tra concordance vẫn đạt, `A_i
    bỏ "Proceedings of the" ở mục CVPR. Mục `@article` giữ nguyên volume/pages.
 6. **Chính tả:** "neighborhood" đổi thành "neighbourhood".
 7. **Mục lục phụ lục:** thêm gói `titletoc`, mục lục nằm cuối phần "Organization of the appendix".
+
+## 6. Trạng thái sau khi làm mục 3 (2026-12-19)
+
+Đã sửa trong `paper_theory/main_conf.tex`, chỉ ở nhánh `\ificlr` (bản ICML), chưa commit. `A_icml_conf`
+build ra 94 trang, thân bài kết thúc ở trang 8 và cột phải trang 8 còn trống khoảng 5 dòng (trước đó gần
+như không còn chỗ). Không có `??`, số hiệu của mọi label giữ nguyên so với trước đợt writing-guide,
+concordance vẫn đạt.
+
+8. **Đoạn dài.** Đã tách năm đoạn:
+   - Intro đoạn 1: tách thành bối cảnh và câu hỏi nghiên cứu, đoạn sau bắt đầu từ "We ask a question about
+     the regression target…".
+   - Intro đoạn 2: tách thành ba đoạn: (i) kết quả theo số trường và dấu; (ii) nguồn của prior dương và phạm
+     vi áp dụng ("Such priors arise…"); (iii) Table 1 và hard conditioning ("Table 1 sets…").
+   - "What the answer changes": tách tại "For guidance and composition…".
+   - "The exact field minimises (2)…": tách tại "Under hard conditioning…".
+   - Limitations: tách phần phạm vi lý thuyết và phần numerics ("Outside one dimension…").
+
+   Không tách hộp "Notation and template" (nó là hộp định nghĩa, đã chia S1/S2), đoạn "The rescaled
+   position ξ" (đoạn thiết lập ký hiệu chạy liền vào phương trình) và các mục Contributions (là mục liệt
+   kê, không phải đoạn văn).
+9. **Chi tiết kỹ thuật trong Intro.**
+   - Ở Intro đoạn 1, câu "Little of it transfers…" chỉ còn một câu, trỏ tới Proposition D.1 và §6–§7. Phần
+     chi tiết đã bỏ khỏi Intro gồm "integrable Lipschitz bounds", "attracting fixed points" và "input
+     centred at a tie… not in every seed". Phần này đã có sẵn ở §6 (Proposition D.1 và đoạn kế tiếp) và §7
+     ("Learned fields"), nên không mất nội dung.
+   - Ở "What the answer changes", vế "under hard conditioning the operative results are Theorems B.5 and
+     B.7…" lặp lại Intro đoạn 2. Em đã thay vế đó bằng "under hard conditioning the conjunction blends at
+     every w≥0, locally for shared labels (Table 1)", vẫn giữ giới hạn "locally for shared labels".
+     "(Table 9)" vẫn được giữ.
+10. **Related work: giữ ở §2, không chuyển.** Nếu chuyển §2 xuống trước Conclusion thì §3–§9 đều đổi số.
+    Như vậy bảng concordance với bản mở rộng (`A_icml`) và mọi tham chiếu "Section N" trong phụ lục
+    cũng phải đổi theo. Ngoài ra, phần so sánh với Liu & Zuazua cần đến sớm. Nếu anh/chị vẫn muốn
+    chuyển, em sẽ làm riêng một đợt.
+11. **Viết tắt: không đổi.** Trong phần văn bản ICML, dạng viết tắt (Thm./Prop./Cor./Sec./App.) chỉ xuất hiện
+    trong các bảng và trong danh sách Contributions. Trong Contributions, mọi tham chiếu nằm trong ngoặc
+    đơn đều viết tắt, nên bài đã theo một quy ước nhất quán: chỉ viết tắt trong bảng và trong
+    Contributions. "Sec." và "App." ít xuất hiện chỉ vì Contributions ít khi tham chiếu tới section hay
+    appendix. Nếu viết đầy đủ các tham chiếu trong Contributions thì tốn khoảng 1–2 dòng.
+
+**Hai mục còn để ngỏ từ mục 5 (đã làm theo duyệt của tác giả):**
+- MLP được định nghĩa ở lần dùng đầu tiên trong thân bài (§6, sau Proposition D.1): "A velocity multilayer
+  perceptron (MLP) with Lipschitz activations…".
+- Câu cuối Conclusion giờ là "It all concerns the deterministic exact flow, not a network; whether trained
+  compositional samplers reach the blends is open."
+
+Build lại: thân bài vẫn kết thúc ở trang 8 (cột phải còn khoảng 3 dòng), không có `??`, số hiệu label giữ
+nguyên, concordance đạt.
