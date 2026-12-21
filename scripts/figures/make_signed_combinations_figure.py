@@ -48,10 +48,12 @@ from scripts.figures.figstyle_paperA import (BLEND_RAMP, COLORS, FULL_W, INK, OI
 ROOT = Path("results/theory_signed_combinations_20261121")
 PROB = Path("results/theory_signed_probability_20261121")
 COMP = Path("results/theory_composition_20261019/summary.json")
-# The ICLR layout numbers Section 5 differently (one result of the TMLR text moves to the appendix), so
-# it gets its own copy: LAYOUT=iclr writes fig_signed_combinations_iclr.pdf with the ICLR numbers.
+# The ICLR and ICML layouts number the results differently (one result of the TMLR text moves to the
+# appendix, and ICML puts the theory in Section 4), so each gets its own copy: LAYOUT=iclr writes
+# fig_signed_combinations_iclr.pdf and LAYOUT=icml fig_signed_combinations_icml.pdf with their numbers.
 LAYOUT = os.environ.get("LAYOUT", "tmlr")
-OUT = Path("paper_theory/figures/fig_signed_combinations" + ("_iclr" if LAYOUT == "iclr" else "") + ".pdf")
+OUT = Path("paper_theory/figures/fig_signed_combinations"
+           + {"iclr": "_iclr", "icml": "_icml"}.get(LAYOUT, "") + ".pdf")
 WIDTH = FULL_W                    # printed at the full text width (\textwidth)
 BLEND = OI["vermillion"]
 GREY = "#555555"
@@ -61,6 +63,9 @@ REF = {"thm:endpoint": "4.2", "thm:posmix": "5.1", "thm:twofields": "5.3", "thm:
 if LAYOUT == "iclr":
     REF = {"thm:endpoint": "A.2", "thm:posmix": "5.1", "thm:twofields": "5.2", "thm:composition": "5.3",
            "prop:twoatom": "5.5"}
+elif LAYOUT == "icml":
+    REF = {"thm:endpoint": "A.2", "thm:posmix": "4.1", "thm:twofields": "4.2", "thm:composition": "4.3",
+           "prop:twoatom": "4.5"}
 
 
 def check_refs() -> None:

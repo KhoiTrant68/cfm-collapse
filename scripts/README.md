@@ -39,6 +39,7 @@ tight bounding box, so they print at the size they are drawn.
 |---|---|---|
 | A | `fig_unrolled_exact.pdf` | `make_theory_hero_figure.py` |
 | A | `fig_composition.pdf` | `make_composition_figure.py` |
+| A | `fig_composition_cifar.pdf` (ICML layout, with the CIFAR-10 panel) | `make_composition_figure.py` |
 | A | `fig_signed_combinations.pdf` | `make_signed_combinations_figure.py` |
 | A | `fig_learned_composition.pdf` | `make_learned_composition_figure.py` |
 | A | `fig_kernel_tracking.pdf` | `make_theory_kernel_tracking_figure.py` |

@@ -1,0 +1,92 @@
+### Acronym check (advisory; no reply needed)
+Coverage: body (partial)
+Not in this input: English abstract, Chinese abstract.
+Not checked:
+- Body, line 9254: MLP (the initials before its parentheses do not spell it)
+
+| Scope | Line | Rule | Acronym | Uses |
+|---|---|---|---|---|
+| Body | 69 | Not defined | CIFAR | 16 |
+| Body | 126 | Not defined | SF | 21 |
+| Body | 333 | Not defined | AND | 4 |
+| Body | 338 | Not defined | SA | 3 |
+| Body | 401 | Not defined | PN | 36 |
+| Body | 463 | Not defined | ATOMS | 3 |
+| Body | 463 | Not defined | FIELD | 1 |
+| Body | 463 | Not defined | KEEP | 2 |
+| Body | 463 | Not defined | THE | 4 |
+| Body | 501 | Not defined | ANY | 2 |
+| Body | 501 | Not defined | FIELDS | 1 |
+| Body | 501 | Not defined | TWO | 2 |
+| Body | 524 | Not defined | CAN | 1 |
+| Body | 524 | Not defined | LEAVE | 1 |
+| Body | 594 | Not defined | IN | 1 |
+| Body | 613 | Not defined | DL | 2 |
+| Body | 618 | Not defined | PL | 70 |
+| Body | 1144 | Not defined | AI | 2 |
+| Body | 1217 | Not defined | RK4 | 1 |
+| Body | 1246 | Not defined | ETH | 1 |
+| Body | 1293 | Defined again | ICML | 7 |
+| Body | 1299 | Not defined | USENIX | 1 |
+| Body | 1301 | Defined again | ICLR | 8 |
+| Body | 1313 | Not defined | MCMC | 1 |
+| Body | 1313 | Defined again | ICML | 7 |
+| Body | 1329 | Not defined | NJ | 1 |
+| Body | 1342 | Not defined | CVF | 2 |
+| Body | 1342 | Not defined | IEEE | 2 |
+| Body | 1352 | Defined again | ICLR | 8 |
+| Body | 1354 | Defined again | ICML | 7 |
+| Body | 1375 | Defined again | ICLR | 8 |
+| Body | 1388 | Defined again | ICLR | 8 |
+| Body | 1389 | Not defined | PDE | 1 |
+| Body | 1402 | Defined again | ECCV | 2 |
+| Body | 1405 | Defined again | ICLR | 8 |
+| Body | 1410 | Defined again | ICML | 7 |
+| Body | 1423 | Not defined | CADS | 1 |
+| Body | 1425 | Defined again | ICLR | 8 |
+| Body | 1431 | Defined again | ICLR | 8 |
+| Body | 1440 | Defined again | CVPR | 2 |
+| Body | 1445 | Not defined | ODE | 11 |
+| Body | 1445 | Defined again | ICML | 7 |
+| Body | 1767 | Not defined | GPU | 2 |
+| Body | 1768 | Not defined | CUDA | 3 |
+| Body | 1768 | Not defined | NVIDIA | 1 |
+| Body | 1770 | Not defined | CPU | 2 |
+| Body | 2294 | Not defined | BV | 1 |
+| Body | 2436 | Not defined | DTi | 2 |
+| Body | 2895 | Not defined | EhU | 1 |
+| Body | 3925 | Not defined | HT | 3 |
+| Body | 3925 | Not defined | ZT | 5 |
+| Body | 4029 | Not defined | CFM | 1 |
+| Body | 4138 | Not defined | FM | 1 |
+| Body | 4181 | Not defined | SDE | 1 |
+| Body | 4264 | Not defined | DKL | 7 |
+| Body | 4558 | Not defined | RLet | 1 |
+| Body | 4676 | Not defined | BL | 1 |
+| Body | 4876 | Not defined | KL | 2 |
+| Body | 4996 | Not defined | CovQ | 1 |
+| Body | 5452 | Not defined | XR | 1 |
+| Body | 7046 | Not defined | LSODA | 2 |
+| Body | 7069 | Not defined | tPL | 1 |
+| Body | 7364 | Not defined | DA | 9 |
+| Body | 7375 | Not defined | rDA | 1 |
+| Body | 7625 | Not defined | CN | 10 |
+| Body | 7865 | Not defined | DQ | 1 |
+| Body | 7881 | Not defined | kDQ | 2 |
+| Body | 7889 | Not defined | CK | 5 |
+| Body | 7909 | Not defined | kDEk | 1 |
+| Body | 7909 | Not defined | kDRk | 1 |
+| Body | 8061 | Not defined | BR0 | 5 |
+| Body | 8173 | Not defined | wIL | 1 |
+| Body | 8215 | Not defined | IL | 8 |
+| Body | 8360 | Not defined | PK | 1 |
+| Body | 8366 | Not defined | RK | 1 |
+| Body | 8900 | Not defined | CS | 7 |
+| Body | 8905 | Not defined | PCS | 1 |
+| Body | 8908 | Not defined | CO | 2 |
+| Body | 8913 | Not defined | kCO | 1 |
+| Body | 8913 | Not defined | kCS | 1 |
+| Body | 8918 | Not defined | DF | 7 |
+| Body | 8918 | Not defined | NF | 8 |
+| Body | 8922 | Not defined | DF2 | 1 |
+| Body | 9308 | Not defined | LR | 2 |

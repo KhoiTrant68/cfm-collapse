@@ -20,6 +20,11 @@
     3e-4 to 0.3) and results/theory_composition_20261019/summary.json (w/w_c = 2, 10 and w = 1, 3),
     for B = 1, 2, 3. The dashed line y = x is the law; the dotted lines are P_0 = 1. Below the
     threshold P_0 = 0 (Theorem thm:composition(b)).
+(c) ICML layout only (fig_composition_cifar.pdf, drawn at the 6.75 in ICML text width): four of the
+    eight CIFAR-10 pairs of Appendix app:cifar-composition, the pairs with the lowest, the two middle
+    (ranks 4 and 5) and the highest midpoint fraction at 10 w_c, each with its pixelwise midpoint
+    (framed) and the fractions at 2 w_c and 10 w_c, read from results/cifar_composition_replay/
+    (summary.json, selected_images.npz; the source of Figure fig:cifar-composition).
 
 Nothing is computed here except closed forms; the plotted values are printed.
 """
@@ -38,6 +43,9 @@ from figstyle_paperA import (B_RAMP, COLORS, FULL_W, INK, LW, OI, assert_inside_
 SUMMARY = Path("results/theory_composition_20261019/summary.json")
 SCALING = Path("results/composition_threshold_scaling_20261107/summary.json")
 OUT = Path("paper_theory/figures/fig_composition.pdf")
+OUT_CIFAR = Path("paper_theory/figures/fig_composition_cifar.pdf")
+CIFAR = Path("results/cifar_composition_replay")
+ICML_W = 6.75
 WIDTH = 0.98 * FULL_W
 GREY = "#555555"
 BLEND = OI["vermillion"]
@@ -62,17 +70,47 @@ def load_rows():
     return rows
 
 
-def main() -> None:
-    use_paper_style()
+def cifar_panel(fig, W, H, x0, ytop) -> None:
+    """(c): four CIFAR-10 pairs, rows a_i | midpoint z | a_j, with the fractions at 2 w_c and 10 w_c."""
+    curves = json.loads((CIFAR / "summary.json").read_text(encoding="utf-8"))["selected"]
+    order = sorted(curves, key=lambda p: curves[p]["10.0"])
+    shown = [order[0], order[3], order[4], order[-1]]      # lowest, the two middle, highest at 10 w_c
+    side, gap = 0.27, 0.03
+    for k, lab in enumerate((r"$a_i$", r"$z$", r"$a_j$")):
+        fig.text((x0 + k * (side + gap) + side / 2) / W, (ytop + 0.02) / H, lab, fontsize=7,
+                 ha="center", va="bottom")
+    xt = x0 + 3 * (side + gap) + 0.02
+    fig.text(xt / W, (ytop + 0.02) / H, r"$2w_c$, $10w_c$", fontsize=7, ha="left", va="bottom")
+    with np.load(CIFAR / "selected_images.npz") as archive:
+        for row, pair in enumerate(shown):
+            first, second = [archive[i].astype(float) / 255 for i in pair.split("/")]
+            yb = ytop - (row + 1) * side - row * gap
+            for k, im in enumerate((first, (first + second) / 2, second)):
+                ax = fig.add_axes(((x0 + k * (side + gap)) / W, yb / H, side / W, side / H))
+                ax.imshow(im, interpolation="none")      # native 32 x 32 pixels, no resampling
+                ax.set_xticks([]); ax.set_yticks([])
+                for spine in ax.spines.values():
+                    spine.set_visible(k == 1)
+                    spine.set_color(COLORS["generated"])
+                    spine.set_linewidth(1.0)
+            c = curves[pair]
+            fig.text(xt / W, (yb + side / 2) / H, f"{100 * c['2.0']:.0f}%, {100 * c['10.0']:.0f}%",
+                     fontsize=7, ha="left", va="center")
+            print(f"(c) {pair}: 2w_c {c['2.0']:.4f}, 10w_c {c['10.0']:.4f}")
+
+
+def draw(out: Path, cifar: bool) -> None:
     rows = load_rows()
     scal = json.loads(SCALING.read_text(encoding="utf-8"))["rows"]
-    # Fixed canvas: printed at 0.98\textwidth, so drawn at 0.98 x 5.5 in (no tight bbox).
-    W, H = WIDTH, 1.97
+    # Fixed canvas (no tight bbox): fig_composition.pdf is printed at 0.98\textwidth of the 5.5 in
+    # layout; fig_composition_cifar.pdf at \textwidth of the 6.75 in ICML layout, with (a) and (b)
+    # narrowed to make room for (c).
+    W, H = (ICML_W if cifar else WIDTH), 1.97
     fig = plt.figure(figsize=(W, H))
     inch = lambda x, y, w, h: fig.add_axes((x / W, y / H, w / W, h / H))   # noqa: E731
     y0, hh = 0.36, 1.36
-    ax1 = inch(0.50, y0, 2.02, hh)
-    ax2 = inch(3.06, y0, 1.66, hh)          # the B key sits in the column to its right
+    ax1 = inch(0.50, y0, 1.80 if cifar else 2.02, hh)
+    ax2 = inch(2.80 if cifar else 3.06, y0, 1.62 if cifar else 1.66, hh)   # B key: column to its right
 
     # (a) pitchfork of profiles
     r_lo, r_hi, s_max = 0.3, 12.0, 2.45
@@ -168,11 +206,23 @@ def main() -> None:
     panel_title(ax2, "b", r"The blend starts linearly at $w_c$")
     style(ax2)
 
+    if cifar:
+        axc = inch(5.25, y0, 3 * 0.27 + 2 * 0.03, hh)
+        axc.set_axis_off()
+        panel_title(axc, "c", "CIFAR-10 pairs")
+        cifar_panel(fig, W, H, 5.25, y0 + hh - 0.16)
+
     assert_inside_canvas(fig)
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(OUT, pad_inches=0.0)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out, pad_inches=0.0)
     plt.close(fig)
-    print(f"wrote {OUT}")
+    print(f"wrote {out}")
+
+
+def main() -> None:
+    use_paper_style()
+    draw(OUT, cifar=False)
+    draw(OUT_CIFAR, cifar=True)
 
 
 if __name__ == "__main__":

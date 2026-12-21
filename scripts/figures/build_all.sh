@@ -21,6 +21,7 @@ if [[ $which == *A* ]]; then
   check scripts/figures/make_composition_figure.py               # fig_composition
   check scripts/figures/make_signed_combinations_figure.py       # fig_signed_combinations
   LAYOUT=iclr check scripts/figures/make_signed_combinations_figure.py  # fig_signed_combinations_iclr
+  LAYOUT=icml check scripts/figures/make_signed_combinations_figure.py  # fig_signed_combinations_icml
   check scripts/figures/make_phase_diagram_figure.py             # fig_phase_diagram
   check scripts/figures/make_learned_composition_figure.py       # fig_learned_composition
   check scripts/figures/make_theory_kernel_tracking_figure.py    # fig_kernel_tracking
