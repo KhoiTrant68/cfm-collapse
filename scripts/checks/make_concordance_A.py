@@ -109,7 +109,7 @@ def concordance(layout, conf_text=None):
     if missing:
         sys.exit(f"{layout}: labels of the submission missing from the extended version: {missing}")
     rows = sorted(set(rows), key=lambda r: (r[0] in ("Figure", "Table", "Algorithm"),
-                                             r[0] == "Appendix", sort_key(r[1]), r[0]))
+                                             r[0] == "Appendix", sort_key(r[1]), r[0], sort_key(r[2])))
     return rows, sorted(set(paras)), ext
 
 
