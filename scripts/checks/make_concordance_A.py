@@ -46,7 +46,8 @@ NAMES = {"thm": "Theorem", "prop": "Proposition", "lem": "Lemma", "cor": "Coroll
 SECTION_PREFIXES = ("app", "apx", "sec")
 SECTION_ANCHOR = re.compile(r"^(section|subsection|subsubsection|appendix|paragraph)\.")
 # Paragraph labels whose enclosing appendix differs between the two versions.
-PARAGRAPH_NAMES = {"apx:negprompt": "the negative-prompt paragraph"}
+PARAGRAPH_NAMES = {"apx:negprompt": "the negative-prompt paragraph",
+                   "apx:certsink": "the certified sink test"}
 COMMENT = re.compile(r"(?m)(?<!\\)((?:\\\\)*)%.*$")  # an unescaped % and the rest of its line
 NEWLABEL = re.compile(r"^\\newlabel\{([^}]*)\}\{\{([^}]*)\}\{([^}]*)\}\{.*?\}\{([^}]*)\}")
 

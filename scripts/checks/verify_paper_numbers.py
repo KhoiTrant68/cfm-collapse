@@ -19,9 +19,11 @@ import json
 import math
 import os
 import pathlib
+import re
 
 import numpy as np
 import pandas as pd
+import yaml
 
 # The pre-split paper/main.tex is gone; its numbers now live in paper A or paper B, so the
 # text checks run against both sources joined.
@@ -29,9 +31,10 @@ import pandas as pd
 tex = "\n".join(pathlib.Path(p).read_text(encoding="utf-8")
                 for p in (os.environ.get("PAPER_A_TEX", "paper_theory/main.tex"),
                           "paper_mechanism/main.tex"))
-# The conference version cuts Appendices A.1, A.2, A.4 and F, which the extended version keeps and
-# the conference text cites with the S prefix. In the conference run, text that is missing from
-# main_conf.tex but sits in one of those cut parts of main.tex is checked there and tagged [ext].
+# The conference version cuts Appendices A.1, A.2 and A.4 and prints short protocols in place of
+# Appendix F; the extended version keeps them in full, and the conference text cites it with the
+# S prefix. In the conference run, text that is missing from main_conf.tex but sits in one of those
+# parts of main.tex is checked there and tagged [ext].
 CONF = "main_conf" in os.environ.get("PAPER_A_TEX", "")
 _ext_only = ""
 if CONF:
@@ -1758,7 +1761,7 @@ check("follow: exact triangle 2w_c same sources", 283, _psd[("triangle, B=2: cen
 check("follow: triangle overshoot 112/2048 printed as 0.055", 0.055, round(112 / 2048, 3), 0)
 for _s in (r"data predictors end within $0.029$ of the exact",
            r"on the triangle except one seed at $5w_c$ ($0.055$",
-           (r"over), but not at $B=3$ (Table~\extref{tab:learned-perseed})" if "main_conf" in os.environ.get("PAPER_A_TEX", "")
+           (r"over), but not at $B=3$ (Table~\ref{tab:learned-perseed})" if "main_conf" in os.environ.get("PAPER_A_TEX", "")
             else r"at $B=3$ seed~$0$ leaves the midpoint empty up to $5w_c$ and seeds~$1$ and~$4$ just above $w_c$"),
            r"leaves the midpoint empty up to $5w_c$",
            r"put $0.048$ of their sources at the midpoint at $w=0$",
@@ -2090,6 +2093,185 @@ for _s in (r"$\delta=1.273$ flags $1\%$ of them and $\delta=0.899$ flags", r"cri
            r"report $1280$ extracted images, $2.5\%$ of CIFAR-10, among", r"\label{tab:criteria}",
            r"not the canary exposure of" + "\n" + r"\citet{carlini2019secret}"):
     in_tex(_s)
+# --- Panel 2026-12-22, letter items 3, 5-9 and 11: what the submission prints in Appendices C.7 and F ---
+print("Panel 2026-12-22: ratio-test sources, radii and cutoffs, controls, certified sinks, protocols")
+
+
+def _down(x, n):
+    """x > 0 rounded down to n decimals."""
+    return math.floor(x * 10 ** n) / 10 ** n
+
+
+# tab:cifar-sources: failures of each network's 768 samples by step, cutoff and field.
+_rows = _table_rows("tab:cifar-sources")
+check("cifar-sources: rows", 5, len(_rows), 0)
+for _r in _rows:
+    for _e in re.findall(r"10\^\{(-\d)\}", _r[2]):
+        _arm = {"$0.02$": "learned", "$0.04$": "learned_2dtau", "$0.005$": "exact"}[_r[1]]
+        for _h, _kc, _fc in ((4.0, _r[3], _r[4]), (6.0, _r[5], _r[6])):
+            _sel = [d for d in _s10runs if d["h"] == _h]
+            _k = [round((1 - next(c for c in d["cutoffs"] if abs(c["eps"] * 10 ** -int(_e) - 1) < 1e-9)[_arm]["on_atom_run"])
+                        * d["n_conditions"] * d["M"]) for d in _sel]
+            check(f"cifar-sources: {_r[0]} step {_r[1]} eps 1e{_e} h={_h:g} counts", 1.0,
+                  float([int(x) for x in _kc.split(",")] == _k and all(d["n_conditions"] * d["M"] == 768 for d in _sel)), 0)
+            _p = [float(x) for x in re.findall(r"\d(?:\.\d+)?", _fc)]
+            check(f"cifar-sources: {_r[0]} step {_r[1]} eps 1e{_e} h={_h:g} mean", _p[0], round(np.mean(_k) / 768, 3), 1e-9)
+            if len(_p) > 1:
+                check(f"cifar-sources: {_r[0]} step {_r[1]} eps 1e{_e} h={_h:g} sd", _p[1], round(np.std(_k, ddof=1) / 768, 3), 1e-9)
+check("cifar-sources: sources", 20261022, _s10runs[0]["source_seed"], 0)
+_ex48 = json.loads(pathlib.Path("results/paperA_exposure_20261214/summary.json").read_text(encoding="utf-8"))["conditions_48"]
+check("48 conditions: round(1999 j/47)", 1.0, float(_ex48 == [round(1999 * j / 47) for j in range(48)]), 0)
+_yc = yaml.safe_load(pathlib.Path("configs/exp3_cifar_ddpm_heff.yaml").read_text(encoding="utf-8"))
+check("CIFAR-10 networks: configuration", 1.0, float(
+    [_yc["model"][k] for k in ("base", "ch_mult", "num_res_blocks", "attn_resolutions")] == [128, [1, 2, 2, 2], 2, [16]]
+    and [_yc["train"][k] for k in ("max_iters", "batch_size", "lr")] == [60000, 128, 2e-4] and _yc["data"]["N"] == 2000), 0)
+
+# tab:radius-cutoff against table2_radius_cutoff.json; its first column of counts is tab:learned-perseed.
+_rc = json.loads(pathlib.Path("results/paperA_rev_20261223/table2_radius_cutoff.json").read_text(encoding="utf-8"))
+_rk = ("0.05,1e-05", "0.02,1e-05", "0.1,1e-05", "0.05,0.0001", "0.05,0.001")
+_rt = {"$B=1$": "two atoms, B=1: midpoint", "$B=2$": "two atoms, B=2: midpoint", "$B=3$": "two atoms, B=3: midpoint",
+       "triangle": "triangle, B=2: centre", "edge midpoints": "triangle: edge midpoints"}
+_rcell = {(c["target"], c["w"], c["column"]): c["counts"] for c in _rc["cells"]}
+_seen, _name = set(), ""
+for _r in _table_rows("tab:radius-cutoff"):
+    _name = _r[0] or _name
+    _key = (_rt[_name.rsplit(", ", 1)[0]], _name.rsplit(", ", 1)[1].strip("$"), _r[1])
+    _base = [int(x) for x in _r[2].split(",")]
+    _paper = [_base] + [_base if c == "same" else [b if x == r"$\cdot$" else int(x) for x, b in zip(c.split(","), _base)]
+                        for c in _r[3:]]
+    check(f"radius-cutoff: {_key[0]} {_key[1]} {_key[2]}", 1.0, float(_paper == [_rcell[_key][k] for k in _rk]), 0)
+    _seen.add(_key)
+check("radius-cutoff: learned cells", 36, len(_rcell), 0)
+check("radius-cutoff: rows printed", 18, len(_seen), 0)
+check("radius-cutoff: the other cells keep all counts", 1.0,
+      float(all(all(c[k] == c[_rk[0]] for k in _rk) for q, c in _rcell.items() if q not in _seen)), 0)
+check("radius-cutoff: first column is tab:learned-perseed", 1.0,
+      float(all(c[_rk[0]] == _psd[q]["counts"] for q, c in _rcell.items())), 0)
+check("radius-cutoff: exact two-atom probabilities move by < 1e-7", 1.0, float(_rc["quoted"]["exact_two_atom_max_change"] < 1e-7), 0)
+_do = {q: c for q, c in _rcell.items() if q[2] == "data, oracle"}
+_moves = [(q[0], q[1], i, c[_rk[0]][i] - c[k][i]) for q, c in _do.items() for k in _rk[1:] for i in range(5)
+          if abs(c[_rk[0]][i] - c[k][i]) > 1]
+check("radius-cutoff: data, oracle moves by > 1 source only in triangle seed 0 (113 and 36)", 1.0, float(sorted(_moves) == [
+    ("triangle, B=2: centre", "10w_c", 0, 36), ("triangle, B=2: centre", "5w_c", 0, 113)]), 0)
+_vo = _rcell[("triangle, B=2: centre", "10w_c", "velocity, oracle")]
+check("radius-cutoff: velocity, oracle seed 1 at 10w_c: 26 and 1975", 1.0, float((_vo[_rk[0]][1], _vo[_rk[2]][1]) == (26, 1975)), 0)
+_w1 = {(r["target"], r["column"], r["seed"]): r["counts_by_r"] for r in _rc["without_input_delta_0.1"]}
+_v0 = _w1[("two atoms, B=1", "velocity", 0)]
+check("radius 0.1: velocity seed 0, B=1, 2w_c", 281, _v0["2"], 0)
+check("radius 0.1: as a fraction", 0.137, round(_v0["2"] / 2048, 3), 1e-9)
+check("radius 0.1: 4 sources at 0.5w_c, none at 0, 5 and 10w_c", 1.0, float((_v0["0.5"], _v0["0"], _v0["5"], _v0["10"]) == (4, 0, 0, 0)), 0)
+check("radius 0.1: none at B=1 in velocity seeds 1-4", 0, max(max(_w1[("two atoms, B=1", "velocity", s)].values()) for s in range(1, 5)), 0)
+check("radius 0.1: at most 2 at the triangle's centre", 2, max(max(_w1[("triangle", "velocity", s)].values()) for s in range(5)), 0)
+_of = _rc["quoted"]["velocity_seed0_B1_2wc_within_0.1"]
+check("radius 0.1: largest offset", -0.067, round(max(_of["min"], _of["max"]), 3), 1e-9)
+check("radius 0.1: smallest offset", -0.099, round(min(_of["min"], _of["max"]), 3), 1e-9)
+check("w=0, B=3: velocity counts", 1.0, float(_rc["quoted"]["velocity_B3_w0_counts"] == [40, 437, 0, 13, 0]), 0)
+check("w=0, B=3: velocity mean", 0.048, round(sum(_rc["quoted"]["velocity_B3_w0_counts"]) / 5 / 2048, 3), 1e-9)
+_da = _rcell[("two atoms, B=1: midpoint", "2w_c", "data")], _rcell[("two atoms, B=1: midpoint", "5w_c", "data")]
+check("radius-cutoff: data seed 3 at 0.02, 0.05 and 0.1", 1.0, float(
+    [(c[_rk[1]][3], c[_rk[0]][3], c[_rk[2]][3]) for c in _da] == [(0, 849, 849), (0, 0, 1803)]), 0)
+_many = {(k, q[2]): {i for r, c in _rcell.items() if r[2] == q[2] and (r[0].startswith("triangle") or "B=1" in r[0])
+                     for i in range(5) if c[k][i] > 0.01 * 2048} for k in _rk for q in _rcell if q[2] in ("velocity", "data")}
+check("radius-cutoff: > 1% without the input in at most one seed (B=1, triangle)", 1, max(len(s) for s in _many.values()), 0)
+
+# The fixed-step positive control: counts, steps and both codings.
+_pc = json.loads(pathlib.Path("results/stress_positive_control_20261125/summary.json").read_text(encoding="utf-8"))
+check("control: sources", 4096, _pc["M"], 0)
+check("control: steps 0.0180 and 0.0090", 1.0, float({round(r["dtau"], 4) for r in _pc["rows"]} == {0.018, 0.009}
+                                                     and {round(math.log(100) / n, 4) for n in (256, 512)} == {0.018, 0.009}), 0)
+for _wr, _n, _f, _pr in ((0.9, 0, 0.0, 0.0), (1.1, 201, 0.049, 0.050), (2.0, 1681, 0.410, 0.406), (10.0, 4046, 0.988, 0.991)):
+    _lg = [r for r in _pc["rows"] if r["coding"] == "logits" and r["w_over_wc"] == _wr]
+    check(f"control: logits at {_wr}w_c, six settings, all the exact basin", 1.0, float(len(_lg) == 6 and all(
+        r["midpoint_count"] == r["exact_basin_count"] == _n and r["disagree"] == 0 for r in _lg)), 0)
+    check(f"control: fraction at {_wr}w_c", _f, round(_n / 4096, 3), 1e-9)
+    check(f"control: probability at {_wr}w_c", _pr, round(_lg[0]["exact_midpoint_probability"], 3), 1e-9)
+check("control: blow-up coding", 1.0, float({(r["w_over_wc"], r["steps_per_segment"], r["gap"], r["midpoint_count"])
+                                             for r in _pc["rows"] if r["coding"] != "logits" and r["midpoint_count"]}
+                                            == {(1.1, 512, 0.01, 201)}), 0)
+
+# The CIFAR-10 pairs one by one.
+for _group, _ratio, _lo, _hi in (("selected", "2.0", 0.035, 0.354), ("random", "1.1", 0.0, 0.016),
+                                 ("random", "2.0", 0.006, 0.102), ("random", "5.0", 0.057, 0.330)):
+    _f = [rows[_ratio]["classes"].count("mid") / 512 for rows in _datasets[_group].values()]
+    check(f"CIFAR {_group} at {_ratio}: least fraction", _lo, round(min(_f), 3), 1e-9)
+    check(f"CIFAR {_group} at {_ratio}: largest fraction", _hi, round(max(_f), 3), 1e-9)
+
+# The certified sinks: the printed bounds, recomputed from the certified lambda_1 and rho, and the worked example.
+_ct = {(r["config"], r["w"]): r for r in json.loads(pathlib.Path(
+    "results/paperA_proofs_20261203/certified_sink/certificates_v2.json").read_text(encoding="utf-8"))}
+
+
+def _chi2_cdf(d, u):
+    """Pr(chi^2_d < u) for even d and small u, by the series of the regularised gamma function."""
+    _x, _a = u / 2, d // 2
+    _t = _x ** _a / math.factorial(_a)
+    return _t * math.fsum((-_x) ** k * _a / ((_a + k) * math.factorial(k)) for k in range(12))
+
+
+_at = _texA.index(r"\label{prop:certbasin}")
+_disp = _texA[_texA.index("\\Pr(X_1=z)\\ \\ge\\\n\\begin{cases}", _at):]
+_printed = [float(f"{a}e{b}") for a, b in re.findall(r"(\d\.\d+)\\times10\^\{(-\d+)\}", _disp[:_disp.index(r"\end{cases}")])]
+_order = [("tri2", "1.1 w_c", "boxes"), ("tri2", "2 w_c", "boxes"), ("tri2", "5 w_c", "boxes"),
+          ("simplex8", "1.1 w_c", "analytic"), ("simplex8", "2 w_c", "analytic"), ("simplex8", "5 w_c", "analytic")]
+_order += [(c, next(w for k, w in _ct if k == c), r) for c, r in (("rect2", "boxes"), ("cube8", "analytic"))]
+check("certified sinks: bounds printed", 8, len(_printed), 0)
+check("certified sinks: all M(0) and Gamma(0) certified", 1.0,
+      float(len(_ct) == 8 and all(r["M0_encloses_0"] and r["Gamma0_negdef_certified"] for r in _ct.values())), 0)
+for (_c, _w, _route), _b in zip(_order, _printed):
+    _z = _ct[(_c, _w)]
+    _u = math.e * _z["certificates"][_route]["lam1"] * _z["certificates"][_route]["rho"] ** 2
+    check(f"certified sink {_c} {_w}: printed over stored bound", 1.0, _b / _z["P_lower_bound"][_route], 1e-9)
+    check(f"certified sink {_c} {_w}: rounded down, within 0.1% of its formula", 1.0,
+          float(0.999 < _b / _chi2_cdf(_z["d"], _u) <= 1), 0)
+_z = _ct[("tri2", "2 w_c")]
+_m = (math.exp(2) - 1) / (math.exp(2) + 2)
+_an, _bx, _C = _z["certificates"]["analytic"], _z["certificates"]["boxes"], 2 * (1 + 2 * 2 * (1 - _m ** 2) / _m ** 2)
+_u = math.e * _bx["lam1"] * _bx["rho"] ** 2
+for _lab, _v, _x in (("lambda_t", 0.26847, _down(_z["lam_t"], 5)), ("C", 11.28, round(_C, 2)),
+                     ("analytic rho", 0.015871, _down(_an["rho"], 6)), ("rho = 2 lambda_t/3C", 0.015871, _down(2 * _z["lam_t"] / 3 / _C, 6)),
+                     ("analytic lambda_1", 0.089491, _down(_an["lam1"], 6)), ("box lambda_1", 0.13423, _down(_bx["lam1"], 5)),
+                     ("box rho", 0.12697, _down(_bx["rho"], 5)), ("radius ratio", 8.0, round(_bx["rho"] / _an["rho"], 3)),
+                     ("e lambda_1 rho^2 (x1e3)", 5.883, _down(1e3 * _u, 3)), ("bound (x1e3)", 2.937, _down(1e3 * (1 - math.exp(-_u / 2)), 3)),
+                     ("source radius", 0.0767, _down(math.sqrt(_u), 4)), ("analytic bound (x1e5)", 3.064, 1e5 * _z["P_lower_bound"]["analytic"])):
+    check(f"worked certificate: {_lab}", _v, _x, 1e-9)
+
+# tab:learned-protocol: the settings stored with the four networks of tab:learned-main (five seeds, both problems).
+_dirs = [d for f, v in (("learned_composition_20261021", "cfm_v"), ("composition_ablation_20261105", "cfm_v_s"),
+                        ("composition_ablation_20261105", "cfm_x"), ("learned_composition_20261021", "cfm_x_s"),
+                        ("learned_composition_2d_20261021", "cfm_v"), ("composition_ablation_2d_20261105", "cfm_v_s"),
+                        ("composition_ablation_2d_20261105", "cfm_x"), ("learned_composition_2d_20261021", "cfm_x_s"))
+         for d in sorted(pathlib.Path("results", f).glob(f"{v}_seed[0-9]"))]
+_cfgs = [json.loads((d / "summary.json").read_text(encoding="utf-8")) for d in _dirs]
+check("protocol: networks", 40, len(_cfgs), 0)
+for _k, _v in (("steps", 200000), ("batch", 2048), ("lr", 0.003), ("p_drop", 0.1), ("h", 1.0),
+               ("n_sources", 2048), ("source_seed", 20261021), ("rtol", [1e-05, 1e-07]), ("eps_out", [0.01, 0.001, 0.0001, 1e-05])):
+    check(f"protocol: {_k} in every network", 1.0, float(all(c[_k] == _v for c in _cfgs)), 0)
+_lc = [pathlib.Path("scripts/theory", f).read_text(encoding="utf-8") for f in ("learned_composition.py", "learned_composition_2d.py")]
+check("protocol: optimiser, warm-up, decay to 1% and clipping in both scripts", 1.0, float(all(x in c for c in _lc for x in (
+    "torch.optim.AdamW(field.parameters(), lr=lr, weight_decay=0.0)", "warm = min(1000, steps // 10)",
+    "(0.01 + 0.99 * 0.5 * (1 + math.cos(math.pi * k / steps)))", "clip_grad_norm_(field.parameters(), 1.0)"))), 0)
+check("protocol: training draws (x1e8)", 4.1, round(2048 * 200000 / 1e8, 1), 1e-9)
+
+for _s in (r"$0,43,85,\dots,1999$", r"$\operatorname{round}(1999j/47)$", "sources at $5w_c$ and $36$ at $10w_c$ between $\\eps=10^{-3}$ and $10^{-5}$",
+           "The velocity network of seed~$0$ ends $281$ of the $2048$ sources\n($0.137$) within $0.1$ of the midpoint at $B=1$, $2w_c$, where the exact field ends $834$",
+           r"offsets between $-0.067$ and $-0.099$", r"seed~$1$ ends $26$ sources within $0.05$ of the centre and $1975$ within $0.1$",
+           "the velocity networks end $40$,\n$437$, $0$, $13$ and $0$ of the $2048$ sources within $0.05$ of it, a mean fraction of $0.048$",
+           r"$0.035$ to $0.354$ on a single pair",
+           "from $0$ to $0.016$ at $1.1w_c$, from $0.006$ to $0.102$\nat $2w_c$ and from $0.057$ to $0.330$ at $5w_c$",
+           "at every guidance strength at radius $0.05$ (at $0.1$ one\nseed of five puts $0.137$ there at $B=1$, $2w_c$;",
+           "$1583$ subtract an intermediate prior, among them all\n$143$ with a profile with $F'<0$",
+           r"certifies $\lambda_t=0.26847$", r"$C=2(1+2w)\approx11.28$", r"$\rho=0.015871$ and $\lambda_1=0.089491$ and gives the bound $3.064\times10^{-5}$",
+           r"certifies $\lambda_1=0.13423$ on the eight times larger radius $\rho=0.12697$", r"$e\lambda_1\rho^2=5.883\times10^{-3}$",
+           r"$2.937\times10^{-3}$: every source with $|x_0|<\rho\sqrt{e\lambda_1}=0.0767$", "sampled fraction is $0.141$",
+           "there is no fixed training-sample size: $4.1\\times10^8$ draws", r"AdamW without weight decay, gradient norm clipped at $1$"):
+    in_tex(_s)
+if CONF:  # wording of the submission's shorter protocols
+    for _s in ("half log-odds $B(p_k)$ at the tie are independent and uniform on $[-4,4]$", r"leaves $3841$", r"$143$ of these have such a profile and $1440$ do not",
+               "$201$, $1681$ and $4046$ of the sources at the midpoint", r"so the step is $0.0180$ or $0.0090$",
+               "its minimum, median and maximum are $0.194$, $0.930$ and $1.000$ at\n$h=4$ and $0.024$, $0.148$ and $0.934$ at $h=6$",
+               "Over all $2000$ labels the medians are $0.933$ and\n$0.151$", r"$917$ of $4096$ ($0.224$)", r"$309$ of $6144$ ($0.050$)",
+               r"with learning rate $2\times10^{-4}$ and batch", r"contributes at most $0.008$", r"(seed $20261105$)", r"(seed $20261108$,"):
+        in_tex(_s)
 print(f"\n{ok} checks passed, {fail} failed"
       + (f" ({ext} text checks read from the extended version's cut appendices)" if ext else ""))
 raise SystemExit(1 if fail else 0)
