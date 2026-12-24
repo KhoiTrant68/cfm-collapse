@@ -1760,12 +1760,13 @@ check("follow: exact B=1 5w_c same sources", 1798, _psd[("two atoms, B=1: midpoi
 check("follow: exact triangle 2w_c same sources", 283, _psd[("triangle, B=2: centre", "2w_c", "data, oracle")]["exact"], 0)
 check("follow: triangle overshoot 112/2048 printed as 0.055", 0.055, round(112 / 2048, 3), 0)
 for _s in (r"data predictors end within $0.029$ of the exact",
-           r"on the triangle except one seed at $5w_c$ ($0.055$",
+           r"at the centre of the triangle except one seed at $5w_c$ ($0.055$",
            (r"over), but not at $B=3$ (Table~\ref{tab:learned-perseed})" if "main_conf" in os.environ.get("PAPER_A_TEX", "")
             else r"at $B=3$ seed~$0$ leaves the midpoint empty up to $5w_c$ and seeds~$1$ and~$4$ just above $w_c$"),
            (r"leaves it empty up to $5w_c$" if "main_conf" in os.environ.get("PAPER_A_TEX", "")
             else r"leaves the midpoint empty up to $5w_c$"),
-           r"put $0.048$ of their sources at the midpoint at $w=0$",
+           r"At $B=3$ one seed of five ends $0.21$, $0.23$ and $0.24$ of its sources",
+           r"at the midpoint at $w=0$, $2w_c$ and $5w_c$ (exact: $0$, $0.07$, $0.22$)",
            r"within $0.018$ on the triangle except in one seed at $5w_c$",
            r"$24$ sources ($0.012$) of the exact count in every seed",
            r"which reproduces every learned entry of",
@@ -2167,6 +2168,21 @@ _of = _rc["quoted"]["velocity_seed0_B1_2wc_within_0.1"]
 check("radius 0.1: largest offset", -0.067, round(max(_of["min"], _of["max"]), 3), 1e-9)
 check("radius 0.1: smallest offset", -0.099, round(min(_of["min"], _of["max"]), 3), 1e-9)
 check("w=0, B=3: velocity counts", 1.0, float(_rc["quoted"]["velocity_B3_w0_counts"] == [40, 437, 0, 13, 0]), 0)
+_vb3 = "two atoms, B=3: midpoint"  # the seed that holds the mass at every guidance strength (Section 5)
+check("B=3 velocity, one seed at w=0", 0.21, round(max(_rc["quoted"]["velocity_B3_w0_counts"]) / 2048, 2), 1e-9)
+for _w, _v, _e in (("2w_c", 0.23, 0.07), ("5w_c", 0.24, 0.22)):
+    _r = _psd[(_vb3, _w, "velocity")]
+    check(f"B=3 velocity, one seed at {_w}", _v, round(max(_r["counts"]) / 2048, 2), 1e-9)
+    check(f"B=3 velocity, exact at {_w}", _e, round(_r["exact"] / 2048, 2), 1e-9)
+_nd8 = [r for r in json.loads(pathlib.Path("results/paperA_e7_20261203/learned_composition_nd_summary.json")
+                              .read_text())["rows"]]
+check("d=8, 32 grid: finished runs", 10, sum(len(s) for s in {(r["variant"], r["dim"]): r["seeds"] for r in _nd8}.values()), 0)
+check("d=8, 32 grid: largest occupancy from 2w_c", 0.002, round(max(r["occ_max"] for r in _nd8 if r["r"] >= 2), 3), 1e-9)
+check("d=8, 32 grid: least exact fraction from 2w_c", 0.400, round(min(r["exact"] for r in _nd8 if r["r"] >= 2), 3), 1e-9)
+check("d=8, 32 grid: largest exact fraction", 0.997, round(max(r["exact"] for r in _nd8), 3), 1e-9)
+if CONF:
+    in_tex("Of $27$ planned runs in $d=8$, $32$ and $128$ at $B=1$, $10$ finished")
+    in_tex("$1024$ sources within $0.05$ of the midpoint, where the exact field ends $0.400$ to $0.997$")
 check("w=0, B=3: velocity mean", 0.048, round(sum(_rc["quoted"]["velocity_B3_w0_counts"]) / 5 / 2048, 3), 1e-9)
 _da = _rcell[("two atoms, B=1: midpoint", "2w_c", "data")], _rcell[("two atoms, B=1: midpoint", "5w_c", "data")]
 check("radius-cutoff: data seed 3 at 0.02, 0.05 and 0.1", 1.0, float(
@@ -2259,8 +2275,9 @@ for _s in (r"$0,43,85,\dots,1999$", r"$\operatorname{round}(1999j/47)$", "source
            "the velocity networks end $40$,\n$437$, $0$, $13$ and $0$ of the $2048$ sources within $0.05$ of it, a mean fraction of $0.048$",
            r"$0.035$ to $0.354$ on a single pair",
            "from $0$ to $0.016$ at $1.1w_c$, from $0.006$ to $0.102$\nat $2w_c$ and from $0.057$ to $0.330$ at $5w_c$",
-           "at every guidance strength at radius $0.05$ (at $0.1$ one\nseed of five puts $0.137$ there at $B=1$, $2w_c$;",
-           "$1583$ subtract an intermediate prior, among them all\n$143$ with a profile with $F'<0$",
+           "leave the blend all but empty at every guidance strength (radius $0.05$;",
+           "Of the $3841$ combinations, $1583$ subtract an intermediate" if CONF
+           else "$1583$ subtract an intermediate prior, among them all\n$143$ with a profile with $F'<0$",
            r"certifies $\lambda_t=0.26847$", r"$C=2(1+2w)\approx11.28$", r"$\rho=0.015871$ and $\lambda_1=0.089491$ and gives the bound $3.064\times10^{-5}$",
            r"certifies $\lambda_1=0.13423$ on the eight times larger radius $\rho=0.12697$", r"$e\lambda_1\rho^2=5.883\times10^{-3}$",
            r"$2.937\times10^{-3}$: every source with $|x_0|<\rho\sqrt{e\lambda_1}=0.0767$", "sampled fraction is $0.141$",

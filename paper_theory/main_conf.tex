@@ -240,10 +240,11 @@ needs three or more fields, some subtracted, and at a point whose two nearest ex
 subtracted field whose prior log-odds between them lie strictly inside the range of the others.
 The conjunction of compositional generation meets this condition: when its two conditions have
 log-odds $\pm2B$, it sends positive probability to the midpoint of the two examples, a blend,
-exactly when the guidance weight exceeds $w_c=1/\sinh^2B$. Under hard conditioning, a fixed
-average of two fields already blends. These blends are properties of the regression target: our
-velocity networks ($d\le2$) miss them, and whether trained compositional samplers reach them is
-open.
+exactly when the guidance weight exceeds $w_c=1/\sinh^2B$. Hard class labels, as in deployed
+composition, leave no threshold: the conjunction of two classes blends one example of each at every
+$w\ge0$ if they are the only nearest examples to their midpoint. These blends are properties of the
+regression target: our standard velocity networks ($d\le2$) do not reproduce their dependence on
+guidance, and whether trained compositional samplers reach them is open.
 \else
 Which sampling interventions can move the endpoints of an exact conditional flow-matching sampler
 off a finite training set? We answer this for the exact field, the regression target that a
@@ -335,8 +336,9 @@ guidance only reweights.
 
 In the two hard-conditioning regimes of appendix Table~\ref{tab:interventions} ($h=0$), a fixed average of
 two fields already blends, and with shared labels, where composition is
-deployed, the conjunction charges a tie for every $w\ge0$ (Section~\ref{sec:conjunction}), a local
-result, for any number of conditions (Theorem~\ref{thm:hardconj-class}); there we have no global result. As $h\to0$ the positive-prior
+deployed, the conjunction charges, for every $w\ge0$, a midpoint whose only nearest examples are one of
+each class (Proposition~\ref{prop:shared-tie}; more conditions: Theorem~\ref{thm:hardconj-class}), a
+local result; there we have no global one. As $h\to0$ the positive-prior
 threshold tends to zero.
 
 \paragraph{Contributions.} All concern the deterministic flow.\nopagebreak[4]
@@ -344,20 +346,21 @@ threshold tends to zero.
 \begin{enumerate}[leftmargin=1.5em,itemsep=1pt]\fi
 \item \textbf{A sign rule for leaving the training set.} With positive priors, among combinations
   of exact fields with constant coefficients, leaving the training set needs three or more fields,
-  some subtracted; at a two-atom tie some subtracted field must have intermediate prior
+  some subtracted (for two fields guided with a fixed $w\ge0$ this follows from \citet{jiang2026guidance} with
+  \citet[version~2]{liu2026geometric}; App.~\ref{apx:comparison}); at a two-atom tie some subtracted field must have intermediate prior
   log-odds, which a negative prompt against the other atom lacks (Prop.~\ref{prop:twoatom},
   Table~\ref{tab:signrule}). The conjunction qualifies; a negative prompt on an unconditional base
   qualifies only for a bounded interval of negative scales (Sec.~\ref{sec:conjunction}).
 \item \textbf{Thresholds.} For two training examples nearest to their midpoint, with conditions of
   log-odds $\pm2B$, the conjunction gives the midpoint positive probability exactly above $w_c=1/\sinh^2B$, in every training set (Thm.~\ref{thm:composition},
-  Cor.~\ref{cor:wc-exact}); at a nondegenerate profile a spectral test decides whether a blend attracts
+  Cor.~\ref{cor:wc-exact}); under hard class labels, for examples of different classes, at every $w\ge0$ (Prop.~\ref{prop:shared-tie}); at a nondegenerate profile a spectral test decides whether a blend attracts
   an open set in any dimension (Thm.~\ref{thm:spectral}). Its matrix
   threshold is exact for the common profile $\xi_\star$, which need not be the only one, so for a
   blend it is sufficient.
 \item \textbf{By contrast, mixtures and fixed two-field combinations only reweight as $t\to1$} with
   positive priors (Thms.~\ref{thm:posmix}, \ref{thm:twofields}). These are limits at fixed $h$: at
   a positive cutoff some mass stays near a tie, not bounded uniformly in $h$
-  (App.~\extref{apx:finite-cutoff}; S marks the extended version in the supplement). For fixed $w\ge0$ between two laws and some absolutely continuous schedules this follows from \citet{jiang2026guidance} with \citet[version~2]{liu2026geometric} (App.~\ref{apx:comparison}); new are positive mixtures, not fields of a mixed prior, and nonnegative schedules of bounded variation with jumps
+  (App.~\extref{apx:finite-cutoff}; S marks the extended version in the supplement). The two works cited in item~1 also cover some absolutely continuous schedules; new are positive mixtures, not fields of a mixed prior, and nonnegative schedules of bounded variation with jumps
   or slow approach (Thm.~\ref{thm:twofields}(c)).
 \end{enumerate}
 \else
@@ -451,18 +454,10 @@ conjunction of fields with different supports is covered only by local results
 
 
 \ificlr
-\paragraph{What the answer changes.} The closest convergence results leave open which atoms or ties of atoms
-are reached \citep[Section~7]{liu2026geometric}; for these interventions we say which carry
-positive probability. For memorisation and generalisation theory, positive
-priors mean that label noise, label averaging, guidance with $w\in[-1,0)$ and bounded nonnegative schedules
-of bounded variation keep the endpoint law on the training set as $t\to1$, and among
-constant-coefficient combinations only a signed one of three or more fields can leave it. Under the
-former the share of outputs that copy some training record tends to one, and only the endpoint
-weights, which set how often each record is returned, change. A reduction of that share in a
+\paragraph{What the answer changes.} Under the interventions of item~3 the share of outputs that copy some training record tends to one,
+and only the endpoint weights, which set how often each record is returned, change. A reduction of that share in a
 trained sampler, measured at a threshold (Table~\extref{tab:criteria}), comes from the fit, the finite cutoff or the discretisation, which we separate
-only for our own networks (Section~\ref{sec:intervention-tests}; Appendix~\ref{app:kernel-protocol}). The
-partition is a limit $t\to1$ at fixed $h$: a positive cutoff leaves mass near a tie, which we do
-not bound uniformly in $h$ (Section~\ref{sec:limitations}). Appendix~\ref{app:moved-theory} treats guidance and composition.
+only for our own networks (Section~\ref{sec:intervention-tests}; Appendix~\ref{app:kernel-protocol}). Appendix~\ref{app:moved-theory} treats guidance and composition.
 \fi
 \moveblock{practice}{%
 \paragraph{What this means in practice.}\label{par:practice} Every statement below concerns the exact field, not a
@@ -1504,11 +1499,7 @@ v_{\mathrm{unc}}+\sum_{k=1}^Kw_k\,(v_{c_k}-v_{\mathrm{unc}})
 \end{equation}
 For exact fields with strictly positive priors, \eqref{eq:conjunction} is the composite of
 Theorem~\ref{thm:composition} and Theorem~\ref{thm:spectral}(d), with the average over nearby
-labels replaced by the average over the conditions being combined. Under hard conditioning on
-class labels the threshold disappears: if $a$ and $b$ lie in two disjoint classes and
-$\nn(z)=\{a,b\}$ for $z=(a+b)/2$, the two-class conjunction gives $\Pr(X_1=z)>0$ for every $w\ge0$
-under a Gaussian source (Theorem~\ref{thm:hardconj-class}(c)), a local result that does not say
-where the other sources end. \moveblock{conjconditions}{A single condition, with fixed
+labels replaced by the average over the conditions being combined. \moveblock{conjconditions}{A single condition, with fixed
 $w\ge0$ or a bounded nonnegative schedule of bounded variation near the endpoint, gives a
 training example almost surely from an absolutely continuous source
 (Theorem~\ref{thm:twofields}). A conjunction gives its circumcentre positive mass above $w_c$ of
@@ -1530,11 +1521,9 @@ Theorem~\ref{thm:spectral}(c) gives the midpoint probability zero for every stre
 
 For the symmetric two-atom conjunction with log-odds $\pm2B$, the threshold \eqref{eq:wc}
 satisfies $w_c\approx4e^{-2B}$: the more confidently each condition identifies its own example, the smaller the guidance at which their conjunction
-blends them. A conjunction thus blends only if its conditions conflict at a tie,
-favouring different examples: if both favour the same example, the subtracted unconditional field
-is not intermediate, and Proposition~\ref{prop:twoatom}(a) gives the midpoint probability zero at
-every $w\ge0$. Projective composition~\citep{bradley2025mechanisms} aims at off-support
-combinations on purpose; ours arise from fixed guidance on finite data.\ificlr{} Opposing preferences alone do not suffice (Appendix~\ref{app:moved-theory}).\else{} The regular simplex after Theorem~\ref{thm:spectral}(d) is the conjunction of
+blends them. It blends only if its conditions favour different examples: otherwise the
+unconditional field is not intermediate (Proposition~\ref{prop:twoatom}(a)).\ificlr\else{} Projective composition~\citep{bradley2025mechanisms} aims at off-support
+combinations on purpose; ours arise from fixed guidance on finite data. The regular simplex after Theorem~\ref{thm:spectral}(d) is the conjunction of
 $K=N$ conditions. Section~\ref{sec:regular-learned} asks what a learned field needs to reach these
 blends, and Section~\ref{sec:intervention-tests} answers it numerically for networks trained by
 flow matching.\fi
@@ -1546,7 +1535,7 @@ flow matching.\fi
 $\operatorname{asinh}(tx/\eps^2)$ centred at the tie, and even then not in every seed.\ificlr{} Fraction of
 $2048$ shared sources within $0.05$ of the target at $\eps=10^{-5}$, mean $\pm$ population s.d.\
 over five seeds (Tables~\ref{tab:learned-perseed}, \ref{tab:radius-cutoff}; s.e.\ $\le0.011$); exact: probability under $\pi_0$ (triangle: fraction of $4096$ sources).
-Velocity: standard network; data: predicts $X_1$ (one seed blends at $B=1$, $2w_c$); oracle:
+Velocity: standard network (its mass at $B=3$ is mostly one seed's and as large at $w=0$); data: predicts $X_1$ (one seed blends at $B=1$, $2w_c$); oracle:
 adds this input. Two atoms: $w_c=1/\sinh^2B$. Triangle: log-weight $\kappa=2$ on each prior's vertex, $w_c=(1-m^2)/m^2=1.160$, $m=(e^\kappa-1)/(e^\kappa+2)$. --: not counted.\else{} Fraction of $2048$ shared sources within
 $0.05$ of the target at $\eps=10^{-5}$, mean $\pm$ population standard deviation over five seeds;
 every fraction of $2048$ sources shown has binomial standard error at most $0.011$, and
@@ -1590,13 +1579,11 @@ triangle: edge midpoints & $2w_c$ & $0.426$ & $\le3/2048$ & -- & -- & $\le3/2048
 Fraction of $2048$ sources within $0.05$ of the target (midpoint; triangle: centre) at $\eps=10^{-5}$ against its exact probability. (a), (b) Standard inputs;
 one seed of (b) blends at $B=1$, $2w_c$. (c), (d) With
 $\operatorname{asinh}(tx/\eps^2)$, centred at the known tie. Markers: mean $\pm$ s.d.\ over five seeds (bars clipped to $[0,1]$), one per
-guidance strength; small: single seeds; grey: mean $|\text{marker}-\text{exact}|$. $B=3$: appendix Table~\ref{tab:learned-main}.}
+guidance strength; small: single seeds; grey: mean $|\text{marker}-\text{exact}|$. $B=3$ and the triangle's edge midpoints, which the networks miss: appendix Table~\ref{tab:learned-main}.}
 \label{fig:learned-composition}
 \end{widefigure}
 
-\paragraph{Which combinations blend two examples.} Theorem~\ref{thm:twofields} rules out every
-fixed combination of two fields with positive priors; at a tie of two atoms the answer for three or more
-fields is short. Let $z$ be the midpoint of atoms $a,b$ with $\nn(z)=\{a,b\}$, in any dimension.
+\paragraph{Which combinations blend two examples.} Let $z$ be the midpoint of atoms $a,b$ with $\nn(z)=\{a,b\}$, in any dimension.
 For $p\in\Ppos$ define its half log-odds at the tie,
 \begin{equation}
 B(p)=\tfrac12\log\frac{p(a)}{p(b)} .
@@ -1647,12 +1634,24 @@ $x_t\to z$ form a Lebesgue-null set, so $\Pr(X_1=z)=0$ under every absolutely co
 that charges every nonempty open set, such as $\N(0,I_d)$, $\Pr(X_1=z)>0$ exactly when $w>w_c$.
 \proofin{apx:pf-wc}
 \end{restatable}
+This decides whether the probability is zero, not its size: Figures~\ref{fig:tie-mechanism}(c)
+and~\ref{fig:composition}(b) show an isolated pair, and on CIFAR-10 it is smaller
+(Section~\ref{sec:intervention-tests}).
+\begin{proposition}[Shared labels leave no threshold; local]
+\label{prop:shared-tie}
+Let the two conditions be disjoint classes $S_1\ni a$ and $S_2\ni b$ under hard conditioning, let
+$p_u\in\Ppos$, and let $z=(a+b)/2$ with $\nn(z)=\{a,b\}$. For every $w\ge0$ the initial points that
+the conjunction sends to $z$ contain a nonempty open set, so $\Pr(X_1=z)>0$ under $\pi_0$. Where the
+other sources end is open. [Theorem~\ref{thm:hardconj-class}(c)]
+\end{proposition}
 
 \ificlr
 \paragraph{Negative prompts.} The recipe
 $v_{\mathrm{unc}}+s(v_{\mathrm{pos}}-v_{\mathrm{unc}})-s_{\mathrm{neg}}(v_{\mathrm{neg}}-v_{\mathrm{unc}})$,
 with a positive prompt favouring $a$, can blend only if $0<B(p_{\mathrm{neg}})<B(p_{\mathrm{pos}})$ and
-$1-s+s_{\mathrm{neg}}>0$ (Proposition~\ref{prop:twoatom}(b)), and then only on one interval of scales.
+$1-s+s_{\mathrm{neg}}>0$ (Proposition~\ref{prop:twoatom}(b)). It then does so, up to at most two
+degenerate scales, exactly for $s_{\mathrm{neg}}$ in one bounded interval for each $s$, possibly empty
+(Proposition~\ref{prop:negprompt}).
 \else
 \paragraph{Negative prompts.} A negative prompt on an unconditional base,
 $v_{\mathrm{unc}}+s(v_{\mathrm{pos}}-v_{\mathrm{unc}})-s_{\mathrm{neg}}(v_{\mathrm{neg}}-v_{\mathrm{unc}})$
@@ -1662,22 +1661,13 @@ $F=H+s_{\mathrm{neg}}\Delta$ with $H(\zeta)=(1-s)\tanh\zeta+s\tanh(\zeta+B(p_{\m
 $\Delta(\zeta)=\tanh\zeta-\tanh(\zeta+B(p_{\mathrm{neg}}))<0$, so $\zeta$ is
 a profile exactly when $s_{\mathrm{neg}}=G(\zeta):=-H(\zeta)/\Delta(\zeta)$, and there $F'=-\Delta G'$. The recipe
 has a sink profile, and blends, exactly for the values that $G$ takes where it decreases. These
-form the interval $I_s$ of Proposition~\ref{prop:negprompt-int} below
-(Proposition~\ref{prop:negprompt} gives its ends). At
+form the interval $I_s$ of Proposition~\ref{prop:negprompt}. At
 $B(p_{\mathrm{pos}})=2$, $B(p_{\mathrm{neg}})=\tfrac14$ this set is $(3.41,6.06)$ at $s=0.91$, which
 contains the recipe that sends $0.316$ to the midpoint, and $(11.3,88.3)$ at $s=3$; equal scales
 $s_{\mathrm{neg}}=s$ never blend there at any $s>0$, but they do at $B(p_{\mathrm{pos}}),B(p_{\mathrm{neg}})=3,2$
 for $s\in(1.07,5.70)$ (Table~\extref{tab:negprompt}).
 \fi
-\begin{proposition}[Negative prompts blend on one bounded interval of scales]
-\label{prop:negprompt-int}
-At the midpoint $z$ of two atoms $a,b$ with $\nn(z)=\{a,b\}$, let $s,s_{\mathrm{neg}}>0$ and
-$B(p_{\mathrm{pos}})>B(p_{\mathrm{neg}})>0$. For each $s$ there is a bounded open interval $I_s$,
-possibly empty, such that the recipe gives $z$ positive probability under $\pi_0$ for
-$s_{\mathrm{neg}}\in I_s$, and probability $0$ for every other $s_{\mathrm{neg}}$ but at most two, at
-which a profile is degenerate.
-\proofin{apx:pf-twoatom}
-\end{proposition}
+
 
 
 
@@ -1751,8 +1741,8 @@ so only when it subtracts an intermediate field (Proposition~\ref{prop:twoatom})
 \ificlr
 Small regression loss is known to control the endpoint under a Lipschitz bound
 \citep[Theorem~1]{benton2024error}, a sufficient condition. By Proposition~\ref{prop:regular},
-a learned field, continuous and locally Lipschitz in $x$, with spatial Lipschitz constant $L(t)$ and
-$|v_\theta(0,t)|$ integrable on $[0,1)$, has an atomless endpoint law under every absolutely
+a learned velocity, continuous and locally Lipschitz in $x$, with spatial Lipschitz constant $L(t)$ and
+$|v_\theta(0,t)|$ integrable on $[0,1)$, has (a standard fact) an atomless endpoint law under every absolutely
 continuous source: no mass at a training example or at a blend.
 \else
 A trained network differs from the exact field, and small regression loss is known to control
@@ -1792,11 +1782,11 @@ point when $g_w'(0)>1$; a predictor with bounded derivative can reproduce the th
 }%
 \ificlr
 Matching the exact field at a tie requires a data predictor with spatial Lipschitz constant of order $\eps^{-2}$, a velocity of order $\eps^{-3}$, which
-the input $\operatorname{asinh}(tx/\eps^2)$ resolves, so the atom-versus-blend dichotomy of
-Section~\ref{sec:intervention-atomicity} does not survive regular approximation; for the exact
-field it is a limit $t\to1$ at fixed $h$ (Section~\ref{sec:limitations}). Nor is an atomless law evidence against
-replication: it can put almost all its mass within any distance $\delta$ of the atoms, which
-replication criteria measure, as appendix Table~\ref{tab:learned-main} does.
+the input $\operatorname{asinh}(tx/\eps^2)$ resolves. The atom-versus-blend dichotomy of
+Section~\ref{sec:intervention-atomicity} thus does not survive in velocities with these bounds, but it
+can in a data predictor, whose velocity $(\hat x_1-x)/\eps$ need not satisfy them: for $d=1$ one with
+bounded derivative can reproduce $w_c$ (Appendix~\ref{app:regular}). An atomless law can still
+replicate, with almost all its mass near the atoms.
 \else
 Matching the exact field at a tie requires a spatial Lipschitz constant of order at least $\eps^{-2}$ for the data predictor and $\eps^{-3}$ for the velocity, because the exact two-atom mean varies by a fixed amount across a layer of
 width $O(\eps^2)$; the input $\operatorname{asinh}(tx/\eps^2)$ resolves this scale.
@@ -1824,22 +1814,22 @@ taken from the proofs (stiff Radau and bisection), the midpoint probability of
 Theorem~\ref{thm:composition} is zero below $w_c$ and grows linearly just above it, as a formal
 near-threshold law predicts (Figure~\ref{fig:composition}(b)). In every sink row of the spectral
 configurations (Table~\extref{tab:spectral-main}), interval arithmetic certifies
-$\Gamma(0)\prec0$ and a positive basin probability (Proposition~\ref{prop:certbasin}); the source and saddle rows classify only the
-profile $\xi=0$ and end no source at $z$, which agrees with Theorem~\ref{thm:spectral} but does not
-test it. Of $3841$ random signed combinations, $1583$ subtract an intermediate prior, among them all
-$143$ with a profile with $F'<0$ (Proposition~\ref{prop:twoatom}; Appendix~\ref{app:intervention-protocol}). At $2w_c$ the exact field gives the midpoint a positive fraction on eight selected and twelve random CIFAR-10 pairs
-($d=3072$, $B=1$; Appendix~\ref{app:cifar-composition}), an uncertified illustration.
+$\Gamma(0)\prec0$ and a positive basin probability (Proposition~\ref{prop:certbasin}).  For mutual nearest neighbours among $2000$ CIFAR-10 images ($d=3072$; $h$ set per pair so that $B=1$),
+at $2w_c$ the exact field ends on average $0.224$ of the sources at the midpoint for the eight pairs of
+largest margin and $0.050$ for twelve random others, against $0.406$ for an isolated pair
+(Appendix~\ref{app:cifar-composition}; not certified).
 
 \paragraph{Learned fields.}
 \label{sec:exp-learned}
-Our standard velocity MLPs miss the blend (Figure~\ref{fig:learned-composition}) at every guidance strength at radius $0.05$ (at $0.1$ one
-seed of five puts $0.137$ there at $B=1$, $2w_c$; Table~\ref{tab:radius-cutoff}),
-yet at $B=3$ put $0.048$ of their sources at the midpoint at $w=0$, where the exact field
-puts none. With the oracle input $\operatorname{asinh}(tx/\eps^2)$
+Our standard velocity MLPs do not reproduce the threshold (Figure~\ref{fig:learned-composition}). At $B\le2$ and
+at the triangle's centre they leave the blend all but empty at every guidance strength (radius $0.05$;
+Table~\ref{tab:radius-cutoff}). At $B=3$ one seed of five ends $0.21$, $0.23$ and $0.24$ of its sources
+at the midpoint at $w=0$, $2w_c$ and $5w_c$ (exact: $0$, $0.07$, $0.22$), almost whatever the guidance. With the oracle input $\operatorname{asinh}(tx/\eps^2)$
 centred at the known tie, data predictors end within $0.029$ of the exact fraction of the
-same sources in every seed at $B\le2$, and on the triangle except one seed at $5w_c$ ($0.055$
-over), but not at $B=3$ (Table~\ref{tab:learned-perseed}). Networks trained with label
-noise match the second moment of the label-noise reference in $d=2$, but not on CIFAR-10, where $0.168$ ($h=4$) and $0.276$ ($h=6$) of their samples fail the ratio
+same sources in every seed at $B\le2$, and at the centre of the triangle except one seed at $5w_c$ ($0.055$
+over), but not at $B=3$ (Table~\ref{tab:learned-perseed}), and they send none to its edge midpoints,
+where the exact field sends $0.426$ at $2w_c$. Networks trained with label
+noise match the second moment of the label-noise reference in $d=2$ for $h\ge0.05$, but not on CIFAR-10, where $0.168$ ($h=4$) and $0.276$ ($h=6$) of their samples fail the ratio
 test of \citet{yoon2023memorization}, which all exact-field samples pass; most still copy one image under
 self-supervised copy detection \citep{pizzi2022self} and the criterion of
 \citet[Section~5.1]{carlini2023extracting} (Appendix~\ref{app:kernel-protocol}).
@@ -1992,14 +1982,13 @@ there are not covered. All results
 concern the deterministic flow, not stochastic samplers. ``Only
 reweight'' concerns the limit $t\uparrow1$: at a positive cutoff some mass lies near a tie
 (Appendix~\extref{apx:finite-cutoff}); it vanishes as $\eps\to0$ but grows
-as $h$ decreases, tending to that of the hard average, so no bound uniform in $h$ is small: at a
-cutoff $\eps$ the two classes separate only where $\eps B$ is small, and we give no bound for
-learned fields. Nonhyperbolic profiles other than the conjunction at $w_c$ and
+as $h$ decreases, so no bound uniform in $h$ is small: at a cutoff $\eps$ the two classes separate
+only where $\eps B$ is small. We give no bound for learned fields. Nonhyperbolic profiles other than the conjunction at $w_c$ and
 degenerate faces (Remark~\ref{rem:generic}) are not classified, and Proposition~\ref{prop:twoatom}
 is necessary only.
 
 Outside one dimension the numerics are proxies, except the interval-certified sink balls of Appendix~\ref{apx:certsink}. Blend runs use two MLP
-types in $d\le2$ with three to five seeds, and the label-noise runs add one U-Net on CIFAR-10;
+types in $d\le2$ with three to five seeds (an incomplete grid in $d=8$ and $32$ is inconclusive; Appendix~\ref{app:learned-composition}), and the label-noise runs add one U-Net on CIFAR-10;
 text-conditioned samplers are untested.
 \else
 \paragraph{Theory scope.}
@@ -2078,11 +2067,11 @@ text-conditioned samplers are untested.
 
 \ificlr
 With positive priors, mixtures, fixed two-field combinations and bounded nonnegative schedules of
-bounded variation only reweight the training examples as $t\to1$ at fixed $h$; among combinations with constant coefficients, leaving
-the training set needs three or more fields with a subtracted one, intermediate at a two-atom tie,
-as in the conjunction above $w_c$. Such blends need strictly positive priors on labels combined
-across records, which no known pipeline uses, and concern the deterministic exact flow;
-whether trained samplers reach them is open.
+bounded variation only reweight the training examples as $t\to1$ at fixed $h$; with constant coefficients, leaving
+the training set needs three or more fields, one of them subtracted,
+as in the conjunction above $w_c$. This threshold needs strictly positive priors on labels combined
+across records, and we know of no pipeline that combines such labels. Hard class labels leave no threshold, a local
+result (Proposition~\ref{prop:shared-tie}). Whether trained samplers reach blends is open.
 \else
 With positive priors, among combinations of exact fields of the unmodified data with constant
 coefficients and no added noise, leaving the training set needs three or more fields with a
@@ -2147,13 +2136,15 @@ arm of \citet{somepalli2023copying} that adds Gaussian noise to the text embeddi
 and runs prompted with training captions if those captions identify one image, which we have not
 checked. For classifier-free guidance on captions shared by several images, as in the Imagenette
 runs of \citet{jain2025attraction}, our results do not say this (Table~\ref{tab:interventions}),
-and neither study measures the copy share. Under label noise, which record the exact field returns, and with
+and for the arms discussed here both studies report the 95th percentile of a similarity score, not the share of outputs that copy a record. Under label noise, which record the exact field returns, and with
 which probability $p_i^{(h)}(y)$, follow from the query, the bandwidth and the training labels, so
 anyone who holds the labels can rank the records. Labels are public when captions or class names
-are released, and when they are part of the record, as in inpainting. For the adversary of
-\citet[Section~5.3]{carlini2023extracting}, who holds half of a CIFAR-10 training image, the exact
-field returns that image in one query with median probability $0.93$ at $h=4$ and $0.15$ at $h=6$
-over our $48$ conditions (Appendix~\ref{app:kernel-protocol}). We have not shown that this holds for trained
+are released, and when they are part of the record, as in inpainting. Take an adversary who holds half of a CIFAR-10 training image, as in
+\citet[Section~5.3]{carlini2023extracting}, and queries with it as the label. With $N=2000$ training
+images the exact field returns that image in one query with
+median probability $0.93$ at $h=4$ and $0.15$ at $h=6$ over our $48$ conditions (Appendix~\ref{app:kernel-protocol}); every further image
+lowers these values. Their attack differs: it inpaints with an unconditional model, draws $5000$
+samples per image and ranks them. We have not shown that this holds for trained
 image models, which do not follow the reference in our experiments. The results also have a dual
 use. In our computed examples stronger guidance concentrates the endpoint law on fewer records
 (Figure~\ref{fig:unrolled}(a,b)), which we have not proved in general; this raises the exposure of
@@ -2165,10 +2156,10 @@ single out the exact field.
 Blends add a harm that verbatim outputs do not: a midpoint fails the nearest-neighbour ratio test
 for copies, yet gives both records to an adversary who holds one of them, and midpoints along an odd cycle
 of pairs give every record on it to an adversary who holds none (Appendix~\extref{app:moved-intro}).
-Under the exact field and as $t\to1$, the composition thresholds indicate which pairs of
-conditions blend which pairs of records; at a positive cutoff they do not separate the mass near a
+Under the exact field and as $t\to1$, the composition thresholds say from which guidance on a pair of
+conditions can blend a pair of records, not how often it does; at a positive cutoff they do not separate the mass near a
 tie (Section~\ref{sec:limitations}). This risk is not shown for deployed samplers: in our experiments (two MLP types, $d\le2$)
-standard velocity networks miss these blends, networks reach them in more than one seed only with
+standard velocity networks do not reproduce how these blends depend on guidance, networks reach them in more than one seed only with
 an oracle input centred at a known tie, and even then not in every seed
 (Section~\ref{sec:intervention-tests}), and our results concern the deterministic flow, not
 stochastic samplers. Fixed-step sampling is not a reliable mitigation: in our positive control
@@ -2345,7 +2336,7 @@ Result & Proof & Main ingredients\\
 \midrule
 Fact~\ref{fact:exact}(a),(b) & \ref{apx:pf-hard} & $L^2$ decomposition; Lemma~\ref{lem:cov}\\
 Fact~\ref{fact:exact}(c), Thm.~\ref{thm:endpoint} & \ref{apx:pf-kernel} & Lemmas~\ref{lem:cov}--\ref{lem:mixture-coupling}: Bayes' rule, uniqueness for the continuity equation\\
-Thms.~\ref{thm:hardconj}, \ref{thm:hardconj-class} (hard conjunction) & \ref{apx:pf-hardconj} & a proximal point of $g$; uniform log-sum-exp bound and one-sided monotonicity; local trapping balls\\
+Thms.~\ref{thm:hardconj}, \ref{thm:hardconj-class}, Prop.~\ref{prop:shared-tie} (hard conjunction) & \ref{apx:pf-hardconj} & a proximal point of $g$; uniform log-sum-exp bound and one-sided monotonicity; local trapping balls\\
 \addlinespace
 Lemmas~\ref{lem:conv}, \ref{lem:volume} & \ref{apx:general-steps} & the shared template: finite kinetic energy $\Rightarrow$ convergence; volume expansion $\Rightarrow$ null off-support basins\\
 Thm.~\ref{thm:posmix} & \ref{apx:pf-posmix} & Lemmas~\ref{lem:basic}--\ref{lem:volume}; averaged log-partition energy\\
@@ -2401,11 +2392,11 @@ other methods of Section~\ref{sec:related}.\fi}
 Intervention on the exact field & Positive priors ($h>0$) & Hard, identifying labels & Hard, shared labels\\
 \midrule
 One conditional field & atoms, reweighted (Thm.~\ref{thm:endpoint}) & the identified atom, every source (Fact~\ref{fact:exact}(b)) & atoms of the class, a.s.\ (Thm.~\ref{thm:posmix} on the class)\\
-Positive field mixtures, e.g., label averaging, guidance $w\in[-1,0)$ & atoms, a.s.\ (Thm.~\ref{thm:posmix}) & label averaging: the weighted average of the atoms, every source \eqref{eq:hard-average} & class-label averaging ($w=0$ below) charges a two-class tie (Thm.~\ref{thm:hardconj-class}(c))\\
+Positive field mixtures, e.g., label averaging, guidance $w\in[-1,0)$ & atoms, a.s.\ (Thm.~\ref{thm:posmix}) & label averaging: the weighted average of the atoms, every source \eqref{eq:hard-average} & class-label averaging ($w=0$ below) charges a midpoint whose only nearest atoms are one of each class (Thm.~\ref{thm:hardconj-class}(c))\\
 Guidance $w\ge0$, fixed or a bounded nonnegative schedule of bounded variation & atoms, a.s.\ (Thm.~\ref{thm:twofields}) & the identified atom (Thm.~\ref{thm:twofields}(b,\,b$'$); cf.\ \citealp{liu2026geometric}) & fixed $w>0$: a class atom or a tie of class atoms \citep{liu2026geometric}; mass at ties open\\
 Any fixed affine combination of two fields, e.g., negative prompt by substitution & atoms, a.s.\ (Thm.~\ref{thm:twofields}(a)) & of two identifying fields: that combination of their atoms, every source & finitely many endpoints \citep{liu2026geometric}; which carry mass open\\
-Conjunction: guidance applied to an average of conditional fields & at a two-atom tie with half log-odds $\pm B$, the midpoint, positive probability exactly for $w>w_c$ (Thm.~\ref{thm:composition}, Cor.~\ref{cor:wc-exact}); otherwise Prop.~\ref{prop:twoatom} and a matrix test (Thm.~\ref{thm:spectral}) & one point, every source; the midpoint at a two-atom tie, every $w\ge0$ (Thm.~\ref{thm:hardconj}; convergence: \citealp{liu2026geometric}) & it charges a two-class tie for every $w\ge0$; no global result for $w>0$ (Thm.~\ref{thm:hardconj-class})\\
-Three or more fields, constant coefficients & at a two-atom tie, a blend only if an intermediate field is subtracted (Prop.~\ref{prop:twoatom}) & -- & --\\
+Conjunction: guidance applied to an average of conditional fields & at a two-atom tie with half log-odds $\pm B$, the midpoint, positive probability exactly for $w>w_c$ (Thm.~\ref{thm:composition}, Cor.~\ref{cor:wc-exact}); otherwise Prop.~\ref{prop:twoatom} and a matrix test (Thm.~\ref{thm:spectral}) & one point, every source; the midpoint at a two-atom tie, every $w\ge0$ (Thm.~\ref{thm:hardconj}; convergence: \citealp{liu2026geometric}) & it charges a midpoint whose only nearest atoms are one of each class, for every $w\ge0$, and some virtual atoms (part (b)); no global result for $w>0$ (Thm.~\ref{thm:hardconj-class})\\
+Three or more fields, constant coefficients & at a two-atom tie, a blend only if an intermediate field is subtracted (Prop.~\ref{prop:twoatom}) & without the unconditional field: one point, every source; with it, at a coefficient other than $1$: finitely many endpoints \citep{liu2026geometric}, which carry mass open & --\\
 \ificlr\else
 Guidance against another exact field, e.g., autoguidance~\citep{karras2024autoguidance} with an exact field in place of the weaker model (not autoguidance as practised) & atoms, a.s.\ (Thm.~\ref{thm:twofields}(a)) & of two identifying fields: that combination of their atoms, every source & finitely many endpoints \citep{liu2026geometric}; which carry mass open\\
 Condition annealing at inference~\citep{sadat2024cads}, a time-dependent prior & -- & -- & --\\
@@ -2421,8 +2412,10 @@ Outside the class: endpoint noise $\rho>0$ & atoms convolved with $\N(0,\rho^2I_
 \noindent\textbf{What the answer changes for guidance and composition.} As $t\to1$ at fixed
 $h$ and with positive priors, a conjunction of two conditions with half
 log-odds $\pm B$ at a tie blends them above $w_c\approx4e^{-2B}$, which our trained networks
-reproduce only with an input centred at the known tie (Table~\ref{tab:learned-main}). For other recipes with positive priors, Theorem~\ref{thm:spectral} decides at each
-nondegenerate profile; under hard conditioning the conjunction blends at every $w\ge0$, locally for shared labels (Table~\ref{tab:interventions}).
+reproduce in more than one seed only with an input centred at the known tie (Table~\ref{tab:learned-main}).
+Projective composition~\citep{bradley2025mechanisms} aims at off-support combinations on purpose; ours
+arise from fixed guidance on finite data. For other recipes with positive priors, Theorem~\ref{thm:spectral} decides at each
+nondegenerate profile; under hard conditioning the conjunction blends such a tie at every $w\ge0$, for shared labels if the two examples are in different classes and then locally (Table~\ref{tab:interventions}).
 
 
 Section~\ref{sec:theory} summarises
@@ -3230,7 +3223,12 @@ trajectory to the labelled atom in Theorem~\ref{thm:twofields}(b) also follows f
 Theorem~2.5 and Corollary~3.7. With class labels the class support is nested in the full one, and
 for a fixed $w>0$ the same results place every endpoint at an atom of the class or at a tie of
 atoms of the class (Table~\ref{tab:interventions}); we do not decide whether such ties carry
-positive probability. Every trajectory of a fixed affine combination of two hard-conditioned
+positive probability. The same reduction covers any number of fields at hard identifying labels. Let
+$\sum_kc_k(a_k-x)/\eps+(1-C)v_{\mathrm{unc}}$ be a constant combination with $C=\sum_kc_k\ne0$. Its first
+part is $C$ times the exact field of the one-atom law at $\sum_kc_ka_k/C$, so it combines the fields of
+two finite atomic laws with weights $C$ and $1-C$, one of which is nonnegative, and every trajectory
+converges to one of finitely many points by their Theorem~2.5(i). For $C=1$ every source ends at
+$\sum_kc_ka_k$; the case $C=0$ is not covered. Every trajectory of a fixed affine combination of two hard-conditioned
 fields converges, by their Theorem~2.5(i), to one of the finitely many nearest-support equilibria
 of the two class supports, so for every source the endpoint law is finitely supported (their
 Corollary~3.5). These equilibria need not be atoms; which of them are reached, and with what
@@ -5330,9 +5328,8 @@ under the hypotheses of (a) and (b), so Step 1 gives $\Pr(X_1=z)=0$. Step 5 is (
 The recipe of Section~\ref{sec:conjunction} combines the unconditional, positive and negative
 fields with coefficients $1-s+s_{\mathrm{neg}}$, $s$ and $-s_{\mathrm{neg}}$, which sum to one. By
 Proposition~\ref{prop:twoatom}(b) it can blend $a$ and $b$ only if
-$0<B(p_{\mathrm{neg}})<B(p_{\mathrm{pos}})$ and $1-s+s_{\mathrm{neg}}>0$. The next result is the
-full form of Proposition~\ref{prop:negprompt-int}, with the interval of negative scales that blend in
-that case made explicit. For instance, at $B(p_{\mathrm{pos}})=2$ and $B(p_{\mathrm{neg}})=\tfrac14$ the
+$0<B(p_{\mathrm{neg}})<B(p_{\mathrm{pos}})$ and $1-s+s_{\mathrm{neg}}>0$. The next result
+gives the interval of negative scales that blend in that case. For instance, at $B(p_{\mathrm{pos}})=2$ and $B(p_{\mathrm{neg}})=\tfrac14$ the
 interval $I_s$ is $(3.41,6.06)$ at $s=0.91$ (Table~\extref{tab:negprompt}). Write $r_+=e^{2B(p_{\mathrm{pos}})}$ and
 $r_-=e^{2B(p_{\mathrm{neg}})}$, and for $x>0$ put
 \begin{align*}
@@ -6130,6 +6127,12 @@ sources & \multicolumn{4}{>{\raggedright\arraybackslash}p{0.78\textwidth}@{}}{th
 \end{tabular}
 \end{table}
 
+\emph{Higher dimension.} Of $27$ planned runs in $d=8$, $32$ and $128$ at $B=1$, $10$ finished, none of
+them in $d=128$ or with the tie-centred input. At $2w_c$, $5w_c$ and $10w_c$ they end at most $0.002$ of
+$1024$ sources within $0.05$ of the midpoint, where the exact field ends $0.400$ to $0.997$. In four of
+them some trajectories leave the unit ball by orders of magnitude. The grid does not test whether the
+tie-centred input helps in higher dimension, and we draw no conclusion from it.
+
 Table~\ref{tab:learned-perseed} gives the counts of Table~\ref{tab:learned-main} per seed. At $B=3$ and $w=0$ the exact field ends no source at the midpoint, but the velocity networks end $40$,
 $437$, $0$, $13$ and $0$ of the $2048$ sources within $0.05$ of it, a mean fraction of $0.048$.
 
@@ -6260,9 +6263,9 @@ CIFAR-10 tolerances & handoff $10^{-12}\to10^{-9}$; relative integration $10^{-6
 fixed-step check & log-time RK4 resolution doubled & every atom assignment unchanged & Table~\extref{tab:stress}\\
 \midrule
 \multicolumn{4}{@{}l}{\emph{Learned fields ($d\le2$, five seeds)}}\\
-network input & standard; $\operatorname{asinh}(tx/\eps^2)$ centred at the tie; centred elsewhere & a blend is reproduced only with the input centred at the tie & Table~\ref{tab:learned-main}, App.~\extref{apx:bottleneck-runs}\\
+network input & standard; $\operatorname{asinh}(tx/\eps^2)$ centred at the tie; centred elsewhere & a blend is reproduced in more than one seed only with the input centred at the tie & Table~\ref{tab:learned-main}, App.~\extref{apx:bottleneck-runs}\\
 parametrisation, with that input & velocity; data predictor & data predictor within $0.029$ of the exact fraction in every seed at $B\le2$; velocity only in some seeds and at some strengths & Table~\ref{tab:learned-perseed}\\
-separation $B$, with that input & $1,2$; $3$ & within $0.036$ in four of five seeds at $B=3$ & Table~\ref{tab:learned-perseed}\\
+separation $B$, with that input & $1,2$; $3$ & at $B=3$ four of five seeds within $0.036$; two of them leave the midpoint empty just above $w_c$, where the exact fraction is at most $0.036$ & Table~\ref{tab:learned-perseed}\\
 training at $B=1$, standard input & log-uniform $1-t$; separate unconditional network & the midpoint is still missed & Table~\extref{tab:learned-composition}\\
 radius $\delta$ and cutoff $\eps$ & $\delta=0.02$, $0.05$, $0.1$; $\eps=10^{-3}$, $10^{-4}$, $10^{-5}$ & data predictor with that input: at most one source, except in one triangle seed at $\eps=10^{-3}$ ($113$ and $36$ fewer); standard velocity network at $B=1$, $2w_c$: one seed ends $281$ of $2048$ sources within $0.1$, none within $0.05$ & Table~\ref{tab:radius-cutoff}\\
 \midrule
