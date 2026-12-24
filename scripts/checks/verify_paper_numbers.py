@@ -1122,6 +1122,21 @@ check("S25: other training images at most 0.49", 1.0, float(max(_b0["max_cos_oth
 check("S25: copy of both at every threshold", 1.0, float(all(all(b["copy_of_both"].values()) for b in (_b0, _b1))), 0)
 check("S25: ratio test calls the midpoint off-support", 1.0, float(_b0["ratio_test_off_support"] and _b1["ratio_test_off_support"]), 0)
 check("S25: six of eight selected-pair midpoints copies of both at 0.608", 6, sum(s["copy_of_both"]["q0.99"] for s in _nd["selected_pairs_of_the_paper"]), 0)
+# Review 2026-12-22, item 16: what a filter for copies does with these midpoints; one close training image is enough.
+_near = [max(s["cos_a"], s["cos_b"], s["max_cos_other"]) for s in _nd["selected_pairs_of_the_paper"]]
+check("R16: midpoints with a training image above cosine 0.5", 8, sum(v > 0.5 for v in _near), 0)
+check("R16: the same at the 99% quantile", 8, sum(v > _nd["thresholds"]["q0.99"] for v in _near), 0)
+check("R16: the same at the 99.9% quantile", 1, sum(v > _q999 for v in _near), 0)
+check("R16: smallest of the eight largest cosines", 0.619, _r3(min(_near)), 1e-9)
+check("R16: largest of the eight largest cosines", 0.894, _r3(max(_near)), 1e-9)
+check("R16: share of held-out images flagged at the 99% quantile", 0.01, _thr["0.99"]["heldout_false_copy_share"], 1e-9)
+check("R16: share of held-out images flagged at the 99.9% quantile", 0.001, _thr["0.999"]["heldout_false_copy_share"], 1e-9)
+check("R16: the ratio test flags none of the eight", 1.0, float(all(s["ratio_test_off_support"] for s in _nd["selected_pairs_of_the_paper"])), 0)
+for _s in (r"the one that flags $1\%$ of held-out images flags the midpoints of all eight of our selected CIFAR-10 pairs",
+           r"and the one that flags $0.1\%$ flags only one of them",
+           r"training image range from $0.619$ to $0.894$, so on this descriptor it withholds all eight at cosine $0.5$",
+           r"and at the $99\%$ quantile, and one at the $99.9\%$ quantile. The ratio test flags none of them."):
+    in_tex(_s)
 for _s in (r"Appendix~\ref{app:kernel-protocol} is" + "\n" + r"$0.805$", r"at cosine $0.960$ and $0.932$ and pixel distance $7.22$ and $8.18$",
            r"farther than $4.7\,r$ from its midpoint", r"$0.125$, $0.107$ and $0.086$ for the first pair and $0.039$, $0.357$, $0.869$ and $0.992$",
            r"first pair and $0.948$ and $0.962$ to those", r"cosine to the farther image is at", r"against $0.948$ and",

@@ -745,8 +745,8 @@ images \citep{carlini2023extracting,somepalli2023diffusion}, and membership can 
 their losses or trajectories \citep{duan2023are,matsumoto2023membership}, also for flow
 matching \citep{sesmat2026leaks}. Formal protection comes from private training
 \citep{dockhorn2023differentially}. Our results concern the exact field, not a trained model:
-they say which sampler settings can return a training record there. They are not an attack or a
-defence.
+they say which sampler settings can return a training record there. They are not an attack on any
+deployed model, nor a defence.
 }%
 
 % ==========================================================================
@@ -2124,7 +2124,7 @@ learned composition beyond $d\le32$, in particular for text-conditioned image sa
 This work studies when the exact field of conditional flow matching, the regression target of a
 trained sampler, returns training examples; a record
 leaks when a sampler returns it, a copy, or a point from which it can be reconstructed. The
-results are neither an attack nor a defence, and the answer they give for sensitive data is
+results are not an attack on any deployed model, nor a defence, and the answer they give for sensitive data is
 negative: under the exact field and with label noise, label
 averaging, guidance with $w\in[-1,0)$ and bounded nonnegative guidance schedules of bounded
 variation give no guarantee against replication, because
@@ -2150,12 +2150,12 @@ runs of \citet{jain2025attraction}, our results do not say this (Table~\ref{tab:
 and for the arms discussed here both studies report the 95th percentile of a similarity score, not the share of outputs that copy a record. Under label noise, which record the exact field returns, and with
 which probability $p_i^{(h)}(y)$, follow from the query, the bandwidth and the training labels, so
 anyone who holds the labels can rank the records. Labels are public when captions or class names
-are released, and when they are part of the record, as in inpainting. Take an adversary who holds half of a CIFAR-10 training image, as in
-\citet[Section~5.3]{carlini2023extracting}, and queries with it as the label. With $N=2000$ training
+are released, and when they are part of the record, as in inpainting. Take an adversary with the knowledge assumed by
+\citet[Section~5.3]{carlini2023extracting}, half of a CIFAR-10 training image, who queries with it as the label. With $N=2000$ training
 images the exact field returns that image in one query with
 median probability $0.93$ at $h=4$ and $0.15$ at $h=6$ over our $48$ conditions (Appendix~\ref{app:kernel-protocol}); every further image
-lowers these values. Their attack differs: it inpaints with an unconditional model, draws $5000$
-samples per image and ranks them. We have not shown that this holds for trained
+lowers these values. Their model and attack differ: they inpaint with an unconditional model, draw $5000$
+samples per image and rank them. We have not shown that this holds for trained
 image models, which do not follow the reference in our experiments. The results also have a dual
 use. In our computed examples stronger guidance concentrates the endpoint law on fewer records
 (Figure~\ref{fig:unrolled}(a,b)), which we have not proved in general; this raises the exposure of
@@ -2164,9 +2164,19 @@ the favoured records, as label noise lowers it by spreading the weights
 guidance raises memorisation in trained models~\citep{jain2025attraction} and with the Bayes-optimal analysis of \citet{kim2025how}; any mechanism
 by which guidance sharpens a learned conditional law would predict the same reports, so they do not
 single out the exact field.
-Blends add a harm that verbatim outputs do not: a midpoint fails the nearest-neighbour ratio test
-for copies, yet gives both records to an adversary who holds one of them, and midpoints along an odd cycle
-of pairs give every record on it to an adversary who holds none (Appendix~\extref{app:moved-intro}).
+Blends add a harm that verbatim outputs do not: a filter for copies can miss them, and they still give
+records away. The nearest-neighbour ratio test never flags an exact midpoint, whose two nearest records are
+equally far. For the copy-detection descriptor SSCD~\citep{pizzi2022self} it depends on the threshold:
+the one that flags $1\%$ of held-out images flags the midpoints of all eight of our selected CIFAR-10 pairs,
+and the one that flags $0.1\%$ flags only one of them (Appendix~\extref{app:cifar-composition}).
+Suppose that copies are filtered out, and that an adversary knows the training labels, chooses the
+conditions to compose, sees every released output, and recognises which of them are blends and of which
+records. If it holds one of the two records, one midpoint gives it the other; unlike the informed adversary
+of \citet{balle2022reconstructing}, it needs neither the model's parameters nor every other record. If it
+holds none, midpoints along an odd cycle of pairs give every record on the cycle
+(Appendix~\extref{app:moved-intro}). We have not tested how well blends can be recognised, but the inner
+product of two mixtures can tell whether they share an image~\citep[Section~2.1]{huang2020instahide}, and
+attacks recover private images even from mixtures with random sign flips~\citep{carlini2021private,huang2020sample}.
 Under the exact field and as $t\to1$, the composition thresholds say from which guidance on a pair of
 conditions can blend a pair of records, not how often it does; at a positive cutoff they do not separate the mass near a
 tie (Section~\ref{sec:limitations}). This risk is not shown for deployed samplers: in our experiments (two MLP types, $d\le2$)
@@ -2178,7 +2188,9 @@ stochastic samplers. Fixed-step sampling is not a reliable mitigation: in our po
 in a blow-up coordinate. State-dependent composition operators such as the AND
 operator of~\citet{skreta2025superposition} are not covered. Moving the support requires a change such as endpoint noise, which
 does not by itself hide the source record and is averaged away by repeated queries; formal
-guarantees come from private training~\citep{dockhorn2023differentially}, which we do not analyse.
+guarantees come from private training~\citep{dockhorn2023differentially}, where the success of any
+reconstruction attack can be bounded~\citep{hayes2023bounding}, or from copyright criteria such as near
+access-freeness~\citep{vyas2023provable}; we analyse neither.
 All experiments use synthetic data and the public CIFAR-10 dataset; no personal or human-subject
 data are involved.
 }%
