@@ -32,12 +32,14 @@ script: text that overlaps other text, a legend or label on plotted data, or tex
 fails the build; then `pdf_textcheck.py` checks the finished PDFs (word boxes from
 `pdftotext -bbox-layout` against each other and against a text-free Ghostscript rendering), which
 also covers the TikZ figures; run it with `--figures-only` on a built paper
-(`submit/pdf/*.pdf`) to check every figure as printed, in the host class's fonts. Figures are drawn at a fixed width (5.5 in, the phase diagram 3.6 in) without a
+(`submit/pdf/*.pdf`) to check every figure as printed, in the host class's fonts. Figures are drawn at a fixed width (5.5 in, the phase diagram 3.6 in, the title-page column figure 3.25 in) without a
 tight bounding box, so they print at the size they are drawn.
 
 | Paper | Figure (`<paper>/figures/`) | Script (`scripts/figures/`) |
 |---|---|---|
 | A | `fig_unrolled_exact.pdf` | `make_theory_hero_figure.py` |
+| A | `fig_unrolled_exact_col.pdf` (`LAYOUT=icmlcol`: one column, title page) | `make_theory_hero_figure.py` |
+| A | `fig_phase_diagram_icml.pdf` (`LAYOUT=icml`: 2.625 in, beside the tie schematic) | `make_phase_diagram_figure.py` |
 | A | `fig_composition.pdf` | `make_composition_figure.py` |
 | A | `fig_composition_cifar.pdf` (ICML layout, with the CIFAR-10 panel) | `make_composition_figure.py` |
 | A | `fig_signed_combinations.pdf` | `make_signed_combinations_figure.py` |

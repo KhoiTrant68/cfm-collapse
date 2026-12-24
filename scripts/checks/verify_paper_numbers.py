@@ -1763,7 +1763,8 @@ for _s in (r"data predictors end within $0.029$ of the exact",
            r"on the triangle except one seed at $5w_c$ ($0.055$",
            (r"over), but not at $B=3$ (Table~\ref{tab:learned-perseed})" if "main_conf" in os.environ.get("PAPER_A_TEX", "")
             else r"at $B=3$ seed~$0$ leaves the midpoint empty up to $5w_c$ and seeds~$1$ and~$4$ just above $w_c$"),
-           r"leaves the midpoint empty up to $5w_c$",
+           (r"leaves it empty up to $5w_c$" if "main_conf" in os.environ.get("PAPER_A_TEX", "")
+            else r"leaves the midpoint empty up to $5w_c$"),
            r"put $0.048$ of their sources at the midpoint at $w=0$",
            r"within $0.018$ on the triangle except in one seed at $5w_c$",
            r"$24$ sources ($0.012$) of the exact count in every seed",

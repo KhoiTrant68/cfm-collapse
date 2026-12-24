@@ -73,6 +73,7 @@ def words_by_page(pdf: Path, first: int | None, last: int | None):
 def render_textless(pdf: Path, page: int, td: Path) -> np.ndarray:
     out = td / f"p{page}.png"
     subprocess.run(["gs", "-q", "-dNOPAUSE", "-dBATCH", "-dSAFER", "-dFILTERTEXT",
+                    "-dMaxBitmap=10000",  # gs 9.55 filters no text on a page small enough to skip banding
                     "-sDEVICE=png16m", f"-r{DPI}", f"-dFirstPage={page}", f"-dLastPage={page}",
                     "-dTextAlphaBits=1", "-dGraphicsAlphaBits=4",
                     f"-sOutputFile={out}", str(pdf)], check=True)

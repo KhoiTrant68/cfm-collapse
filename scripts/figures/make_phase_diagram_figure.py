@@ -40,7 +40,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 OUTDIR = Path("results/paperA_figs_20261203")
 CACHE = OUTDIR / "phase_diagram.npz"
-OUT = Path("paper_theory/figures/fig_phase_diagram.pdf")
+# LAYOUT=icml: a narrower copy (2.625 in, no strip, no dashed line), printed unscaled beside the tie schematic.
+COMPACT = os.environ.get("LAYOUT") == "icml"
+OUT = Path("paper_theory/figures/fig_phase_diagram" + ("_icml" if COMPACT else "") + ".pdf")
 LOGW = np.linspace(-3.0, 2.0, 41)
 BS = np.round(np.linspace(0.25, 4.0, 39), 6)
 TOL = 1e-8
@@ -94,11 +96,14 @@ def draw() -> None:
     use_paper_style()
     z = np.load(CACHE)
     logw, Bs, P = z["logw"], z["B"], z["P"]
-    W_IN, H_IN = 3.6, 2.35
+    W_IN, H_IN = (2.625, 1.625) if COMPACT else (3.6, 2.35)
+    aw, ah, xs, xc = (1.62, 1.05, 0, 2.11) if COMPACT else (2.25, 1.72, 2.76, 3.03)
     fig = plt.figure(figsize=(W_IN, H_IN))
-    ax = fig.add_axes((0.45 / W_IN, 0.40 / H_IN, 2.25 / W_IN, 1.72 / H_IN))
-    sx = fig.add_axes((2.76 / W_IN, 0.40 / H_IN, 0.13 / W_IN, 1.72 / H_IN))
-    cax = fig.add_axes((3.03 / W_IN, 0.40 / H_IN, 0.07 / W_IN, 1.72 / H_IN))
+    ax = fig.add_axes((0.42 / W_IN, 0.38 / H_IN, aw / W_IN, ah / H_IN)) if COMPACT else \
+        fig.add_axes((0.45 / W_IN, 0.40 / H_IN, aw / W_IN, ah / H_IN))
+    if not COMPACT:
+        sx = fig.add_axes((xs / W_IN, 0.40 / H_IN, 0.13 / W_IN, ah / H_IN))
+    cax = fig.add_axes((xc / W_IN, (0.38 if COMPACT else 0.40) / H_IN, 0.07 / W_IN, ah / H_IN))
     cmap = LinearSegmentedColormap.from_list("blend", BLEND_RAMP, N=256)
     dw, dB = (logw[1] - logw[0]) / 2, (Bs[1] - Bs[0]) / 2
     xe = 10 ** np.concatenate([logw - dw, [logw[-1] + dw]])
@@ -109,34 +114,43 @@ def draw() -> None:
                     zorder=2)
     Bf = np.linspace(ye[0], ye[-1], 400)
     ax.plot(1 / np.sinh(Bf) ** 2, Bf, color=INK, lw=LW["theory"], zorder=4)
-    ax.plot(4 * np.exp(-2 * Bf), Bf, color=INK, lw=LW["theory"], ls=(0, (3, 2)), zorder=4)
+    if not COMPACT:
+        ax.plot(4 * np.exp(-2 * Bf), Bf, color=INK, lw=LW["theory"], ls=(0, (3, 2)), zorder=4)
     ax.set_xscale("log")
     ax.set_xlim(xe[0], xe[-1]); ax.set_ylim(ye[0], ye[-1])
     ax.set_xticks([1e-3, 1e-2, 1e-1, 1, 10, 100])
     ax.set_xlabel(r"guidance strength $w$")
-    ax.set_ylabel(r"label separation $B=u_0\ell/h^2$")
+    ax.set_ylabel("separation $B$" if COMPACT else r"label separation $B=u_0\ell/h^2$")
     # labels in the white region (P_0 = 0, below the threshold), leaders drawn as patches
     from matplotlib.patches import FancyArrowPatch
-    ax.text(1.3e-3, 0.36, r"tie repels: $P_0=0$", fontsize=7, color=GREY, ha="left", va="center")
-    ax.text(12, 3.55, "tie attracts:\n" r"$P_0>0$", fontsize=7, color="white", ha="center",
+    ax.text(1.3e-3, 0.52 if COMPACT else 0.36, "no blend" if COMPACT else r"tie repels: $P_0=0$",
+            fontsize=7, color=GREY, ha="left", va="center")
+    ax.text(12, 3.3 if COMPACT else 3.55, "blend" if COMPACT else "tie attracts:\n" r"$P_0>0$", fontsize=7,
+            color="white", ha="center",
             va="center", linespacing=1.1)
-    ax.text(1.3e-3, 1.42, "threshold\n" r"$w_c=1/\sinh^2B$", fontsize=7, color=INK, ha="left",
-            va="center", linespacing=1.1)
-    ax.add_patch(FancyArrowPatch((4.2e-2, 1.42), (1 / math.sinh(1.42) ** 2, 1.42), arrowstyle="-",
+    ax.text(1.3e-3, 1.42, r"$w=w_c$" if COMPACT else "threshold\n" r"$w_c=1/\sinh^2B$", fontsize=7,
+            color=INK, ha="left", va="center", linespacing=1.1)
+    ax.add_patch(FancyArrowPatch((2.0e-2 if COMPACT else 4.2e-2, 1.42), (1 / math.sinh(1.42) ** 2, 1.42), arrowstyle="-",
                                  lw=0.5, color=INK, shrinkA=0, shrinkB=1.5, zorder=5))
-    ax.text(1.3e-3, 0.86, r"$4e^{-2B}$ (dashed)", fontsize=7, color=INK, ha="left", va="center")
-    ax.add_patch(FancyArrowPatch((5.0e-2, 0.86), (4 * math.exp(-2 * 0.62), 0.62), arrowstyle="-",
+    if not COMPACT:
+        ax.text(1.3e-3, 0.86, r"$4e^{-2B}$ (dashed)", fontsize=7, color=INK, ha="left", va="center")
+        ax.add_patch(FancyArrowPatch((5.0e-2, 0.86), (4 * math.exp(-2 * 0.62), 0.62), arrowstyle="-",
                                  lw=0.5, color=INK, shrinkA=0, shrinkB=1.5, zorder=5))
-    fig.text(0.45 / W_IN, (0.40 + 1.72 + 0.07) / H_IN, "conjunction, "
+    if COMPACT:
+        from figstyle_paperA import lead_text
+        lead_text(fig, 0.0, 1.49 / H_IN, "c", "Where the midpoint has mass", fontsize=TITLE_PT)
+    else:
+        fig.text(0.45 / W_IN, (0.40 + 1.72 + 0.07) / H_IN, "conjunction, "
              r"$(1+w)\,\frac{1}{2}(v_++v_-)-w\,v^\star_{\mathrm{unc}}$", fontsize=TITLE_PT, ha="left",
              va="bottom", color=INK)
     style(ax)
     # strip: guidance on one field, P_0 = 0 for every w and B (a theorem, not a computation)
-    sx.set_xlim(0, 1); sx.set_ylim(ye[0], ye[-1])
-    sx.set_xticks([]); sx.set_yticks([])
-    for s in sx.spines.values():
-        s.set_visible(True); s.set_linewidth(0.6); s.set_color("#999999")
-    sx.text(0.5, 0.5, r"guidance on one field: $P_0=0$", rotation=90, transform=sx.transAxes,
+    if not COMPACT:
+        sx.set_xlim(0, 1); sx.set_ylim(ye[0], ye[-1])
+        sx.set_xticks([]); sx.set_yticks([])
+        for s in sx.spines.values():
+            s.set_visible(True); s.set_linewidth(0.6); s.set_color("#999999")
+        sx.text(0.5, 0.5, r"guidance on one field: $P_0=0$", rotation=90, transform=sx.transAxes,
             ha="center", va="center", fontsize=7, color=GREY)
     cb = fig.colorbar(mesh, cax=cax, ticks=[0, 0.5, 1])
     cb.ax.tick_params(labelsize=7, length=2, width=0.5)

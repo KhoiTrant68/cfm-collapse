@@ -225,5 +225,63 @@ def main() -> None:
     print(f"  wrote {OUT}")
 
 
+def main_column() -> None:
+    """LAYOUT=icmlcol: one 3.25 in column for the title page. (a)-(c) the three maps in a row,
+    (d) the CIFAR-10 pair with its midpoint in the middle, native pixels."""
+    use_paper_style()
+    z = np.load(ROOT / "maps.npz")
+    S = json.loads((ROOT / "summary.json").read_text(encoding="utf-8"))
+    g, A = z["grid"], z["atoms"]
+    W, H = 3.25, 2.72
+    fig = plt.figure(figsize=(W, H))
+    inch = lambda x, y, w, h: fig.add_axes((x / W, y / H, w / W, h / H))   # noqa: E731
+    side, gap, x0, y0 = 1.03, 0.07, 0.01, 1.47
+    for k, (tag, name) in enumerate((("one_r0", "One field"), ("cfg_r2", "Guidance"),
+                                     ("conj_r2", "Composition"))):
+        xk = x0 + k * (side + gap)
+        ax = inch(xk, y0, side, side)
+        draw_map(ax, z[tag], g, A, show_blends=tag.startswith("conj"))
+        lead_text(fig, xk / W, (y0 + side + 0.05) / H, "abc"[k], name, fontsize=TITLE_PT)
+        for j, (dx, dy, ha) in enumerate(((0.0, 0.36, "center"), (-0.2, -0.16, "right"),
+                                          (0.2, -0.16, "left"))):
+            ax.text(A[j, 0] + dx, A[j, 1] + dy, rf"$a_{j + 1}$", ha=ha, va="center", fontsize=7,
+                    color=INK, path_effects=HALO, zorder=6)
+        mc = S["fields"][tag]["mc"]
+        blend = mc["edges"]["p"] + mc["centre"]["p"]
+        atoms = sum(mc[f"atom{j}"]["p"] for j in range(3))
+        print(tag, "atoms", round(atoms, 4), "blends", round(blend, 4))
+        lab = "ends on a blend: " + f"{100 * blend:.0f}%" if blend > 0 else "ends on a blend: 0%"
+        fig.text((xk + side / 2) / W, (y0 - 0.05) / H, lab, ha="center", va="top", fontsize=7,
+                 color=BLEND if blend > 0 else INK)
+    ts, y1 = 0.86, 0.17
+    xs = (0.01, 0.01 + (3.23 - ts) / 2, 3.24 - ts)
+    with np.load(IMAGES) as arc:
+        ai, aj = (arc[k].astype(float) / 255 for k in PAIR)
+    for i, (im, lab, col) in enumerate(((ai, "training image $a_i$", "#999999"),
+                                        ((ai + aj) / 2, r"blend $\frac{1}{2}(a_i\!+\!a_j)$", BLEND),
+                                        (aj, "training image $a_j$", "#999999"))):
+        ax = inch(xs[i], y1, ts, ts)
+        ax.imshow(im, interpolation="none")
+        ax.set_xticks([]); ax.set_yticks([]); ax.grid(False)
+        for s in ax.spines.values():
+            s.set_visible(True); s.set_color(col); s.set_linewidth(1.6 if i == 1 else 0.6)
+        fig.text((xs[i] + ts / 2) / W, (y1 - 0.03) / H, lab, ha="center", va="top", fontsize=7,
+                 color=INK)
+    for i, d in ((0, 1), (1, -1)):                                  # both images feed the blend
+        a, b = (xs[i] + ts + 0.05) / W, (xs[i + 1] - 0.05) / W
+        if d < 0:
+            a, b = b, a
+        fig.add_artist(FancyArrowPatch((a, (y1 + ts / 2) / H), (b, (y1 + ts / 2) / H),
+                                       transform=fig.transFigure, arrowstyle="-|>", lw=0.9,
+                                       mutation_scale=7, color=BLEND, shrinkA=0, shrinkB=0))
+    lead_text(fig, x0 / W, (y1 + ts + 0.05) / H, "d", "CIFAR-10, composition",
+              fontsize=TITLE_PT)
+    assert_inside_canvas(fig)
+    out = Path("paper_theory/figures/fig_unrolled_exact_col.pdf")
+    fig.savefig(out, bbox_inches=None, pad_inches=0.0)
+    plt.close(fig)
+    print(f"  wrote {out}")
+
+
 if __name__ == "__main__":
-    main()
+    main_column() if LAYOUT == "icmlcol" else main()
