@@ -32,14 +32,16 @@ script: text that overlaps other text, a legend or label on plotted data, or tex
 fails the build; then `pdf_textcheck.py` checks the finished PDFs (word boxes from
 `pdftotext -bbox-layout` against each other and against a text-free Ghostscript rendering), which
 also covers the TikZ figures; run it with `--figures-only` on a built paper
-(`submit/pdf/*.pdf`) to check every figure as printed, in the host class's fonts. Figures are drawn at a fixed width (5.5 in, the phase diagram 3.6 in, the title-page column figure 3.25 in) without a
+(`submit/pdf/*.pdf`) to check every figure as printed, in the host class's fonts. Figures are drawn at a fixed width (5.5 in, the phase diagram 3.6 in, the title-page column figure 3.25 in,
+the flow figures and the ICML layout of the composition figure 6.75 in, the tie potentials 4.05 in) without a
 tight bounding box, so they print at the size they are drawn.
 
 | Paper | Figure (`<paper>/figures/`) | Script (`scripts/figures/`) |
 |---|---|---|
 | A | `fig_unrolled_exact.pdf` | `make_theory_hero_figure.py` |
 | A | `fig_unrolled_exact_col.pdf` (`LAYOUT=icmlcol`: one column, title page) | `make_theory_hero_figure.py` |
-| A | `fig_phase_diagram_icml.pdf` (`LAYOUT=icml`: 2.625 in, beside the tie schematic) | `make_phase_diagram_figure.py` |
+| A | `fig_phase_diagram_icml.pdf` (`LAYOUT=icml`: 2.625 in, beside `fig_tie_potential.pdf`) | `make_phase_diagram_figure.py` |
+| A | `fig_flow_line.pdf`, `fig_tie_potential.pdf`, `fig_flow_plane.pdf`, `fig_flow_cifar.pdf` | `make_exact_flow_figures.py` (paths from `theory/exact_flow_paths.py`) |
 | A | `fig_composition.pdf` | `make_composition_figure.py` |
 | A | `fig_composition_cifar.pdf` (ICML layout, with the CIFAR-10 panel) | `make_composition_figure.py` |
 | A | `fig_signed_combinations.pdf` | `make_signed_combinations_figure.py` |
@@ -52,6 +54,7 @@ tight bounding box, so they print at the size they are drawn.
 | B | `fig_posterior_choice.pdf` | `make_collapse_choice_figure.py` |
 | B | `fig_heun.pdf`, `fig_image_training.pdf`, `fig_image_class.pdf` | `make_paperB_figures.py` (its other, superseded figures go to `figures_out/` when named) |
 
-The TikZ schematics live as `.tex` files in `<paper>/figures/tikz/`. The other scripts in
+The TikZ schematics live as `.tex` files in `<paper>/figures/tikz/`; paper A keeps `hero_interventions.tex` and
+`tie_mechanism.tex` there, but prints `fig_flow_line.pdf` and `fig_tie_potential.pdf` instead since 2026-12-24. The other scripts in
 `figures/` draw the README animations (`make_project_animations.py`, `make_collapse_animation.py`)
 or older figures into `figures_out/` (ignored by git).

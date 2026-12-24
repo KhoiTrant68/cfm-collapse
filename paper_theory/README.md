@@ -127,6 +127,14 @@ examples a blend needs a subtracted field whose log-odds lie strictly between th
   `learned_edge_counts`).
 - Figure 1 is `fig_unrolled_exact.pdf`, drawn by `scripts/figures/make_theory_hero_figure.py` from
   `results/theory_basin_map_20261121/` (no longer by `scripts/figures/make_edm_figures.py`).
+- `scripts/theory/exact_flow_paths.py` writes `results/exact_flow_paths_20261224/`: paths of the exact flows on two
+  atoms, on the triangle and for one CIFAR-10 pair, with their endpoint laws. `--line --plane` runs with
+  `uv run --no-project --with numpy --with scipy`; `--cifar` also needs torch and the 2000-image instance
+  (`scripts/theory/paperA_cifar_instance.py`).
+- `scripts/figures/make_exact_flow_figures.py` draws from them Figure 2 (`fig_flow_line.pdf`), Figure 3(a),(b)
+  (`fig_tie_potential.pdf`, closed forms) and the appendix figures `fig_flow_plane.pdf` and `fig_flow_cifar.pdf`.
+  Until 2026-12-24 Figures 2 and 3(a),(b) were the schematics `figures/tikz/hero_interventions.tex` and
+  `figures/tikz/tie_mechanism.tex`, which stay in the repository.
 
 ## What moved to paper B (mechanism)
 

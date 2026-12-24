@@ -12,6 +12,7 @@ Dated folders (`_YYYYMMDD`) are written once and not overwritten; a rerun goes t
 | `composition_threshold_scaling_20261107` | midpoint basin just above the threshold | `theory/composition_threshold_scaling.py`, `figures/make_composition_figure.py` |
 | `theory_spectral_20261020` | spectral sink/saddle criterion | `theory/spectral_criterion_check.py`, `theory/theory_basin_map.py` |
 | `theory_basin_map_20261121` | endpoint basin maps on the triangle | `theory/theory_basin_map.py`, `figures/make_theory_hero_figure.py` |
+| `exact_flow_paths_20261224` | paths of the exact flows drawn in the figures: two atoms, triangle, one CIFAR-10 pair | `theory/exact_flow_paths.py`, `figures/make_exact_flow_figures.py` |
 | `theory_signed_combinations_20261121`, `theory_signed_probability_20261121` | signed combinations at a tie | `theory/signed_combinations_{check,probability}.py`, `figures/make_signed_combinations_figure.py` |
 | `learned_composition_20261021`, `learned_composition_2d_20261021` | learned guided label averaging, 1-D and triangle | `theory/learned_composition{,_2d,_exact}.py`, `figures/make_learned_composition_figure.py` |
 | `composition_ablation_20261105`, `composition_ablation_2d_20261105`, `bottleneck_2d_20261107`, `composite_solver_checks_20261108.json` | ablations and solver checks of the learned runs | `infra/server_composition_ablation*.sh`, `infra/server_bottleneck_2d_cpu.sh`, `theory/summarize_composite_solver_checks.py` |

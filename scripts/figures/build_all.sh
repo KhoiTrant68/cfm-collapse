@@ -19,7 +19,8 @@ if [[ $which == *A* ]]; then
   check scripts/figures/make_theory_hero_figure.py               # fig_unrolled_exact
   LAYOUT=iclr check scripts/figures/make_theory_hero_figure.py    # fig_unrolled_exact_iclr
   LAYOUT=icmlcol check scripts/figures/make_theory_hero_figure.py  # fig_unrolled_exact_col (title page)
-  check scripts/figures/make_composition_figure.py               # fig_composition
+  check scripts/figures/make_exact_flow_figures.py               # fig_flow_line fig_tie_potential fig_flow_plane fig_flow_cifar
+  check scripts/figures/make_composition_figure.py               # fig_composition fig_composition_cifar
   check scripts/figures/make_signed_combinations_figure.py       # fig_signed_combinations
   LAYOUT=iclr check scripts/figures/make_signed_combinations_figure.py  # fig_signed_combinations_iclr
   LAYOUT=icml check scripts/figures/make_signed_combinations_figure.py  # fig_signed_combinations_icml

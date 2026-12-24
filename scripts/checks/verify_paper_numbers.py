@@ -2491,6 +2491,32 @@ if CONF:  # wording of the submission's shorter protocols
                "Over all $2000$ labels the medians are $0.933$ and\n$0.151$", r"$917$ of $4096$ ($0.224$)", r"$309$ of $6144$ ($0.050$)",
                r"with learning rate $2\times10^{-4}$ and batch", r"contributes at most $0.008$", r"(seed $20261105$)", r"(seed $20261108$,"):
         in_tex(_s)
+
+print("\nExact flows drawn in the figures (results/exact_flow_paths_20261224)")
+_fl = json.loads(pathlib.Path("results/exact_flow_paths_20261224/summary.json").read_text(encoding="utf-8"))
+_law = _fl["line"]["law"]
+for _n, _v in (("exact", 0.5), ("noise", 0.881), ("guidance", 0.995), ("two", 0.026)):
+    check(f"two atoms, {_n}: probability of a_1", _v, _law[_n]["+1"], 6e-4)
+check("two atoms, three fields at 2w_c: midpoint", 0.406, _law["three"]["0"], 6e-4)
+check("two atoms, three fields at 2w_c: each atom", 0.297, _law["three"]["-1"], 6e-4)
+check("two atoms: the midpoint probability is the one of Table tab:composition", next(
+    r["basin_probability"] for r in json.loads(pathlib.Path("results/theory_composition_20261019/summary.json").read_text(
+        encoding="utf-8"))["rows"] if r["name"] == "symmetric_B1_w2wc"), _law["three"]["0"], 1e-9)
+check("two atoms: w_c at B=1", 0.724, _fl["line"]["w_c"], 5e-4)
+check("two atoms: w = 2w_c, c = -1/2, B = 1", 1.0, float(_fl["line"]["w"] == 2 * _fl["line"]["w_c"] and _fl["line"]["c_two"] == -0.5 and _fl["line"]["B"] == 1), 0)
+for _n, _c in _fl["plane"]["classes"].items():                   # atoms, centre, three edge midpoints, unresolved
+    check(f"triangle, {_n}: 400 sources, blends only above w_c, none unresolved", 1.0,
+          float(sum(_c) == 400 and _c[7] == 0 and (sum(_c[3:7]) > 0) == (_n == "above")), 0)
+_fc = _fl["cifar"]["fields"]
+check("CIFAR-10 paths: the endpoints at w_c/2 and 2w_c are the stored classes", 1024, _fc["below"]["agree_with_stored"] + _fc["above"]["agree_with_stored"], 0)
+check("CIFAR-10 paths: midpoint reached at 2w_c only, none unresolved", 1.0,
+      float([v["blend"] > 0 for v in _fc.values()] == [False, False, False, True] and not any(v["unresolved"] for v in _fc.values())), 0)
+check("CIFAR-10 paths: sources, sources drawn, first image, second image", 1.0,
+      float((_fl["cifar"]["sources"], _fl["cifar"]["drawn"], *_fl["cifar"]["pair"]) == (512, 128, 1578, 1677)), 0)
+for _s in ("$0.5$, $0.881$, $0.995$ and\n$0.026$ in (a)--(d), and in (e) $0.406$ to the midpoint", "$0.297$ to\neach atom",
+           "the same $400$ sources from $\\N(0,I_2)$ (seed\n$20261224$)", "the pair of training images $1578$\nand $1677$",
+           "every one of the $512$ endpoints is the one found there", "Top: paths of $128$\nsources"):
+    in_tex(_s)
 print(f"\n{ok} checks passed, {fail} failed"
       + (f" ({ext} text checks read from the extended version's cut appendices)" if ext else ""))
 raise SystemExit(1 if fail else 0)
