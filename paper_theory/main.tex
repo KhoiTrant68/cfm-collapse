@@ -189,7 +189,8 @@ guidance and compositional generation modify this field. We ask which of them mo
 off the training set and prove that, with priors strictly positive on a common finite support, as
 under Gaussian label noise on identifying labels, positive mixtures of fields, bounded nonnegative
 guidance schedules of bounded variation and fixed affine combinations of two fields only reweight
-the training examples. Among combinations with constant coefficients, leaving the training set
+the training examples as $t\to1$: if a trained sampler copies less under them, the regression target
+is not the cause. Among combinations with constant coefficients, leaving the training set
 needs three or more fields, some subtracted, and at a point whose two nearest examples are tied, a
 subtracted field whose prior log-odds between them lie strictly inside the range of the others.
 The conjunction of compositional generation meets this condition: when its two conditions have
@@ -270,54 +271,78 @@ it does not say what a trained sampler produces. Little of it transfers to train
 (Proposition~\ref{prop:regular}; Sections~\ref{sec:regular-learned} and~\ref{sec:intervention-tests}),
 which we report as a scope result and a limitation, not as a contribution.
 
-We consider interventions that combine exact fields of the unmodified training data with no added
-noise. When every combined field has a \emph{positive prior}, strictly positive on the same finite
+We consider combinations of exact fields of the unmodified training data, with no added noise.
+When every combined field has a \emph{positive prior}, strictly positive on the same finite
 support, the answer depends on how many exact fields are combined, and with which signs
-(Figure~\ref{fig:unrolled} on three atoms, Figure~\ref{fig:overview} for each case). Every fixed affine
-combination of two fields returns a training example from Lebesgue-almost every initial point,
-while three fields, one of them subtracted, can give a \emph{blend} of training examples positive
-probability.
+(Figure~\ref{fig:unrolled} on three atoms, Figure~\ref{fig:overview} for each case). Such priors arise
+when a label that identifies each example is noised with a Gaussian of bandwidth $h>0$ during
+training, as in our CIFAR-10 inpainting, where the label is the image's top half\ificml.\else; per-example
+labels are known to raise memorisation in trained models~\citep{gu2023memorization}.\fi
 
-Such priors arise when a label that identifies each example is noised with a Gaussian
-of bandwidth $h>0$ during training, as in our CIFAR-10 inpainting, whose label is the top half of
-the image\ificml.\else; per-example labels are known to raise memorisation in trained
-models~\citep{gu2023memorization}.\fi{} Noise augmentation~\citep{ho2022cascaded} and the text-embedding-noise arm of
-\citet{somepalli2023copying} noise a per-record conditioning signal, and there our reweighting
-results apply (Appendix~\ref{apx:comparison}). We know of no deployed pipeline that then averages,
-guides or composes such labels across records, so the blend results below, the sign rule, the
-threshold and the spectral test, are properties of the regression target in this regime, not
-predictions about deployed samplers; we study it because every endpoint is determined there. It is not the regime of classifier-free guidance trained
-with condition dropout on shared class or text labels, and our results do not say that such
-guidance only reweights.
+\paragraph{What the answer rules out in practice.} With positive priors and as $t\to1$, the exact flow
+under label noise, guidance of any fixed strength or with a bounded nonnegative schedule of bounded
+variation, or a negative prompt in place of the unconditional field ends on a training example from
+Lebesgue-almost every initial point. These interventions change how often each training record is
+returned, not the share of outputs that copy some record, which tends to one. So if a trained sampler copies less
+under one of them, measured at a threshold (Table~\ref{tab:criteria}),
+the reduction comes from the fit, the finite cutoff or the discretisation, not from the regression
+target. We separate these three only for our own networks (Section~\ref{sec:intervention-tests};
+Appendix~\ref{app:kernel-protocol}). The closest convergence results leave open which atoms or ties
+of atoms are reached~\citep[Section~7]{liu2026geometric}; for these interventions we say which carry
+positive probability.
 
-In the two hard-conditioning regimes of appendix Table~\ref{tab:interventions} ($h=0$), a fixed average of
-two fields already blends, and with shared labels, where composition is
-deployed, the conjunction charges, for every $w\ge0$, a midpoint whose only nearest examples are one of
-each class (Proposition~\ref{prop:shared-tie}; more conditions: Theorem~\ref{thm:hardconj-class}), a
-local result; there we have no global one. As $h\to0$ the positive-prior
-threshold tends to zero.
+Four practices come closest; we assume a deterministic sampler.
+(i) Noise augmentation~\citep{ho2022cascaded} and the text-embedding-noise arm of
+\citet{somepalli2023copying} noise a per-record signal during training. The priors are then positive
+and the result above applies, for latent models with one fixed latent code per image
+(Appendix~\ref{apx:comparison}).
+(ii) Classifier-free guidance at one label, also when it is withheld~\citep{jain2025attraction} or its
+condition is noised~\citep[condition annealing,][]{sadat2024cads} up to a fixed time, only reweights
+with positive priors (Appendix~\ref{apx:delayed-guidance}). Without label noise, a prompt that
+identifies one training image returns that image. At a class label, or a caption shared by several
+images, the endpoint is one of these images or a point where several of them tie for
+nearest~\citep{liu2026geometric}; whether such points carry mass is open, so we do not claim that
+guidance only reweights there.
+(iii) Guidance limited to a middle interval of noise levels~\citep{kynkaanniemi2024interval} leaves one
+conditional field at the end, so even without label noise it ends on a training example almost surely
+(Appendix~\ref{apx:delayed-guidance}).
+(iv) Composition~\citep{liu2022composable} is deployed with shared labels and no label noise. There the
+conjunction gives positive probability, for every $w\ge0$, to a midpoint whose only nearest examples
+are one of each class (Proposition~\ref{prop:shared-tie}; more conditions:
+Theorem~\ref{thm:hardconj-class}); this result is local, and we have no global one.
+
+\paragraph{What leaves the training set.} With positive priors, three fields, one of them subtracted,
+can give a \emph{blend} of training examples positive probability; without label noise, an average of
+two fields already does. We know of no deployed pipeline that combines noised labels of different
+records, so the sign rule, the threshold and the spectral test below are properties of the regression
+target in this regime, not predictions about deployed samplers (Appendix~\ref{app:moved-theory}). We
+study it because every endpoint is determined there.
 
 \paragraph{Contributions.} All concern the deterministic flow.\nopagebreak[4]
 \ificml\begin{enumerate}[leftmargin=1.5em,itemsep=1pt,beginpenalty=10000]\else
 \begin{enumerate}[leftmargin=1.5em,itemsep=1pt]\fi
+\item \textbf{Interventions that only reweight as $t\to1$.} With positive priors, positive mixtures and
+  fixed combinations of two fields end on a training example almost surely (Thms.~\ref{thm:posmix},
+  \ref{thm:twofields}). These are limits at fixed $h$: at a positive cutoff some mass stays near a tie,
+  not bounded uniformly in $h$; for instance, at $\eps=10^{-3}$, label averaging at $h=0.05$ on two
+  atoms leaves $0.32$ of the sources within $0.05$ of their midpoint
+  (App.~\ref{apx:finite-cutoff}). For two fields guided with a
+  fixed $w\ge0$ this follows from \citet{jiang2026guidance} with \citet[version~2]{liu2026geometric},
+  which also cover some absolutely continuous schedules (App.~\ref{apx:comparison}); new are positive
+  mixtures, not fields of a mixed prior, and nonnegative schedules of bounded variation with jumps
+  or slow approach (Thm.~\ref{thm:twofields}(c)).
 \item \textbf{A sign rule for leaving the training set.} With positive priors, among combinations
   of exact fields with constant coefficients, leaving the training set needs three or more fields,
-  some subtracted (for two fields guided with a fixed $w\ge0$ this follows from \citet{jiang2026guidance} with
-  \citet[version~2]{liu2026geometric}; App.~\ref{apx:comparison}); at a two-atom tie some subtracted field must have intermediate prior
+  some subtracted; at a two-atom tie some subtracted field must have intermediate prior
   log-odds, which a negative prompt against the other atom lacks (Prop.~\ref{prop:twoatom},
   Table~\ref{tab:signrule}). The conjunction qualifies; a negative prompt on an unconditional base
   qualifies only for a bounded interval of negative scales (Sec.~\ref{sec:conjunction}).
 \item \textbf{Thresholds.} For two training examples nearest to their midpoint, with conditions of
   log-odds $\pm2B$, the conjunction gives the midpoint positive probability exactly above $w_c=1/\sinh^2B$, in every training set (Thm.~\ref{thm:composition},
-  Cor.~\ref{cor:wc-exact}); under hard class labels, for examples of different classes, at every $w\ge0$ (Prop.~\ref{prop:shared-tie}); at a nondegenerate profile a spectral test decides whether a blend attracts
+  Cor.~\ref{cor:wc-exact}); under hard class labels, if their classes differ, at every $w\ge0$ (Prop.~\ref{prop:shared-tie}); at a nondegenerate profile a spectral test decides whether a blend attracts
   an open set in any dimension (Thm.~\ref{thm:spectral}). Its matrix
-  threshold is exact for the common profile $\xi_\star$, which need not be the only one, so for a
-  blend it is sufficient.
-\item \textbf{By contrast, mixtures and fixed two-field combinations only reweight as $t\to1$} with
-  positive priors (Thms.~\ref{thm:posmix}, \ref{thm:twofields}). These are limits at fixed $h$: at
-  a positive cutoff some mass stays near a tie, not bounded uniformly in $h$
-  (App.~\ref{apx:finite-cutoff}). The two works cited in item~1 also cover some absolutely continuous schedules; new are positive mixtures, not fields of a mixed prior, and nonnegative schedules of bounded variation with jumps
-  or slow approach (Thm.~\ref{thm:twofields}(c)).
+  threshold is exact for the common profile $\xi_\star$, which need not be the only one, so for a blend it
+  suffices.
 \end{enumerate}
 \else
 Flow matching and stochastic-interpolant models
@@ -410,17 +435,6 @@ conjunction of fields with different supports is covered only by local results
 
 
 
-\ificlr
-\paragraph{What the answer changes.} The closest convergence results leave open which atoms or ties of atoms
-are reached \citep[Section~7]{liu2026geometric}; for these interventions we say which carry
-positive probability. Under the interventions of item~3 the share of outputs that copy some training record tends to one,
-and only the endpoint weights, which set how often each record is returned, change. A reduction of that share in a
-trained sampler, where only a thresholded copy share can be measured (Table~\ref{tab:criteria}), comes from the fit, the finite cutoff or the discretisation, which we separate
-only for our own networks (Section~\ref{sec:intervention-tests}; Appendix~\ref{app:kernel-protocol}); at $\eps=10^{-3}$, label averaging at $h=0.05$ on two atoms leaves $0.32$ of the sources
-within $0.05$ of their midpoint, a mass we do not bound uniformly in $h$
-(Appendix~\ref{apx:finite-cutoff}): the partition is a limit $t\to1$ at fixed $h$. Appendix~\ref{app:moved-theory} treats
-guidance and composition.
-\fi
 \moveblock{practice}{%
 \paragraph{What this means in practice.}\label{par:practice} Every statement below concerns the exact field, not a
 trained model. Our trained image networks do not reach it: their samples do not follow the
@@ -480,6 +494,8 @@ detection (SSCD, \citealp{pizzi2022self}) at cosine $0.5$ and under the extracti
   Lipschitz, so the flow map to $t_0$ preserves null sets (Appendix~\ref{apx:delayed-guidance}), and from $t_0$ the schedule is one of
   Theorem~\ref{thm:twofields}(c); the same argument covers their opposite guidance before $t_0$, a
   fixed combination of exact fields, but not a transition time that depends on the trajectory.
+  It also covers condition annealing~\citep{sadat2024cads} and guidance limited to an interval of noise
+  levels~\citep{kynkaanniemi2024interval}.
   So with positive priors, or at a prompt that identifies one training image under hard
   conditioning (Theorem~\ref{thm:twofields}(b), whose time-dependent extension in
   Appendix~\ref{apx:pf-cfgatom} starts at any $t_0$), the exact-field result says that a reduction
@@ -600,8 +616,7 @@ limits are reached (their Section~7); with the cutoff density of
 \citet[Theorem~4.2]{jiang2026guidance} this gives atomic endpoints at fixed $w\ge0$
 (Appendix~\ref{apx:comparison}). \citet[Theorem~3]{azangulov2026adaptive} treat the stochastic
 sampler, and \citet[Theorem~3.1]{cao2026robustness} disjoint convex supports, which excludes finite
-data. Under positive priors we identify the limits for probability mixtures and bounded
-nonnegative schedules of bounded variation.
+data.
 
 \paragraph{Guidance and composition.} Guidance does not sample the guided target
 law~\citep{chidambaram2024guidance,bradley2024cfg}; \citet{pavasovic2025cfg} analyse it in a
@@ -1229,6 +1244,17 @@ posterior to a fixed positive prior, at most $\log(1/\min_jp_j)$. Under hard con
 schedules $w(t)=O(\eps^{-\gamma})$ with $\gamma<2$ still collapse (Appendix~\ref{apx:pf-cfgatom});
 this is sufficient, not sharp.\fi
 }%
+\begin{widefigure}[t]
+\centering
+\raisebox{4pt}{\input{figures/tikz/tie_mechanism.tex}}\hfill
+\includegraphics{fig_phase_diagram_icml.pdf}
+\caption{\textbf{Subtracting the intermediate unconditional field turns the tie of two atoms from repelling into attracting} (Theorem~\ref{thm:composition}). (a), (b) Rows: the
+weighted fields of the conjunction at two points beside the tie $0$ of the atoms $\pm1$, with $v_+$ and $v_-$ the conditional
+fields favouring $+1$ and $-1$; bottom: their sum (arrow lengths schematic). Below $w_c$ the tie repels; above it, it attracts. (c) Probability $P_0$ under $\pi_0$ of ending at the midpoint,
+over $w$ and the label separation $B$ (exact flow; zero below $w_c$); white: $P_0=0.1,0.5,0.9$.}
+\label{fig:tie-mechanism}
+\end{widefigure}
+
 \subsubsection{Composing the two interventions can leave the atoms}
 \label{sec:composition}
 
@@ -1242,17 +1268,6 @@ positive prior, and guidance on it ends on an atom almost surely
 (Proposition~\ref{prop:bottleneck} in Appendix~\ref{apx:pf-bottleneck}).\fi{} Neither result above covers it:
 Theorem~\ref{thm:posmix} needs nonnegative coefficients, and Theorem~\ref{thm:twofields} combines
 only two fields. Two atoms suffice to show that it can leave them.
-
-\begin{widefigure}[t]
-\centering
-\raisebox{4pt}{\input{figures/tikz/tie_mechanism.tex}}\hfill
-\includegraphics{fig_phase_diagram_icml.pdf}
-\caption{\textbf{Subtracting the intermediate unconditional field turns the tie of two atoms from repelling into attracting} (Theorem~\ref{thm:composition}). (a), (b) Rows: the
-weighted fields of the conjunction at two points beside the tie $0$ of the atoms $\pm1$, with $v_+$ and $v_-$ the conditional
-fields favouring $+1$ and $-1$; bottom: their sum (arrow lengths schematic). Below $w_c$ the tie repels; above it, it attracts. (c) Probability $P_0$ under $\pi_0$ of ending at the midpoint,
-over $w$ and the label separation $B$ (exact flow; zero below $w_c$); white: $P_0=0.1,0.5,0.9$.}
-\label{fig:tie-mechanism}
-\end{widefigure}
 
 \begin{restatable}[Three fields can blend: guided label averaging]{theorem}{thmcomposition}
 \label{thm:composition}
@@ -2153,10 +2168,11 @@ text-conditioned samplers are untested.
 \ificlr
 \ificml
 With positive priors, mixtures, fixed two-field combinations and bounded nonnegative schedules of
-bounded variation only reweight the training examples as $t\to1$ at fixed $h$; among combinations with constant coefficients, leaving
+bounded variation only reweight the training examples as $t\to1$ at fixed $h$. They therefore give no guarantee against
+copying: a trained sampler that copies less under them departs from the exact flow. Among combinations with constant coefficients, leaving
 the training set needs three or more fields with a subtracted one, intermediate at a two-atom tie,
-as in the conjunction above $w_c$. This threshold needs strictly positive priors on labels combined across
-records, and we know of no pipeline that combines such labels. Under hard conditioning a two-field average already blends;
+as in the conjunction above $w_c$. This threshold needs positive priors, and we know of no pipeline
+that combines noised labels of different records. Under hard conditioning a two-field average already blends;
 for shared class labels, as in deployed composition, there is no threshold, but our results are local (Proposition~\ref{prop:shared-tie}, Theorem~\ref{thm:hardconj-class}). All of this concerns the deterministic flow of the regression target, not a
 trained sampler; whether trained compositional samplers reach the blends is open.
 \else
@@ -2480,7 +2496,7 @@ belong to.
 \label{app:moved-intro}
 
 Figure~\ref{fig:overview} sketches on one geometry the interventions whose endpoints
-Figure~\ref{fig:unrolled} maps on the triangle, and the list below expands the paragraph ``What the answer changes''
+Figure~\ref{fig:unrolled} maps on the triangle, and the list below expands the paragraph ``What the answer rules out in practice''
 of Section~\ref{sec:intro}.
 \placeblock{practice}
 
@@ -2500,9 +2516,10 @@ Table~\ref{tab:interventions} sets each intervention against the three regimes, 
 identifying labels, priors positive on a common finite support. Hard: $h=0$, at identifying labels
 or at class labels shared by several. a.s.: for every absolutely continuous
 source, with an exceptional set that can be a hyperplane (Example~\ref{ex:hyperplane}); --: not
-covered by this paper or the cited results.\ificlr{} Also not covered: condition
-annealing~\citep{sadat2024cads}, autoguidance as practised~\citep{karras2024autoguidance} and the
-other methods of Section~\ref{sec:related}.\fi}
+covered by this paper or the cited results.\ificlr{} Also not covered: autoguidance as
+practised~\citep{karras2024autoguidance} and the other methods of Section~\ref{sec:related}. Condition
+annealing~\citep{sadat2024cads} is guidance at one label once its noise is off
+(Appendix~\ref{apx:delayed-guidance}).\fi}
 \label{tab:interventions}
 \centering\footnotesize
 \def\iclrcolA{0.24}\def\iclrcolB{0.29}\def\iclrcolC{0.21}\def\iclrcolD{0.18}%
@@ -2519,7 +2536,7 @@ Conjunction: guidance applied to an average of conditional fields & at a two-ato
 Three or more fields, constant coefficients & at a two-atom tie, a blend only if an intermediate field is subtracted (Prop.~\ref{prop:twoatom}) & without the unconditional field: one point, every source; with it, at a coefficient other than $1$: finitely many endpoints \citep{liu2026geometric}, which carry mass open & --\\
 \ificlr\else
 Guidance against another exact field, e.g., autoguidance~\citep{karras2024autoguidance} with an exact field in place of the weaker model (not autoguidance as practised) & atoms, a.s.\ (Thm.~\ref{thm:twofields}(a)) & of two identifying fields: that combination of their atoms, every source & finitely many endpoints \citep{liu2026geometric}; which carry mass open\\
-Condition annealing at inference~\citep{sadat2024cads}, a time-dependent prior & -- & -- & --\\
+Condition annealing at inference~\citep{sadat2024cads}, noise off from a fixed time on & as guidance at that label (App.~\ref{apx:delayed-guidance}) & the identified atom (App.~\ref{apx:delayed-guidance}) & as guidance at that label\\
 State-dependent weights, e.g., the AND operator~\citep{skreta2025superposition} & -- & -- & --\\
 \fi
 \midrule
@@ -4112,6 +4129,17 @@ its exceptional set $E$ of initial points is null, and its flow to $t_0$ is bi-L
 same reason, so the set of points at $t_0$ whose trajectory does not end at an atom is the null set
 it carries $E$ onto, and its preimage at time $0$ under the flow of the given field is null as
 well.
+
+\paragraph{Conditions and strengths that are fixed from a time $t_0$ on.} The argument uses only that
+the field is Lipschitz in $x$ uniformly on $[0,t_0]$, with a constant that does not depend on the
+priors. It therefore also covers condition annealing~\citep{sadat2024cads}: on $[0,t_0]$ the label moves
+with the noise added to it, along a measurable path, and from $t_0$ on it is fixed. If the strength is
+zero from $t_0$ on, as in guidance limited to a middle interval of noise
+levels~\citep{kynkaanniemi2024interval}, the last field is one conditional field, and
+Theorem~\ref{thm:posmix} applies to it on the atoms that its prior charges. This needs no label noise:
+at a class label the endpoint is almost surely an example of the class. Under hard conditioning at an
+identifying label, every trajectory that reaches $t_0$ ends at the identified atom, whatever the field
+before $t_0$, because \eqref{eq:guided-hard-rate} below holds from any $t_0$ on.
 
 \phantomsection\label{apx:pf-bottleneck}
 \paragraph{A label bottleneck averages priors, not fields.} Theorem~\ref{thm:composition} averages
