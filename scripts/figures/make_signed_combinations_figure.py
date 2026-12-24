@@ -12,7 +12,7 @@
     is the midpoint: 0 for every configuration where a result proves it (cited), and otherwise the
     value of results/theory_signed_combinations_20261121/summary.json (stiff integration with
     proof-based stopping rules, scripts/theory/signed_combinations_check.py). For the rows proved zero the
-    bars show one representative configuration (B = 2, guidance w = 2, negative guidance w = -1/2,
+    bars show one representative configuration (B = 2, guidance w = 2 and w = -1/2,
     the conjunction at w = w_c); the computed rows show exactly the configuration computed.
 (b) The probability of the midpoint over the three-prior family B(p) in {B, 0, -B} at B = 1:
     coefficients c_+ (condition favouring a), c_- (favouring b), and 1 - c_+ - c_- for the
@@ -93,7 +93,7 @@ def rows(basins: dict) -> list[dict]:
              bars=[(2.0, 1.0)], p=None, cite=f"Thm {R('thm:endpoint')}"),
         dict(name="Label averaging", bars=[(2.0, 0.5), (-2.0, 0.5)], p=None,
              cite=f"Thm {R('thm:posmix')}(d)"),
-        dict(name=r"Negative guidance, $w\in[-1,0)$", bars=[(2.0, 0.5), (0.0, 0.5)], p=None,
+        dict(name=r"Guidance, $w\in[-1,0)$", bars=[(2.0, 0.5), (0.0, 0.5)], p=None,
              cite=f"Thm {R('thm:posmix')}(e)"),
         dict(group="two fields, any signs", name=r"Guidance, $w\geq0$, fixed or BV schedule",
              bars=[(2.0, 3.0), (0.0, -2.0)], p=None,

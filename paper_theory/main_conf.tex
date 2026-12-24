@@ -300,8 +300,9 @@ with positive probability for $w>w_c$ (Corollary~\ref{cor:wc-exact}). Dashed: th
 Flow matching and stochastic-interpolant models
 \citep{lipman2023flow,albergo2023building,liu2023rectified,albergo2023stochastic}
 regress a velocity field on a path from noise to data. For the empirical law of a fixed training
-set, the exact field is explicit and its flow returns training examples almost surely
-\citep{gao2024flow,gu2023memorization,bertrand2025closed}. In practice, training can noise the conditioning input~\citep{ho2022cascaded}, sampling adds
+set, the exact field is explicit and memorises~\citep{gao2024flow,gu2023memorization,bertrand2025closed}:
+its flow returns training examples almost surely (\citealp[Theorem~5.3]{wan2025elucidating};
+\citealp[Theorem~3.7]{liu2025pde}). In practice, training can noise the conditioning input~\citep{ho2022cascaded}, sampling adds
 classifier-free guidance~\citep{ho2022classifier} with strengths that vary in
 time~\citep{kynkaanniemi2024interval}, and compositional generation adds the guidance terms of
 several conditions~\citep{liu2022composable}. Deployed models replicate training
@@ -367,8 +368,9 @@ threshold tends to zero.
 Flow matching and stochastic-interpolant models
 \citep{lipman2023flow,albergo2023building,liu2023rectified,albergo2023stochastic}
 regress a velocity field on a path from noise to data. For the empirical law of a fixed training
-set, the exact field is explicit and its flow returns training examples almost surely
-\citep{gao2024flow,gu2023memorization,bertrand2025closed}. This exact field
+set, the exact field is explicit and memorises~\citep{gao2024flow,gu2023memorization,bertrand2025closed}:
+its flow returns training examples almost surely (\citealp[Theorem~5.3]{wan2025elucidating};
+\citealp[Theorem~3.7]{liu2025pde}). This exact field
 specifies what a trained network approximates. Several interventions change it. Training can
 add noise to the labels~\citep{ho2022cascaded}, and samplers can noise them at
 inference~\citep{sadat2024cads}. At the population optimum, a network that sees only a coarse label uses
@@ -502,12 +504,13 @@ detection (SSCD, \citealp{pizzi2022self}) at cosine $0.5$ and under the extracti
   $y=x/\alpha_t$ and the noise-to-signal ratio $\varsigma=\sigma_t/\alpha_t$ is the heat-flow ODE
   into which our field also changes, and classifier-free guidance combines noise predictions with
   coefficients $1+w$ and $-w$, which sum to one, so it is the same combination of scores. The bridge
-  covers the exact fields of the latent training codes and deterministic integrators of that ODE;
-  the atoms are then latent codes of training images, not the images. \citet{jain2025attraction}
+  covers the exact fields of the latent codes of the training images, one fixed code per image, and
+  deterministic integrators of that ODE; the atoms are then these codes, not the images. \citet{jain2025attraction}
   sample with the multistep DPM-Solver~\citep{lu2022dpm} in $50$ steps, a deterministic integrator;
   \citet{somepalli2023copying} sample in $50$ steps at guidance $7.5$ with the default settings of
   their library and do not name the sampler, so for them what follows holds only if it is
-  deterministic. \citet{somepalli2023copying} fine-tune on
+  deterministic, and only for fixed codes: their released training script draws a new latent at every step
+  (Appendix~\ref{apx:comparison}). \citet{somepalli2023copying} fine-tune on
   LAION-10k with each image's own caption and prompt with the training captions; their arm that
   adds Gaussian noise to the text embedding during training is label noise and gives positive
   priors, whereas random caption replacement gives them only at prompts its replacement law can
@@ -520,7 +523,7 @@ detection (SSCD, \citealp{pizzi2022self}) at cosine $0.5$ and under the extracti
   So with positive priors, or at a prompt that identifies one training image under hard
   conditioning (Theorem~\ref{thm:twofields}(b), whose time-dependent extension in
   Appendix~\ref{apx:pf-cfgatom} starts at any $t_0$), the exact-field result says that a reduction
-  of the copy share does not come from the limiting regression target. This covers the
+  of the copy share does not come from the limiting regression target. With fixed codes this covers the
   Gaussian-noise arm, and the runs at LAION training captions if those captions identify one image,
   which we have not checked; for a template shared by several images we prove only local results
   (last column of Table~\ref{tab:interventions}). We do not test where any reported reduction comes
@@ -688,7 +691,7 @@ baseline of \citet{wen2024detecting} also shows.
 be positive averages.
 
 \paragraph{Guidance.} Guidance does not sample the guided target law in general \citep[Theorems~1--2]{chidambaram2024guidance}, as \citet[Theorem~2]{bradley2024cfg} also show for classifier-free guidance with DDIM and DDPM samplers. For Gaussian mixtures, \citet{wu2024theoretical} show that guidance raises classification confidence and lowers the differential entropy. \citet{pavasovic2025cfg} analyse
-classifier-free guidance in a high-dimensional limit and propose generalised guidance forms; we instead fix a finite training set and ask where the exact flow ends. For a two-component Gaussian mixture with exact scores, \citet[Theorem~3.3]{jin2026stagewise} show that under deterministic classifier-free guidance the weaker mode keeps a basin that does not depend on the guidance strength. For high-dimensional Gaussian mixtures with exact scores, \citet{ventura2026distortions} argue by mean-field methods that guidance distorts the conditional law when the number of classes grows exponentially with the dimension, and that a window of negative guidance restores diversity; Theorem~\ref{thm:twofields}(c) covers nonnegative schedules only. For the stochastic sampler with exact denoisers, in the SDE limit, it equals a DDIM predictor followed by a Langevin corrector \citep[Theorem~3]{bradley2024cfg}; the deterministic sampler, which we study, they leave open. Guidance can be applied with a bad version of the model as the unconditional term~\citep{karras2024autoguidance}, and \citet{jain2025attraction} link it to memorisation in trained models. \citet[Theorems~3 and~6]{kim2025how} analyse guided reproduction by Bayes-optimal predictors: guidance amplifies the first-step prediction of a training image, and the final error is bounded by posterior probabilities of the two branches, which they do not show are close to one. Theorem~\ref{thm:twofields}(b) shows that under hard conditioning at an identifying label every trajectory of the exact flow ends at that training example, for every $w\ge0$. \citet{chen2024memorizationfree} steer trained samplers away from memorised images with guidance that switches on when the predicted image is close to its nearest training image, with scales that grow with that similarity and a negative prompt taken from that image's caption; its coefficients depend on the state, so Theorem~\ref{thm:twofields} does not cover it. \citet{zheng2023guided} apply
+classifier-free guidance in a high-dimensional limit and propose generalised guidance forms; we instead fix a finite training set and ask where the exact flow ends. For a two-component Gaussian mixture with exact scores, \citet[Theorem~3.3]{jin2026stagewise} show that under deterministic classifier-free guidance the weaker mode keeps a basin that does not depend on the guidance strength. For high-dimensional Gaussian mixtures with exact scores, \citet{ventura2026distortions} argue by mean-field methods that guidance distorts the conditional law when the number of classes grows exponentially with the dimension, and that a window in which the guidance strength is negative restores diversity; Theorem~\ref{thm:twofields}(c) covers nonnegative schedules only. For the stochastic sampler with exact denoisers, in the SDE limit, it equals a DDIM predictor followed by a Langevin corrector \citep[Theorem~3]{bradley2024cfg}; the deterministic sampler, which we study, they leave open. Guidance can be applied with a bad version of the model as the unconditional term~\citep{karras2024autoguidance}, and \citet{jain2025attraction} link it to memorisation in trained models. \citet[Theorems~3 and~6]{kim2025how} analyse guided reproduction by Bayes-optimal predictors: guidance amplifies the first-step prediction of a training image, and the final error is bounded by posterior probabilities of the two branches, which they do not show are close to one. Theorem~\ref{thm:twofields}(b) shows that under hard conditioning at an identifying label every trajectory of the exact flow ends at that training example, for every $w\ge0$. \citet{chen2024memorizationfree} steer trained samplers away from memorised images with guidance that switches on when the predicted image is close to its nearest training image, with scales that grow with that similarity and a negative prompt taken from that image's caption; its coefficients depend on the state, so Theorem~\ref{thm:twofields} does not cover it. \citet{zheng2023guided} apply
 classifier-free guidance to flow matching, the setting of our fields. Negative prompts are studied
 empirically by \citet{ban2024negative}; Perp-Neg~\citep{armandpour2023reimagine} projects the
 negative term, and dynamic negative guidance~\citep{koulischer2025dynamic} lets its weight depend
@@ -1066,7 +1069,7 @@ v_\Pi(x,t)=\int v_p(x,t)\,\Pi(dp).
   absolutely continuous source, including $\pi_0$, the limit is a training atom almost surely.
   Thus the endpoint law is $\sum_i\tilde q_i(y)\delta_{a_i}$ for some probability weights
   $\tilde q(y)$.
-\item \emph{(Negative guidance.)} Let $h>0$ and $-1\le w<0$, and merge coincident atoms. Then the
+\item \emph{(Guidance scale below one.)} Let $h>0$ and $-1\le w<0$, and merge coincident atoms. Then the
   guided field $v_w=(1+w)\vstar-wv_{\mathrm{unc}}^\star$ equals $v_\Pi$ with
   $\Pi=(1+w)\delta_{p^{(h)}(y)}+|w|\delta_{p^{\mathrm{unc}}}$, so (a)--(c) hold for $v_w$. With
   Theorem~\ref{thm:twofields}(a), every fixed $w\ge-1$ gives atomic endpoints almost surely when
@@ -2136,11 +2139,13 @@ early~\citep{jain2025attraction}. If the exact priors are positive, as under lab
 prompt identifies one training image, then fixed nonnegative guidance, or nonnegative guidance withheld up to a fixed time,
 leaves the limiting
 regression target on the training set, so such a reduction comes from elsewhere. For latent
-diffusion this holds through a change of variables, for the latent codes of the training images and
-for deterministic samplers (Appendix~\ref{apx:comparison}); this covers the
+diffusion this holds through a change of variables, for deterministic samplers and one fixed latent code per
+training image (Appendix~\ref{apx:comparison}); with fixed codes it covers the
 arm of \citet{somepalli2023copying} that adds Gaussian noise to the text embedding during training,
 and runs prompted with training captions if those captions identify one image, which we have not
-checked. For classifier-free guidance on captions shared by several images, as in the Imagenette
+checked. The training script released by \citet{somepalli2023copying}, like others for latent diffusion, instead
+draws a new latent at every step; the endpoint law of one exact field then has a density, as with endpoint noise
+(Proposition~\ref{prop:tgtnoise}), and our statements do not apply as they stand. For classifier-free guidance on captions shared by several images, as in the Imagenette
 runs of \citet{jain2025attraction}, our results do not say this (Table~\ref{tab:interventions}),
 and for the arms discussed here both studies report the 95th percentile of a similarity score, not the share of outputs that copy a record. Under label noise, which record the exact field returns, and with
 which probability $p_i^{(h)}(y)$, follow from the query, the bandwidth and the training labels, so
@@ -2326,7 +2331,7 @@ intervention & a modification of the exact field by a learner or a sampler (labe
 blend & an off-support point that the endpoint law charges with positive probability; analogous to a spurious attractor~\citep{pham2025memorization}, but of the exact field and, with positive priors, only under a signed combination of fields; related to mode interpolation~\citep{aithal2024hallucinations}\\
 profile & a rescaled equilibrium $\xi_\star$ at a tie, root of $M(\xi)=z$; the term is from blow-up analysis\\
 label averaging; guided label averaging & averaging exact conditional fields over nearby labels (a sampler querying several labels); guidance applied to that average, which is the conjunction of compositional generation \eqref{eq:conjunction}\\
-guidance with $w\in[-1,0)$ & guidance scale $1+w$ below one, sometimes called weak or negative guidance: a convex combination of the conditional and the unconditional field, covered by Theorem~\ref{thm:posmix} with positive priors; under hard conditioning it is open (Appendix~\ref{apx:pf-hardconj})\\
+guidance with $w\in[-1,0)$ & guidance scale $1+w$ below one, not a negative prompt: a convex combination of the conditional and the unconditional field, covered by Theorem~\ref{thm:posmix} with positive priors; under hard conditioning it is open (Appendix~\ref{apx:pf-hardconj})\\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -3148,6 +3153,12 @@ The variance-preserving process $x_t=\alpha_tx_0+\sigma_tz$ of latent diffusion 
 equation: in $y=x/\alpha_t$ and $\varsigma=\sigma_t/\alpha_t$ its probability-flow ODE is
 $dy/d\varsigma=-\varsigma\nabla\log p_\varsigma(y)$ \citep[Section~2]{karras2022elucidating}, so a
 deterministic integrator of it integrates the heat-flow ODE of the law of the latent codes.
+Our theorems need a finite support, so for latent diffusion we assume one fixed latent code per training image,
+for example the encoder's mean without augmentation; the atoms are then these codes, and copies are judged after
+decoding, on the images. Common training scripts, including the one released by \citet{somepalli2023copying},
+instead draw a new latent from the encoder's Gaussian at every step. The endpoint law of one exact field is then a
+mixture of these Gaussians with the weights of the prior, which has a density, as in
+Proposition~\ref{prop:tgtnoise} for isotropic noise, and our statements about atoms do not apply as they stand.
 Classifier-free guidance forms $(1+w)\hat\epsilon_c-w\hat\epsilon_u$ from noise predictions, which
 are $-\sigma_t$ times scores, so its coefficients sum to one and it is the same combination of
 scores as the guided field $(1+w)\vstar-wv_{\mathrm{unc}}^\star$.
