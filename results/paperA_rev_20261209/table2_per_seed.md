@@ -2,6 +2,14 @@
 
 | target | w | column | exact | seed counts | mean ± pop. sd |
 |---|---|---|---|---|---|
+| two atoms, B=1: midpoint | 0w_c | velocity | 0 | 0, 0, 0, 0, 0 | 0.000 ± 0.000 |
+| two atoms, B=1: midpoint | 0w_c | velocity, oracle | 0 | 0, 0, 1, 0, 0 | 0.000 ± 0.000 |
+| two atoms, B=1: midpoint | 0w_c | data | 0 | 0, 0, 0, 0, 0 | 0.000 ± 0.000 |
+| two atoms, B=1: midpoint | 0w_c | data, oracle | 0 | 0, 0, 0, 0, 0 | 0.000 ± 0.000 |
+| two atoms, B=1: midpoint | 0.9w_c | velocity | 0 | 0, 0, 0, 0, 0 | 0.000 ± 0.000 |
+| two atoms, B=1: midpoint | 0.9w_c | velocity, oracle | 0 | 2, 0, 44, 0, 26 | 0.007 ± 0.009 |
+| two atoms, B=1: midpoint | 0.9w_c | data | 0 | 0, 0, 0, 12, 0 | 0.001 ± 0.002 |
+| two atoms, B=1: midpoint | 0.9w_c | data, oracle | 0 | 0, 0, 0, 0, 0 | 0.000 ± 0.000 |
 | two atoms, B=1: midpoint | 2w_c | velocity | 834 | 0, 0, 0, 0, 0 | 0.000 ± 0.000 |
 | two atoms, B=1: midpoint | 2w_c | velocity, oracle | 834 | 821, 0, 745, 613, 832 | 0.294 ± 0.152 |
 | two atoms, B=1: midpoint | 2w_c | data | 834 | 0, 0, 0, 849, 0 | 0.083 ± 0.166 |
@@ -10,10 +18,26 @@
 | two atoms, B=1: midpoint | 5w_c | velocity, oracle | 1798 | 1797, 1799, 1804, 1804, 1813 | 0.881 ± 0.003 |
 | two atoms, B=1: midpoint | 5w_c | data | 1798 | 0, 0, 0, 0, 0 | 0.000 ± 0.000 |
 | two atoms, B=1: midpoint | 5w_c | data, oracle | 1798 | 1796, 1797, 1801, 1803, 1797 | 0.878 ± 0.001 |
+| two atoms, B=2: midpoint | 0w_c | velocity | 0 | 0, 0, 7, 1, 0 | 0.001 ± 0.001 |
+| two atoms, B=2: midpoint | 0w_c | velocity, oracle | 0 | 0, 0, 93, 4, 0 | 0.009 ± 0.018 |
+| two atoms, B=2: midpoint | 0w_c | data | 0 | 0, 0, 0, 3, 0 | 0.000 ± 0.001 |
+| two atoms, B=2: midpoint | 0w_c | data, oracle | 0 | 0, 0, 0, 0, 0 | 0.000 ± 0.000 |
+| two atoms, B=2: midpoint | 0.9w_c | velocity | 0 | 0, 0, 5, 0, 0 | 0.000 ± 0.001 |
+| two atoms, B=2: midpoint | 0.9w_c | velocity, oracle | 0 | 0, 0, 169, 10, 2 | 0.018 ± 0.032 |
+| two atoms, B=2: midpoint | 0.9w_c | data | 0 | 0, 0, 0, 2, 0 | 0.000 ± 0.000 |
+| two atoms, B=2: midpoint | 0.9w_c | data, oracle | 0 | 0, 0, 0, 12, 0 | 0.001 ± 0.002 |
 | two atoms, B=2: midpoint | 2w_c | velocity | 366 | 1, 0, 8, 2, 0 | 0.001 ± 0.001 |
 | two atoms, B=2: midpoint | 2w_c | velocity, oracle | 366 | 2, 0, 348, 37, 0 | 0.038 ± 0.066 |
 | two atoms, B=2: midpoint | 2w_c | data | 366 | 0, 0, 0, 0, 0 | 0.000 ± 0.000 |
 | two atoms, B=2: midpoint | 2w_c | data, oracle | 366 | 384, 344, 361, 373, 351 | 0.177 ± 0.007 |
+| two atoms, B=3: midpoint | 0w_c | velocity | 0 | 40, 437, 0, 13, 0 | 0.048 ± 0.083 |
+| two atoms, B=3: midpoint | 0w_c | velocity, oracle | 0 | 1, 0, 346, 1, 0 | 0.034 ± 0.067 |
+| two atoms, B=3: midpoint | 0w_c | data | 0 | 0, 0, 0, 0, 0 | 0.000 ± 0.000 |
+| two atoms, B=3: midpoint | 0w_c | data, oracle | 0 | 0, 0, 0, 0, 0 | 0.000 ± 0.000 |
+| two atoms, B=3: midpoint | 0.9w_c | velocity | 0 | 27, 450, 0, 15, 0 | 0.048 ± 0.086 |
+| two atoms, B=3: midpoint | 0.9w_c | velocity, oracle | 0 | 0, 0, 364, 0, 3 | 0.036 ± 0.071 |
+| two atoms, B=3: midpoint | 0.9w_c | data | 0 | 0, 0, 0, 0, 0 | 0.000 ± 0.000 |
+| two atoms, B=3: midpoint | 0.9w_c | data, oracle | 0 | 0, 0, 0, 50, 0 | 0.005 ± 0.010 |
 | two atoms, B=3: midpoint | 2w_c | velocity | 136 | 27, 461, 0, 9, 0 | 0.049 ± 0.088 |
 | two atoms, B=3: midpoint | 2w_c | velocity, oracle | 136 | 0, 0, 388, 0, 0 | 0.038 ± 0.076 |
 | two atoms, B=3: midpoint | 2w_c | data | 136 | 0, 0, 0, 0, 0 | 0.000 ± 0.000 |
@@ -22,6 +46,14 @@
 | two atoms, B=3: midpoint | 5w_c | velocity, oracle | 443 | 0, 0, 446, 0, 0 | 0.044 ± 0.087 |
 | two atoms, B=3: midpoint | 5w_c | data | 443 | 0, 0, 0, 0, 0 | 0.000 ± 0.000 |
 | two atoms, B=3: midpoint | 5w_c | data, oracle | 443 | 0, 412, 421, 441, 437 | 0.167 ± 0.084 |
+| triangle, B=2: centre | 0w_c | velocity | 0 | 0, 0, 0, 0, 0 | 0.000 ± 0.000 |
+| triangle, B=2: centre | 0w_c | velocity, oracle | 0 | 0, 0, 0, 0, 0 | 0.000 ± 0.000 |
+| triangle, B=2: centre | 0w_c | data | 0 | 0, 0, 0, 0, 0 | 0.000 ± 0.000 |
+| triangle, B=2: centre | 0w_c | data, oracle | 0 | 0, 0, 0, 0, 0 | 0.000 ± 0.000 |
+| triangle, B=2: centre | 0.9w_c | velocity | 0 | 0, 0, 0, 0, 0 | 0.000 ± 0.000 |
+| triangle, B=2: centre | 0.9w_c | velocity, oracle | 0 | 19, 0, 10, 32, 0 | 0.006 ± 0.006 |
+| triangle, B=2: centre | 0.9w_c | data | 0 | 0, 0, 0, 0, 0 | 0.000 ± 0.000 |
+| triangle, B=2: centre | 0.9w_c | data, oracle | 0 | 0, 0, 0, 0, 0 | 0.000 ± 0.000 |
 | triangle, B=2: centre | 2w_c | velocity | 283 | 0, 0, 0, 0, 0 | 0.000 ± 0.000 |
 | triangle, B=2: centre | 2w_c | velocity, oracle | 283 | 459, 3, 297, 356, 380 | 0.146 ± 0.077 |
 | triangle, B=2: centre | 2w_c | data | 283 | 0, 0, 0, 0, 0 | 0.000 ± 0.000 |
@@ -34,6 +66,10 @@
 | triangle, B=2: centre | 10w_c | velocity, oracle | 1948 | 1951, 26, 1963, 1942, 1989 | 0.769 ± 0.378 |
 | triangle, B=2: centre | 10w_c | data | 1948 | 0, 0, 0, 0, 0 | 0.000 ± 0.000 |
 | triangle, B=2: centre | 10w_c | data, oracle | 1948 | 1983, 1969, 1953, 1979, 1969 | 0.962 ± 0.005 |
+| triangle: edge midpoints | 0w_c | velocity | -- | 0, 0, 0, 0, 0 | 0.000 ± 0.000 |
+| triangle: edge midpoints | 0w_c | data, oracle | -- | 0, 0, 0, 0, 0 | 0.000 ± 0.000 |
+| triangle: edge midpoints | 0.9w_c | velocity | -- | 0, 0, 0, 0, 0 | 0.000 ± 0.000 |
+| triangle: edge midpoints | 0.9w_c | data, oracle | -- | 0, 0, 0, 0, 0 | 0.000 ± 0.000 |
 | triangle: edge midpoints | 2w_c | velocity | -- | 0, 0, 0, 3, 0 | 0.000 ± 0.001 |
 | triangle: edge midpoints | 2w_c | data, oracle | -- | 0, 0, 0, 0, 0 | 0.000 ± 0.000 |
 | triangle: edge midpoints | 5w_c | velocity | -- | 0, 0, 0, 0, 0 | 0.000 ± 0.000 |

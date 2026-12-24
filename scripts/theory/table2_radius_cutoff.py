@@ -2,14 +2,15 @@
 
 Table 2 counts the sources that end within delta = 0.05 of the target at the cutoff eps = 1e-5. The
 runs also store the occupancies at delta = 0.02 and 0.1 and at eps = 1e-3 and 1e-4. This script writes,
-for every learned cell of Table 2 and the five settings
+for every learned cell of Table 2 above w_c and the five settings
 
     (delta, eps) = (0.05, 1e-5), (0.02, 1e-5), (0.1, 1e-5), (0.05, 1e-4), (0.05, 1e-3),
 
 the number of the 2048 shared sources within delta of the target at eps, seed by seed. The first setting
 is that of Table 2 and must reproduce results/paperA_rev_20261209/table2_per_seed.json. Midpoints and the
 triangle's centre are read from the stored summaries, the edge midpoints are counted from the stored final
-states. It also gives
+states. The rows of Table 2 at w = 0 and 0.9 w_c, where the exact field has no blend, are stored the same way
+under "controls" and are not printed. It also gives
 
   * the range of the exact two-atom probability over the settings (the exact triangle is classified in the
     limit only, so there the exact value does not depend on the setting);
@@ -18,7 +19,10 @@ states. It also gives
   * the counts at delta = 0.1 of the two networks without the tie-centred input at every stored
     guidance strength, seed by seed, which show that at B = 1 and on the triangle at most one seed of
     each has a blend at that radius, and where the sources of the one velocity network lie;
-  * the counts of the velocity networks at B = 3 and w = 0, where the exact field has no blend.
+  * the counts of the velocity networks at B = 3 and w = 0, where the exact field has no blend, and the
+    range of their mean fraction over the stored strengths, in the setting of Table 2;
+  * the largest change of a count among the controls, over all networks and for the data predictor with the
+    tie-centred input.
 
 Output: results/paperA_rev_20261223/table2_radius_cutoff.{json,md}
 Usage:  uv run --no-project --with numpy --with torch python scripts/theory/table2_radius_cutoff.py
@@ -35,10 +39,11 @@ from scripts.theory.table2_per_seed import COLS_1D, COLS_2D, N_SRC, R_GRID, RES,
 OUT = RES / "paperA_rev_20261223"
 BASE = (0.05, 1e-5)                                             # the setting of Table 2
 SETTINGS = (BASE, (0.02, 1e-5), (0.1, 1e-5), (0.05, 1e-4), (0.05, 1e-3))
-# Rows of Table 2: target, B, guidance strengths in units of w_c.
+# Rows of Table 2 above w_c: target, B, guidance strengths in units of w_c.
 ROWS_1D = (("two atoms, B=1: midpoint", 1.0, (2.0, 5.0)), ("two atoms, B=2: midpoint", 2.0, (2.0,)),
            ("two atoms, B=3: midpoint", 3.0, (2.0, 5.0)))
 R_CENTRE, R_EDGE = (2.0, 5.0, 10.0), (2.0, 5.0)
+R_CONTROL = (0.0, 0.9)                                          # the controls of every target
 
 _summaries = {}
 
@@ -86,25 +91,31 @@ def exact_range_1d():
     return worst
 
 
-def main():
+def learned_cells(rows_1d, r_centre, r_edge):
     cells = []
-    for target, B, rs in ROWS_1D:
+    for target, B, rs in rows_1d:
         for r in rs:
             for col, (folder, var) in COLS_1D.items():
                 cells.append(cell(target, r, col, folder, var, lambda d, r, dl, e, B=B: occupancy(d, B, r, dl, e)))
-    for r in R_CENTRE:
+    for r in r_centre:
         for col, (folder, var) in COLS_2D.items():
             cells.append(cell("triangle, B=2: centre", r, col, folder, var,
                               lambda d, r, dl, e: occupancy(d, 2.0, r, dl, e)))
-    for r in R_EDGE:
+    for r in r_edge:
         for col in ("velocity", "data, oracle"):
             cells.append(cell("triangle: edge midpoints", r, col, *COLS_2D[col], edge_count))
+    return cells
+
+
+def main():
+    cells = learned_cells(ROWS_1D, R_CENTRE, R_EDGE)
+    controls = learned_cells([(t, B, R_CONTROL) for t, B, _ in ROWS_1D], R_CONTROL, R_CONTROL)
 
     # The setting of Table 2 reproduces the counts of table2_per_seed.py.
     base = f"{BASE[0]:g},{BASE[1]:g}"
     old = {(r["target"], r["w"], r["column"]): r["counts"] for r in json.loads(
         (RES / "paperA_rev_20261209/table2_per_seed.json").read_text(encoding="utf-8"))["rows"]}
-    new = {(c["target"], c["w"], c["column"]): c["counts"][base] for c in cells}
+    new = {(c["target"], c["w"], c["column"]): c["counts"][base] for c in cells + controls}
     if old != new:
         raise SystemExit(f"counts differ from table2_per_seed.json: {[k for k in old if old[k] != new.get(k)]}")
 
@@ -150,6 +161,15 @@ def main():
          and max(p["counts_by_r"].values()) > 0.01 * N_SRC})
     velocity = seed_dirs(*COLS_1D["velocity"])
     quoted["velocity_B3_w0_counts"] = [occupancy(d, 3.0, 0.0, *BASE) for d in velocity]
+    means = [sum(occupancy(d, 3.0, r, *BASE) for d in velocity) / (N_SRC * len(velocity)) for r in R_GRID]
+    quoted["velocity_B3_mean_range"] = {"w/w_c": [f"{r:g}" for r in R_GRID], "min": min(means), "max": max(means)}
+
+    def largest_change(keep):
+        return max(({"change": abs(a - b), "target": c["target"], "w": c["w"], "column": c["column"], "seed": i,
+                     "setting": s, "base": b, "count": a} for c in controls if keep(c) for s in others
+                    for i, (a, b) in enumerate(zip(c["counts"][s], c["counts"][base]))), key=lambda m: m["change"])
+    quoted["controls_largest_change"] = largest_change(lambda c: True)
+    quoted["controls_largest_change_data_oracle"] = largest_change(oracle_data)["change"]
     # The sources of velocity seed 0 within 0.1 of the midpoint at B = 1, 2 w_c, from its final states.
     k = next(i for i, e in enumerate(summary(velocity[0])["eps_out"]) if abs(e / BASE[1] - 1) < 1e-9)
     x = np.load(velocity[0] / "final_states.npz")["L3_B1_r2"][k].astype(float).ravel()
@@ -161,7 +181,7 @@ def main():
             "sources": "first 2048 of 16384 shared Gaussian draws, seed 20261021, the same in every seed",
             "count": "sources within delta of the target at eps, seeds 0 to 4 in order"}
     with open(OUT / "table2_radius_cutoff.json", "w", encoding="utf-8", newline="\n") as f:
-        f.write(json.dumps({"meta": meta, "cells": cells, "changed": changed, "quoted": quoted,
+        f.write(json.dumps({"meta": meta, "cells": cells, "controls": controls, "changed": changed, "quoted": quoted,
                             "without_input_delta_0.1": plain}, indent=1) + "\n")
     lines = ["# Table 2 at other radii and cutoffs: sources within delta of the target at eps, out of 2048", "",
              "Seeds 0 to 4 in order; the first setting is that of Table 2.", "",
@@ -169,6 +189,9 @@ def main():
              "|---|---|---|" + "---|" * len(SETTINGS)]
     lines += [f"| {c['target']} | {c['w']} | {c['column']} | "
               + " | ".join(", ".join(map(str, c["counts"][f"{d:g},{e:g}"])) for d, e in SETTINGS) + " |" for c in cells]
+    lines += ["", "## Controls: the rows of Table 2 at w = 0 and 0.9 w_c, not printed in the paper", "", *lines[4:6]]
+    lines += [f"| {c['target']} | {c['w']} | {c['column']} | "
+              + " | ".join(", ".join(map(str, c["counts"][f"{d:g},{e:g}"])) for d, e in SETTINGS) + " |" for c in controls]
     lines += ["", "## Quoted in the paper", ""] + [f"- {k}: {v}" for k, v in quoted.items()]
     lines += ["", "## Networks without the tie-centred input at delta = 0.1, eps = 1e-5, every stored w/w_c", "",
               "| column | target | seed | counts by w/w_c |", "|---|---|---|---|"]

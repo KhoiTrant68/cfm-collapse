@@ -41,6 +41,47 @@ Seeds 0 to 4 in order; the first setting is that of Table 2.
 | triangle: edge midpoints | 5w_c | velocity | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 | 0, 0, 0, 10, 0 | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 |
 | triangle: edge midpoints | 5w_c | data, oracle | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 |
 
+## Controls: the rows of Table 2 at w = 0 and 0.9 w_c, not printed in the paper
+
+| target | w | column | delta 0.05, eps 1e-05 | delta 0.02, eps 1e-05 | delta 0.1, eps 1e-05 | delta 0.05, eps 0.0001 | delta 0.05, eps 0.001 |
+|---|---|---|---|---|---|---|---|
+| two atoms, B=1: midpoint | 0w_c | velocity | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 |
+| two atoms, B=1: midpoint | 0w_c | velocity, oracle | 0, 0, 1, 0, 0 | 0, 0, 1, 0, 0 | 0, 0, 1, 0, 0 | 0, 0, 1, 0, 0 | 0, 0, 0, 0, 0 |
+| two atoms, B=1: midpoint | 0w_c | data | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 |
+| two atoms, B=1: midpoint | 0w_c | data, oracle | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 |
+| two atoms, B=1: midpoint | 0.9w_c | velocity | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 | 20, 0, 0, 0, 0 | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 |
+| two atoms, B=1: midpoint | 0.9w_c | velocity, oracle | 2, 0, 44, 0, 26 | 2, 0, 43, 0, 26 | 2, 0, 44, 0, 26 | 2, 0, 43, 0, 26 | 2, 0, 35, 0, 26 |
+| two atoms, B=1: midpoint | 0.9w_c | data | 0, 0, 0, 12, 0 | 0, 0, 0, 0, 0 | 0, 0, 0, 12, 0 | 0, 0, 0, 12, 0 | 0, 0, 0, 12, 0 |
+| two atoms, B=1: midpoint | 0.9w_c | data, oracle | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 |
+| two atoms, B=2: midpoint | 0w_c | velocity | 0, 0, 7, 1, 0 | 0, 0, 4, 1, 0 | 4, 0, 15, 1, 0 | 0, 0, 7, 1, 0 | 0, 0, 10, 1, 0 |
+| two atoms, B=2: midpoint | 0w_c | velocity, oracle | 0, 0, 93, 4, 0 | 0, 0, 92, 4, 0 | 0, 0, 94, 4, 0 | 0, 0, 92, 4, 0 | 0, 0, 73, 4, 0 |
+| two atoms, B=2: midpoint | 0w_c | data | 0, 0, 0, 3, 0 | 0, 0, 0, 3, 0 | 0, 0, 0, 3, 0 | 0, 0, 0, 3, 0 | 0, 0, 0, 3, 0 |
+| two atoms, B=2: midpoint | 0w_c | data, oracle | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 |
+| two atoms, B=2: midpoint | 0.9w_c | velocity | 0, 0, 5, 0, 0 | 0, 0, 4, 0, 0 | 6, 1, 12, 0, 0 | 0, 0, 5, 0, 0 | 0, 0, 6, 0, 0 |
+| two atoms, B=2: midpoint | 0.9w_c | velocity, oracle | 0, 0, 169, 10, 2 | 0, 0, 166, 10, 2 | 0, 0, 172, 10, 2 | 0, 0, 165, 10, 2 | 0, 0, 143, 9, 2 |
+| two atoms, B=2: midpoint | 0.9w_c | data | 0, 0, 0, 2, 0 | 0, 0, 0, 2, 0 | 0, 0, 0, 2, 0 | 0, 0, 0, 2, 0 | 0, 0, 0, 2, 0 |
+| two atoms, B=2: midpoint | 0.9w_c | data, oracle | 0, 0, 0, 12, 0 | 0, 0, 0, 12, 0 | 0, 0, 0, 12, 0 | 0, 0, 0, 12, 0 | 0, 0, 0, 12, 0 |
+| two atoms, B=3: midpoint | 0w_c | velocity | 40, 437, 0, 13, 0 | 4, 426, 0, 4, 0 | 47, 521, 0, 27, 1 | 40, 436, 0, 12, 0 | 39, 433, 0, 17, 0 |
+| two atoms, B=3: midpoint | 0w_c | velocity, oracle | 1, 0, 346, 1, 0 | 1, 0, 346, 0, 0 | 1, 0, 346, 1, 15 | 1, 0, 346, 0, 0 | 1, 0, 343, 0, 0 |
+| two atoms, B=3: midpoint | 0w_c | data | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 |
+| two atoms, B=3: midpoint | 0w_c | data, oracle | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 |
+| two atoms, B=3: midpoint | 0.9w_c | velocity | 27, 450, 0, 15, 0 | 3, 439, 0, 6, 0 | 35, 537, 0, 23, 0 | 27, 449, 0, 14, 0 | 27, 446, 0, 17, 0 |
+| two atoms, B=3: midpoint | 0.9w_c | velocity, oracle | 0, 0, 364, 0, 3 | 0, 0, 364, 0, 3 | 0, 0, 367, 0, 12 | 0, 0, 364, 0, 3 | 0, 0, 359, 0, 3 |
+| two atoms, B=3: midpoint | 0.9w_c | data | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 |
+| two atoms, B=3: midpoint | 0.9w_c | data, oracle | 0, 0, 0, 50, 0 | 0, 0, 0, 50, 0 | 0, 0, 0, 50, 0 | 0, 0, 0, 50, 0 | 0, 0, 0, 50, 0 |
+| triangle, B=2: centre | 0w_c | velocity | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 |
+| triangle, B=2: centre | 0w_c | velocity, oracle | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 |
+| triangle, B=2: centre | 0w_c | data | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 |
+| triangle, B=2: centre | 0w_c | data, oracle | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 |
+| triangle, B=2: centre | 0.9w_c | velocity | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 |
+| triangle, B=2: centre | 0.9w_c | velocity, oracle | 19, 0, 10, 32, 0 | 19, 0, 9, 32, 0 | 19, 1, 14, 32, 1 | 19, 0, 10, 32, 0 | 19, 0, 9, 32, 0 |
+| triangle, B=2: centre | 0.9w_c | data | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 |
+| triangle, B=2: centre | 0.9w_c | data, oracle | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 |
+| triangle: edge midpoints | 0w_c | velocity | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 |
+| triangle: edge midpoints | 0w_c | data, oracle | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 |
+| triangle: edge midpoints | 0.9w_c | velocity | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 1 | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 |
+| triangle: edge midpoints | 0.9w_c | data, oracle | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 |
+
 ## Quoted in the paper
 
 - exact_two_atom_max_change: 3.331917253213135e-08
@@ -52,6 +93,9 @@ Seeds 0 to 4 in order; the first setting is that of Table 2.
 - edge_max_delta_0.1: 13
 - seeds_without_input_above_1pct_B1_triangle: [('data', 'two atoms, B=1', 3), ('velocity', 'two atoms, B=1', 0)]
 - velocity_B3_w0_counts: [40, 437, 0, 13, 0]
+- velocity_B3_mean_range: {'w/w_c': ['0', '0.5', '0.8', '0.9', '1', '1.1', '1.2', '1.5', '2', '5', '10'], 'min': 0.04736328125, 'max': 0.05625}
+- controls_largest_change: {'change': 87, 'target': 'two atoms, B=3: midpoint', 'w': '0.9w_c', 'column': 'velocity', 'seed': 1, 'setting': '0.1,1e-05', 'base': 450, 'count': 537}
+- controls_largest_change_data_oracle: 0
 - velocity_seed0_B1_2wc_within_0.1: {'count': 281, 'min': -0.09925913065671921, 'max': -0.06652051955461502}
 
 ## Networks without the tie-centred input at delta = 0.1, eps = 1e-5, every stored w/w_c

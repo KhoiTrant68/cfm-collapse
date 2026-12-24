@@ -186,21 +186,21 @@ def main():
     x0 = sources_1d()
     source_check = check_sources_1d(x0)
     rows = []
-    # Every two-atom and triangle-centre row of Table 2 (the B = 2, B = 3 and triangle 5, 10 w_c rows
-    # were added in the 2026-12-10 revision).
-    for B, r in ((1, 2), (1, 5), (2, 2), (3, 2), (3, 5)):
+    # Every row of Table 2 (the B = 2, B = 3 and triangle 5, 10 w_c rows were added in the 2026-12-10
+    # revision, the controls at w = 0 and 0.9 w_c, where the exact field never blends, on 2026-12-23).
+    for B, r in ((1, 0), (1, 0.9), (1, 2), (1, 5), (2, 0), (2, 0.9), (2, 2), (3, 0), (3, 0.9), (3, 2), (3, 5)):
         for col, (folder, var) in COLS_1D.items():
             c = [count(occ_from_summary(d, "L3", float(B), float(r), f"occ_{DELTA}"))
                  for d in seed_dirs(folder, var)]
             rows.append({"target": f"two atoms, B={B}: midpoint", "w": f"{r}w_c", "column": col,
                          "source": f"{folder}/{var}", "exact": exact_count_1d(x0, float(B), float(r)),
                          **summarise(c)})
-    for r in (2, 5, 10):
+    for r in (0, 0.9, 2, 5, 10):
         for col, (folder, var) in COLS_2D.items():
             c = [count(occ_from_summary(d, "L3", 2.0, float(r), f"occ_{DELTA}")) for d in seed_dirs(folder, var)]
             rows.append({"target": "triangle, B=2: centre", "w": f"{r}w_c", "column": col,
                          "source": f"{folder}/{var}", "exact": exact_count_2d(float(r)), **summarise(c)})
-    for r in (2, 5):
+    for r in (0, 0.9, 2, 5):
         for col in ("velocity", "data, oracle"):
             folder, var = COLS_2D[col]
             c = [edge_counts(d, f"L3_r{r}") for d in seed_dirs(folder, var)]

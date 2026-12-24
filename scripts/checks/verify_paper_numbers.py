@@ -854,7 +854,7 @@ check("held-out excess risk data-prediction t>=0.999 (1e-7)", 9.4, round(1e7 * f
 check("data-prediction threshold ratio near t=1", 0.87, float(_md_row("| cfm_x_s | ŵ_c(t)/w_c")[-1]), 1e-9)
 _tol = [l for l in _md if l.startswith("Largest fraction of sources whose class")][0]
 check("tolerance class disagreement, original two-atom runs (%)", 1.07, round(100 * float(_tol.rstrip(".").split()[-1]), 2), 1e-9)
-for s in (r"$2w_c$ & $0.406$ & $0.000\pm0.000$ & $0.294\pm0.152$ & $0.083\pm0.166$ & $0.401\pm0.006$", r"$0.143\pm0.004$", r"($0.014\pm0.009$ at $w=w_c$",
+for s in (r"$0.143\pm0.004$", r"($0.014\pm0.009$ at $w=w_c$",
           r"$1.4\times10^{-7}$ against", r"$9.4\times10^{-7}$", r"is $0.67$, against $0.0024$",
           r"about $0.87\,w_c$"):
     in_tex(s)
@@ -1684,10 +1684,18 @@ _ps_cols = ("velocity", "velocity, oracle", "data", "data, oracle")
 _tgt = {r"two atoms, $B=1$: midpoint": "two atoms, B=1: midpoint", r"two atoms, $B=2$: midpoint": "two atoms, B=2: midpoint",
         r"two atoms, $B=3$: midpoint": "two atoms, B=3: midpoint", r"triangle, $\kappa=2$: centre": "triangle, B=2: centre",
         "triangle: edge midpoints": "triangle: edge midpoints"}
+
+
+def _wkey(c):
+    """The strength of a printed row as table2_per_seed.json names it: "$0$" is "0w_c"."""
+    c = c.strip("$")
+    return "0w_c" if c == "0" else c
+
+
 _n_ps, _t = 0, None
 for _cells in _table_rows("tab:learned-perseed"):
     _t = _tgt.get(_cells[0], _t)
-    _w = _cells[1].strip("$")
+    _w = _wkey(_cells[1])
     # The exact column: the exact field's count of the same sources, equal for every column of a row.
     _ex = {_psd[(_t, _w, _col)].get("exact") for _col in _ps_cols if (_t, _w, _col) in _psd}
     _good = (_cells[2] == "--" and _ex == {None}) or (len(_ex) == 1 and _cells[2].strip("$") == str(next(iter(_ex))))
@@ -1710,8 +1718,12 @@ _printed = set()
 _t = None
 for _cells in _table_rows("tab:learned-perseed"):
     _t = _tgt.get(_cells[0], _t)
-    _printed.add((_t, _cells[1].strip("$")))
+    _printed.add((_t, _wkey(_cells[1])))
 check("per-seed: every JSON row is printed", 1.0, float({(r["target"], r["w"]) for r in _ps} <= _printed), 0)
+check("per-seed: every target has rows at w = 0 and 0.9w_c", 1.0,
+      float({(t, w) for t in _tgt.values() for w in ("0w_c", "0.9w_c")} <= _printed), 0)
+check("per-seed: the exact field ends no source at the target in these rows", 0,
+      max(r.get("exact", 0) for r in _ps if r["w"] in ("0w_c", "0.9w_c")), 0)
 check("per-seed: B=1 2w_c data mean", 0.083, round(_psd[("two atoms, B=1: midpoint", "2w_c", "data")]["mean"], 3), 1e-9)
 check("per-seed: B=1 2w_c data sd", 0.166, round(_psd[("two atoms, B=1: midpoint", "2w_c", "data")]["pop_sd"], 3), 1e-9)
 check("per-seed: B=1 2w_c velocity-oracle sd", 0.152,
@@ -1722,6 +1734,9 @@ _fr = [c / 2048 for r in _ps for c in r["counts"]] + [r["mean"] for r in _ps]
 check("per-seed: binomial s.e. of every fraction shown <= 0.011", 1.0,
       float(max(math.sqrt(p * (1 - p) / 2048) for p in _fr) <= 0.011), 0)
 check("per-seed: binomial s.e. of 4096 sources <= 0.008", 1.0, float(math.sqrt(0.25 / 4096) <= 0.008), 0)
+# The caption's standard error of a five-seed mean: half the population s.d. is the sample s.d. over sqrt(5).
+check("per-seed: s.e. of every five-seed mean = population s.d. / 2", 0.0, max(
+    abs(np.std(np.array(r["counts"]) / 2048, ddof=1) / math.sqrt(5) - r["pop_sd"] / 2) for r in _ps), 1e-12)
 
 # What "follow" means (R8): differences between a seed and the exact field's count of the same
 # sources, as quoted in Section 7 (both branches) and in the caption of tab:learned-perseed.
@@ -1767,6 +1782,7 @@ for _s in (r"data predictors end within $0.029$ of the exact",
             else r"leaves the midpoint empty up to $5w_c$"),
            r"At $B=3$ one seed of five ends $0.21$, $0.23$ and $0.24$ of its sources",
            r"at the midpoint at $w=0$, $2w_c$ and $5w_c$ (exact: $0$, $0.07$, $0.22$)",
+           "The mean stays\nbetween $0.047$ and $0.057$ at every stored strength up to $10w_c$, while the exact fraction grows from $0$ to $0.396$",
            r"within $0.018$ on the triangle except in one seed at $5w_c$",
            r"$24$ sources ($0.012$) of the exact count in every seed",
            r"which reproduces every learned entry of",
@@ -1777,8 +1793,17 @@ for _s in (r"data predictors end within $0.029$ of the exact",
            r"and seed~$0$ leaves it empty up to $5w_c$"):
     in_tex(_s)
 
-# Table tab:learned-main repeats cells of tab:learned-composition (checked above against the runs);
-# every repeated cell must equal its full-grid cell (panel R13 added the B=2, B=3 and 5w_c rows).
+# The velocity networks at B = 3, whose mass at the midpoint does not respond to the guidance (Appendix F.2).
+_b3v = [_lc_occ(_LC1, "cfm_v", 3.0)[r][0] for r in sorted(_lc_occ(_LC1, "cfm_v", 3.0))]
+check("B=3: velocity mean at w=0", 0.048, round(_b3v[0], 3), 1e-9)
+check("B=3: velocity mean at 2w_c", 0.049, round(_lc_occ(_LC1, "cfm_v", 3.0)[2.0][0], 3), 1e-9)
+check("B=3: velocity means over the 11 stored strengths within 0.047 to 0.057", 1.0,
+      float(len(_b3v) == 11 and min(_b3v) >= 0.047 and max(_b3v) <= 0.057), 0)
+check("B=3: exact fraction at 10w_c", 0.396, round(_ex1[(3.0, 10.0)], 3), 1e-9)
+
+# Table tab:learned-main, two blocks side by side: two atoms on the left, the triangle on the right. Every learned cell
+# is recomputed from the counts of table2_per_seed.json ("0" stands for five zero counts), every exact cell from the
+# exact runs, and the strengths of tab:learned-composition (checked above against the runs) must agree with that grid.
 _lcrows = {"exact": "exact", "velocity": "velocity CFM", "velocity, oracle": r"\quad rescaled input",
            "data": "data, plain input", "data, oracle": "data, rescaled input"}
 _full, _cfg = {}, None
@@ -1792,28 +1817,61 @@ for _line in _lctab.splitlines():
     _cfg = {"$B=1$": "B=1", "$B=2$": "B=2", "$B=3$": "B=3", "triangle": "tri"}.get(_cells[0], _cfg)
     for _r, _c in zip(("0", "1", "1.1", "2", "5", "10"), _cells[2:]):
         _full[(_cfg, _cells[1], _r)] = _c
-_tmain, _n2 = None, 0
-_tcfg = {"two atoms, $B=1$: midpoint": "B=1", "two atoms, $B=2$: midpoint": "B=2",
-         "two atoms, $B=3$: midpoint": "B=3", r"triangle, $\kappa=2$: centre": "tri"}
+_bm = json.loads(pathlib.Path("results/theory_basin_map_20261121/summary.json").read_text(encoding="utf-8"))
+_exm = {(f"two atoms, B={b:g}: midpoint", r): p for (b, r), p in _ex1.items()}
+for _r in _bm["check_exact_2d"]:
+    _exm[("triangle, B=2: centre", _r["r"])] = _r["centre_fraction"]
+    _exm[("triangle: edge midpoints", _r["r"])] = _r["edge_count"] / 4096
+    check(f"exact triangle at {_r['r']:g}w_c: the two exact runs agree, none unresolved", 1.0,
+          float(_r["centre_fraction"] == _r["reference_midpoint_fraction"] == _ex2[_r["r"]] and _r["unresolved"] == 0), 0)
+_tcfg = {"two atoms, B=1: midpoint": "B=1", "two atoms, B=2: midpoint": "B=2", "two atoms, B=3: midpoint": "B=3",
+         "triangle, B=2: centre": "tri"}
+
+
+def _main_row(target, w, cells):
+    """Compare one printed half-row (exact and four learned cells) with the stored runs; returns the cells checked."""
+    global ok, fail
+    p = _exm[(target, float(w))]
+    want = ["$0$" if p == 0 else f"${p:.3f}$"]
+    for col in _ps_cols:
+        r = _psd.get((target, f"{w}w_c", col))
+        x = r and np.array(r["counts"]) / 2048
+        want.append("--" if r is None else "$0$" if not x.any() else f"${x.mean():.3f}{{\\pm}}{x.std():.3f}$")
+    for col, c, v in zip(("exact",) + _ps_cols, cells, want):
+        grid = _full.get((_tcfg.get(target), _lcrows[col], w))
+        same = grid is None or [float(x) for x in re.findall(r"[\d.]+", grid)] == (
+            [float(x) for x in re.findall(r"[\d.]+", c)] if c != "$0$" else [0.0] * len(re.findall(r"[\d.]+", grid)))
+        good = c == v and same
+        ok, fail = ok + good, fail + (not good)
+        if not good:
+            print(f"  BAD tab:learned-main {target} {w}w_c {col}: paper={c} runs={v} full grid={grid}")
+    return len(cells)
+
+
+_n2, _seen2, _left, _right = 0, set(), None, None
 for _cells in _table_rows("tab:learned-main", tex):
-    _c0 = _cells[0].replace(r"\ificml", "").replace(r"\else", "").strip()
-    if _c0.startswith("triangle: edge"):
-        _tmain = None
+    _left = f"two atoms, B={_cells[0].strip('$')}: midpoint" if _cells[0] else _left
+    _n2 += _main_row(_left, _cells[1].strip("$"), _cells[2:7])
+    _seen2.add((_left, _cells[1].strip("$") + "w_c"))
+    if _cells[7].startswith(r"\multicolumn"):
+        _right = {"centre": "triangle, B=2: centre", "edge midpoints": "triangle: edge midpoints"}[
+            re.search(r"\\emph\{([^}]*)\}", _cells[7]).group(1)]
         continue
-    _tmain = _tcfg.get(_c0, _tmain if _c0 == "" else None)
-    if _tmain is None or len(_cells) != 7:
-        continue
-    _r = _cells[1].strip("$").replace("w_c", "") or "1"
-    for _col, _c in zip(("exact", "velocity", "velocity, oracle", "data", "data, oracle"), _cells[2:]):
-        _want = _full.get((_tmain, _lcrows[_col], _r))
-        _good = _want is not None and _want == _c
-        ok, fail, _n2 = ok + _good, fail + (not _good), _n2 + 1
-        if not _good:
-            print(f"  BAD tab:learned-main {_tmain} {_r}w_c {_col}: paper={_c} full grid={_want}")
-print(f"  tab:learned-main cells matched to the full grid: {_n2}")
+    _n2 += _main_row(_right, _cells[7].strip("$"), _cells[8:13])
+    _seen2.add((_right, _cells[7].strip("$") + "w_c"))
+check("tab:learned-main: rows printed", 20, len(_seen2), 0)
+check("tab:learned-main: every row is in tab:learned-perseed", 1.0, float(_seen2 <= _printed), 0)
+check("tab:learned-main: every target has rows at w = 0 and 0.9w_c", 1.0,
+      float({(t, w) for t in _tgt.values() for w in ("0w_c", "0.9w_c")} <= _seen2), 0)
+check("tab:learned-main: triangle w_c", 1.160, round(((math.exp(2) + 2) ** 2 - (math.exp(2) - 1) ** 2) / (math.exp(2) - 1) ** 2, 3), 1e-9)
+for _s in (r"$0$: none in any seed. S.e.: s.d.$/2$ for the mean;",
+           r"$\le0.011$ for one seed's fraction (binomial). Exact: probability under $\pi_0$ (triangle: $4096$ sources).",
+           "The standard error of a\nmean over the seeds is half the standard deviation shown",
+           r"two atoms: midpoint, $w_c=1/\sinh^2B$", r"triangle, $\kappa=2$, $w_c=(1-m^2)/m^2=1.160$"):
+    in_tex(_s)
+print(f"  tab:learned-main cells checked: {_n2}")
 
 # Triangle endpoints off every atom and the centre (Section 7 and App. app:learned-composition).
-_bm = json.loads(pathlib.Path("results/theory_basin_map_20261121/summary.json").read_text(encoding="utf-8"))
 _off = _bm["learned_edge_counts"]["summary"]["cfm_v"]["off_atoms_and_centre_0.1_at_eps_1e-5_mean_sd"]
 for _r, _m, _sd in (("2", 0.16, 0.06), ("5", 0.70, 0.26), ("10", 0.79, 0.38)):
     check(f"triangle standard net off atoms/centre {_r}w_c mean", _m, round(_off[_r][0], 2), 1e-9)
@@ -2149,6 +2207,17 @@ check("radius-cutoff: the other cells keep all counts", 1.0,
       float(all(all(c[k] == c[_rk[0]] for k in _rk) for q, c in _rcell.items() if q not in _seen)), 0)
 check("radius-cutoff: first column is tab:learned-perseed", 1.0,
       float(all(c[_rk[0]] == _psd[q]["counts"] for q, c in _rcell.items())), 0)
+_rctl = {(c["target"], c["w"], c["column"]): c["counts"] for c in _rc["controls"]}
+check("radius-cutoff: the controls and these cells are all of tab:learned-perseed", 1.0, float(
+    len(_rctl) == 36 and {**_rcell, **_rctl}.keys() == _psd.keys()
+    and all(c[_rk[0]] == _psd[q]["counts"] and q[1] in ("0w_c", "0.9w_c") for q, c in _rctl.items())), 0)
+check("radius-cutoff: controls of data, oracle never change", 0, max(
+    abs(a - b) for q, c in _rctl.items() if q[2] == "data, oracle" for k in _rk[1:] for a, b in zip(c[k], c[_rk[0]])), 0)
+_big = max((abs(c[k][i] - c[_rk[0]][i]), q, i, k) for q, c in _rctl.items() for k in _rk[1:] for i in range(5))
+check("radius-cutoff: largest change of a control, velocity at B=3 and 0.9w_c from 0.05 to 0.1", 1.0, float(
+    _big[1:] == (("two atoms, B=3: midpoint", "0.9w_c", "velocity"), 1, _rk[2])
+    and [_rctl[_big[1]][k][1] for k in (_rk[0], _rk[2])] == [450, 537]), 0)
+in_tex("one velocity network at $B=3$ and $0.9w_c$, from $450$ sources within $0.05$ to $537$ within $0.1$")
 check("radius-cutoff: exact two-atom probabilities move by < 1e-7", 1.0, float(_rc["quoted"]["exact_two_atom_max_change"] < 1e-7), 0)
 _do = {q: c for q, c in _rcell.items() if q[2] == "data, oracle"}
 _moves = [(q[0], q[1], i, c[_rk[0]][i] - c[k][i]) for q, c in _do.items() for k in _rk[1:] for i in range(5)
@@ -2268,6 +2337,123 @@ check("protocol: optimiser, warm-up, decay to 1% and clipping in both scripts", 
     "torch.optim.AdamW(field.parameters(), lr=lr, weight_decay=0.0)", "warm = min(1000, steps // 10)",
     "(0.01 + 0.99 * 0.5 * (1 + math.cos(math.pi * k / steps)))", "clip_grad_norm_(field.parameters(), 1.0)"))), 0)
 check("protocol: training draws (x1e8)", 4.1, round(2048 * 200000 / 1e8, 1), 1e-9)
+
+# tab:exact-checks: each value is recomputed from the stored results, formatted as printed and looked up in its row.
+_rows = _table_rows("tab:exact-checks")
+_xr = {r[0].split(": ")[1]: " & ".join(r) for r in _rows if r[0] != "statement"}
+check("exact checks: rows", 18, len(_xr), 0)
+check("exact checks: rows of the last block", 4, len(_rows) - 1 - [r[0] for r in _rows].index("statement"), 0)
+
+
+def _row_has(row, *vals):
+    """Every string of vals stands in the row of tab:exact-checks whose first cell ends in `row`."""
+    for v in vals:
+        check(f"exact checks, {row}: {v[:44]}", 1.0, float(v in _xr[row]), 0)
+
+
+def _tj(p):
+    return json.loads(pathlib.Path("results", p).read_text(encoding="utf-8"))
+
+
+def _sci(x, n):
+    """x as a LaTeX number with n digits after the point, e.g. 1.6\\times10^{-7}."""
+    m, e = f"{x:.{n}e}".split("e")
+    return rf"{m}\times10^{{{int(e)}}}"
+
+
+# Label noise: no failure of the ratio test in any stored exact arm.
+check("exact checks: ratio-test failures of the exact field", 0.0,
+      max(1 - c["exact"]["on_atom_run"] for d in _s10runs for c in d["cutoffs"]), 0)
+check("exact checks: cutoffs of the exact arm", 1.0, float(all(
+    np.allclose(sorted(c["eps"] for c in d["cutoffs"]), [1e-4, 1e-3, 1e-2], rtol=1e-9) for d in _s10runs)), 0)
+_row_has("label noise", f"${_s10runs[0]['n_conditions'] * _s10runs[0]['M']}$ samples", "none of them fails")
+# Ties of an average: every offset ends near an atom at 1e-18; the adaptive solver stops early.
+_tie = _tj("novelty_interventions_20261016/tie-cutoff-refinement-recorded/results.json")
+_tl = [r for r in _tie["rows"] if r["x0"] != 0 and r["eps"] == min(q["eps"] for q in _tie["rows"])]
+check("exact checks: tie offsets, largest distance to an atom at the last cutoff (x1e4)", 4,
+      math.ceil(1e4 * max(abs(abs(r["endpoint"]) - 1) for r in _tl)), 0)
+check("exact checks: tie offsets and bandwidths", 1.0, float(
+    sorted({(r["h"], r["x0"]) for r in _tl}) == [(h, x) for h in (0.05, 0.2, 1.0) for x in (1e-12, 1e-8, 1e-4)]
+    and abs(_tl[0]["eps"] * 1e18 - 1) < 1e-9), 0)
+check("exact checks: adaptive runs that stop early", 4, sum(not r["success"] for r in _tie["adaptive"]), 0)
+check("exact checks: adaptive runs", 6, len(_tie["adaptive"]), 0)
+_row_has("ties", r"$\eps=10^{-18}$", r"within $4\times10^{-4}$ of an atom", "in four of six runs")
+# Two atoms: zero below w_c, positive above it, and the ratio to the formal law.
+_sym = [r for n, r in _tc.items() if n.startswith("symmetric")]
+check("exact checks: two atoms, zero below w_c", 0.0, max(r["basin_probability"] for r in _sym if r["w_over_wc"] < 1), 0)
+check("exact checks: two atoms, positive above w_c", 1.0, float(
+    min(r["basin_probability"] for r in _sym if r["w_over_wc"] > 1) > 0 and min(r["ratio_P"] for r in _ts["rows"]) > 0), 0)
+_r13 = [_tsr[(b, 0.3)] for b in (1.0, 2.0, 3.0)]
+_row_has("two atoms", f"${min(_r13):.3f}$ to ${max(_r13):.3f}$ at $1.3w_c$",
+         f"${min(_tsr[(b, 0.0003)] for b in (1.0, 2.0, 3.0)):.4f}$ at $1.0003w_c$")
+_row_has("perturbed priors", *(f"${_tc[n]['basin_probability']:.3f}$" for n in (
+    "weights_0.6_0.4", "unequal_log_odds", "nonuniform_unconditional", "all_three", "symmetric_B2_w1")))
+# The reduction to the line.
+_red = [v for i in _tj("paperA_proofs_20261203/two_atom_reduction_check.json")["instances"] for v in i.values() if isinstance(v, dict)]
+check("exact checks: reduction, pairs times strengths", 8, len(_red), 0)
+_row_has("reduction to the line", "$" + _sci(max(v["field_identity_max_rel_err"] for v in _red), 1) + "$",
+         "$" + _sci(max(v[k] for v in _red for k in ("max_|P_perp u - eps P_perp x0|", "max_|q/r - qt_1d|")), 1) + "$")
+_row_has("$w=w_c$", "$" + _sci(_cw[(True, 1.0, 0.0, 1.0, 3)]["width"], 1) + "$", "$" + _sci(_cw[(True, 1.0, 0.0, 1.0, 8)]["width"], 1) + "$",
+         f"${_cw[(True, 1.5, 0.0, 1.0, 8)]['width']:.3f}$")
+_row_has("sinks", *(f"${a}\\times10^{{{b}}}$" for a, b in (f"{v:.3e}".replace("e-0", "e-").split("e") for v in (min(_printed), max(_printed)))))
+# Three fields on the grid of coefficients: basins found, and the cells without one next to the boundary.
+_sp1 = _tj("theory_signed_probability_20261121/summary.json")["B1"]
+check("exact checks: three fields, cells with and without a basin", _sp1["sink_cells"], _sp1["positive_cells"] + _sp1["missed_sinks"], 0)
+_row_has("three fields", f"${_sp1['sink_cells']}$ points", f"a basin at ${_sp1['positive_cells']}$", f"at the other ${_sp1['missed_sinks']}$")
+# Edge midpoints: none below their threshold, a positive fraction above, no unresolved source.
+_em = {r: _bm["fields"][f"conj_r{r}"]["mc"] for r in ("1.1", "2", "5", "10")}
+check("exact checks: edge midpoints, none unresolved, none at 1.1w_c", 0, sum(m["unresolved"]["count"] for m in _em.values()) + _em["1.1"]["edges"]["count"], 0)
+# One field and guidance on the same triangle: atoms only, and the law of Theorem thm:endpoint(a) for one field.
+_one = [_bm["fields"]["one_r0"]["mc"][f"atom{k}"]["p"] for k in range(3)]
+_law = [math.exp(_bm["B"] * (k == 0)) / (math.exp(_bm["B"]) + 2) for k in range(3)]
+check("exact checks: one field and guidance, sources that end off the atoms", 0, sum(
+    _bm["fields"][f]["mc"][c]["count"] for f in ("one_r0", "cfg_r2") for c in ("centre", "edges", "unresolved")), 0)
+check("exact checks: one field, frequencies within one standard error of the law", 1.0, float(all(
+    abs(a - b) <= math.sqrt(b * (1 - b) / _bm["n_mc"]) for a, b in zip(_one, _law))), 0)
+_row_has("one field, guidance", f"${_bm['n_mc']}$ sources", f"$w={_bm['fields']['cfg_r2']['w']:.2f}$",
+         "$%.3f$, $%.3f$ and $%.3f$, against $%.3f$, $%.3f$ and $%.3f$" % (*_one, *_law))
+# The grid of the phase diagram: a basin in every cell above w_c.
+_pd = np.load("results/paperA_figs_20261203/phase_diagram.npz")
+_pa = 10.0 ** _pd["logw"][None, :] > 1 / np.sinh(_pd["B"][:, None]) ** 2
+check("exact checks: phase diagram, integrated cells", int(_pa.sum()), _tj("paperA_figs_20261203/summary.json")["integrated_cells"], 0)
+_row_has("two atoms", f"${_pa.sum()}$ points above $w_c$", f"at least ${_pd['P'][_pa].min():.4f}$ on the grid")
+_row_has("edge midpoints", f"${_bm['n_mc']}$ sources", f"${_bm['r_edge']:.3f}w_c$", "$%.3f$, $%.3f$ and $%.3f$" % tuple(_em[r]["edges"]["p"] for r in ("2", "5", "10")))
+_row_has("signed combinations", f"${_cnt[0]}$ random", f"none in the ${_cnt[0] - _cnt[2]}$ combinations", f"in ${_cnt[1]}$ of the other ${_cnt[2]}$")
+check("exact checks: signed combinations, a profile without a subtracted intermediate prior", 0, _cnt[1] - (_cnt[2] - _cnt[3]), 0)
+# Negative prompts: one interval or none for every (s, pair).
+_iv = [len(v) for v in _npd.values()]
+check("exact checks: negative prompts, cases with one interval", 24, _iv.count(1), 0)
+check("exact checks: negative prompts, cases with none", 3, _iv.count(0), 0)
+check("exact checks: negative prompts, strengths and pairs", 1.0, float(len({k[2] for k in _npd}) == 9 and len({k[:2] for k in _npd}) == 3 and len(_iv) == 27), 0)
+_row_has("negative prompts", "for nine $s$ and three pairs", "one interval in $24$ cases, none in three", "$0.316$ for the milder one")
+# Hard conditioning.
+_hc = _tj("paperA_proofs_20261203/hard_conjunction_check.json")
+_h1 = [r for i in _hc["H1_random"] for r in i["rows"]]
+check("exact checks: hard conditioning, instances and strengths", 1.0, float(len(_hc["H1_random"]) == 16 and {len(i["rows"]) for i in _hc["H1_random"]} == {5}), 0)
+check("exact checks: hard conditioning, endpoint distance <= 2.6e-4", 1.0, float(2.5e-4 < max(r["max_endpoint_dist"] for r in _h1) <= 2.6e-4), 0)
+check("exact checks: hard conditioning, squared error over bound <= 0.2501", 1.0, float(0.25 < max(r["max_sq_err_over_bound"] for r in _h1) <= 0.2501), 0)
+check("exact checks: hard conditioning, shared labels split 25 and 56", 1.0, float(all(sorted(r["endpoints"].values()) == [25, 56] for r in _hc["H2_examples"])), 0)
+_row_has("hard conditioning", r"$2.6\times10^{-4}$", "$0.2501$", "$81$ sources split $25$ and $56$")
+# The handoff bound.
+_hb = _tj("paperA_proofs_20261203/handoff_bound_check.json")
+check("exact checks: handoff bound violations", 0, _hb["total_violations"], 0)
+check("exact checks: handoff tolerances", 1.0, float({r["tol"] for r in _hb["rows"]} == {1e-2, 1e-4}), 0)
+_row_has("after the two-atom handoff", f"after ${_hb['cases']}$ handoffs", f"${_hb['max_err_over_Delta']:.3f}$ of the bound", "$" + f"{_pair_n:,}".replace(",", "{,}") + "$ stored handoffs")
+# The rows that could not contradict their statements.
+_ni = _tj("novelty_interventions_20261016/summary.json")
+check("exact checks: atoms only, largest fraction beyond 1% of the separation", 0.0, _ni["exact_final_max_fraction_outside_threshold"], 0)
+_row_has("atoms only", f"${_ni['exact_final_cells']}$ cells")
+_spc = _tj("theory_spectral_20261206/summary.json")["configs"]
+_fb = {k: [round(c["result"]["checkpoints"][-1]["frac_bounded"], 4) for c in _spc if (c["prediction"]["class"] == "sink") == k] for k in (True, False)}
+check("exact checks: sampled basins, none at the sources and saddles", 1.0, float(_fb[False] == [0.0] * 6 and len(_fb[True]) == 8 and _fb[True].count(0) == 2), 0)
+check("exact checks: sampled basins, the empty sinks are the simplex at 1.1 and 2w_c", 1.0, float({(c["name"], c["w_over_wc"]) for c in _spc if c["prediction"]["class"] == "sink"
+      and c["result"]["checkpoints"][-1]["frac_bounded"] == 0} == {("simplex8", 1.1), ("simplex8", 2.0)}), 0)
+_row_has("sampled basins", f"${min(x for x in _fb[True] if x):.4f}$ to ${max(_fb[True]):.4f}$ at six sinks")
+_mid2 = {g: [r["2.0"]["classes"].count("mid") for r in _datasets[g].values()] for g in ("selected", "random")}
+_mid2["near-duplicate"] = [round(512 * next(r["midpoint"] for r in p["runs"]["main"]["rows"] if r["ratio"] == 2.0)) for p in _nd["pairs"]]
+check("exact checks: CIFAR-10 pairs, the midpoint is reached at 2w_c by every pair", 1.0, float(min(map(min, _mid2.values())) > 0), 0)
+_row_has("CIFAR-10 pairs", "all $%d$ of $%d$, $%d$ of $%d$ and $%d$ of $%d$" % tuple(x for v in _mid2.values() for x in (sum(v), 512 * len(v))))
+_row_has("finite cutoff", *("$%.4f$, $%.4f$ and $%.4f$ at $h=%g$" % (*(_fcd[(h, e)]["fraction_within_0.05"] for e in (1e-3, 1e-4, 1e-5)), h) for h in (0.05, 0.2)))
 
 for _s in (r"$0,43,85,\dots,1999$", r"$\operatorname{round}(1999j/47)$", "sources at $5w_c$ and $36$ at $10w_c$ between $\\eps=10^{-3}$ and $10^{-5}$",
            "The velocity network of seed~$0$ ends $281$ of the $2048$ sources\n($0.137$) within $0.1$ of the midpoint at $B=1$, $2w_c$, where the exact field ends $834$",
