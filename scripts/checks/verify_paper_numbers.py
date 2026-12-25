@@ -972,7 +972,7 @@ for _h, _k, _fr in ((4, 389, 0.169), (6, 622, 0.270)):
 check("SSCD second pass cutoff 1e-4", 1e-4, _sscd["cutoff_eps"], 0)
 check("R11: exact RK4 arm used for all six (stability product > 0)", 1.0, float(min(d["exact_rk4_max_beta_trcov_dtau"] for d in _s10runs) > 0), 0)
 for _s in (r"with values in $(-1,0)$ arbitrarily close to $t=1$ without", r"only for our own networks",
-           *((r"most still copy one image under",) if "main_conf" in os.environ.get("PAPER_A_TEX", "") else (r"of a second integration", r"at the same step")),
+           *((r"most of these still copy one image under",) if "main_conf" in os.environ.get("PAPER_A_TEX", "") else (r"of a second integration", r"at the same step")),
            r"which we separate", r"cosine above $0.5$ to a pair average and higher than to"):
     in_tex(_s)
 for _s in (r"doubling the networks' step moves", r"of its samples fails the ratio test at $\eps=10^{-4}$ for any of the six networks",
@@ -1880,7 +1880,7 @@ check("tab:learned-main: every target has rows at w = 0 and 0.9w_c", 1.0,
       float({(t, w) for t in _tgt.values() for w in ("0w_c", "0.9w_c")} <= _seen2), 0)
 check("tab:learned-main: triangle w_c", 1.160, round(((math.exp(2) + 2) ** 2 - (math.exp(2) - 1) ** 2) / (math.exp(2) - 1) ** 2, 3), 1e-9)
 for _s in (r"$0$: none in any seed. S.e.: s.d.$/2$ for the mean;",
-           r"$\le0.011$ for one seed's fraction (binomial). Exact: probability under $\pi_0$ (triangle: $4096$ sources).",
+           r"$\le0.011$ for one seed's fraction (binomial). Exact: probability under $\pi_0$; on the triangle, fractions of $4096$ sources (s.e.\ at most $0.008$)",
            "The standard error of a\nmean over the seeds is half the standard deviation shown",
            r"two atoms: midpoint, $w_c=1/\sinh^2B$", r"triangle, $\kappa=2$, $w_c=(1-m^2)/m^2=1.160$"):
     in_tex(_s)
@@ -2516,6 +2516,39 @@ check("CIFAR-10 paths: sources, sources drawn, first image, second image", 1.0,
 for _s in ("$0.5$, $0.881$, $0.995$ and\n$0.026$ in (a)--(d), and in (e) $0.406$ to the midpoint", "$0.297$ to\neach atom",
            "the same $400$ sources from $\\N(0,I_2)$ (seed\n$20261224$)", "the pair of training images $1578$\nand $1677$",
            "every one of the $512$ endpoints is the one found there", "Top: paths of $128$\nsources"):
+    in_tex(_s)
+print("\nOptional items of the 2026-12-22 review")
+_mp = json.loads(pathlib.Path("results/cifar_midpoint_pairs_20261225/summary.json").read_text(encoding="utf-8"))
+for _k, _v in (("images", 2000), ("pairs", 1999000), ("pairs_only_two_nearest", 565381), ("cross_class_pairs", 1799514),
+               ("cross_class_pairs_only_two_nearest", 494279)):
+    check(f"CIFAR-10 midpoints: {_k}", _v, _mp[_k], 0)
+check("CIFAR-10 midpoints: cross-class share (%)", 27, round(100 * _mp["cross_class_pairs_only_two_nearest"] / _mp["cross_class_pairs"]), 0)
+check("CIFAR-10 midpoints: share of all pairs (%)", 28, round(100 * _mp["pairs_only_two_nearest"] / _mp["pairs"]), 0)
+check("CIFAR-10 midpoints: least number of cross-class partners", 17, _mp["cross_class_partners_per_image"]["min"], 0)
+for _h, _k, _v in (("4", 2, 0.995), ("6", 10, 0.80)):
+    check(f"exposure h={_h}: record returned within {_k} queries, at the median", _v,
+          1 - (1 - _ex["h"][_h]["at_48"]["self_weight"]["median"]) ** _k, 5e-3)
+check("mass near a tie at eps*B = 1", 0.68, math.erf(1 / math.sqrt(2)), 5e-3)
+_sb = {b["name"]: b for b in json.loads(pathlib.Path("results/theory_signed_combinations_20261121/summary.json").read_text(
+    encoding="utf-8"))["basins"]}
+for _n, _c, _b, _p in (("conjunction_unequal_B2", [1.2, -1.0, 0.8], [2.0, 0.0, -2.0], 0.742),
+                       ("negative_prompt_milder", [0.91, -4.0, 4.09], [2.0, 0.25, 0.0], 0.316)):
+    check(f"fig:signed, {_n}: coefficients and log-odds", 1.0, float(_sb[_n]["c"] == _c and _sb[_n]["B"] == _b), 0)
+    check(f"fig:signed, {_n}: midpoint probability", _p, round(_sb[_n]["midpoint_probability"], 3), 1e-9)
+_mc = next(f["mc"] for f in _bm["fields"].values() if f["r"] == 2.0 and f["kind"] not in ("one", "cfg"))
+check("tab:learned-main caption: centre at 2w_c, 32768 sources", 0.131, round(_mc["centre"]["p"], 3), 1e-9)
+check("tab:learned-main caption: edge midpoints at 2w_c, 32768 sources", 0.409, round(_mc["edges"]["p"], 3), 1e-9)
+check("tab:learned-main caption: largest standard error, 4096 sources", 0.008, round(0.5 / math.sqrt(4096), 3), 1e-9)
+for _s in (r"It holds for $494{,}279$ of the $1{,}799{,}514$ pairs from different classes ($27\%$)",
+           r"every image being in at least $17$ of them, and for $565{,}381$ of all $1{,}999{,}000$ pairs ($28\%$)",
+           r"$0.995$ after two queries at $h=4$ and $0.80$ after ten at $h=6$",
+           r"about $2\Phi(\eps B)-1$ for label averaging on two examples, $0.68$ at $\eps B=1$",
+           r"images this is so for $27\%$ of the pairs from different classes",
+           r"has coefficients $1.2$ and $0.8$ at $B=\pm2$ and $-1$",
+           r"$-4$ at $B(p_{\mathrm{neg}})=\tfrac14$ and $4.09$ on the unconditional field",
+           r"which give $0.131$ for the centre and $0.409$ for the",
+           r"with $s_{\mathrm{neg}}=s$ at $B(p_{\mathrm{pos}}),B(p_{\mathrm{neg}})=3,2$ for $s\in(1.07,5.70)$",
+           *((r"($0.715$ and $0.752$ at cosine $0.5$; \citealp{pizzi2022self})",) if CONF else ())):
     in_tex(_s)
 print(f"\n{ok} checks passed, {fail} failed"
       + (f" ({ext} text checks read from the extended version's cut appendices)" if ext else ""))

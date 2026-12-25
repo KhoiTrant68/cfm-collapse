@@ -135,6 +135,8 @@ examples a blend needs a subtracted field whose log-odds lie strictly between th
   (`fig_tie_potential.pdf`, closed forms) and the appendix figures `fig_flow_plane.pdf` and `fig_flow_cifar.pdf`.
   Until 2026-12-24 Figures 2 and 3(a),(b) were the schematics `figures/tikz/hero_interventions.tex` and
   `figures/tikz/tie_mechanism.tex`, which stay in the repository.
+- `scripts/theory/cifar_midpoint_pairs.py` counts the CIFAR-10 pairs whose midpoint has only those two images as
+  nearest images (appendix F.2, "Pairs under class labels"); it needs the 2000-image instance and the training labels.
 
 ## What moved to paper B (mechanism)
 

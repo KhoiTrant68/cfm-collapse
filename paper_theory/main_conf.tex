@@ -236,7 +236,7 @@ off the training set and prove that, with priors strictly positive on a common f
 under Gaussian label noise on identifying labels, positive mixtures of fields, bounded nonnegative
 guidance schedules of bounded variation and fixed affine combinations of two fields only reweight
 the training examples as $t\to1$: if a trained sampler copies less under them, the regression target
-is not the cause. Among combinations with constant coefficients, leaving the training set
+is not the cause. With such priors, among combinations with constant coefficients, leaving the training set
 needs three or more fields, some subtracted, and at a point whose two nearest examples are tied, a
 subtracted field whose prior log-odds between them lie strictly inside the range of the others.
 The conjunction of compositional generation meets this condition: when its two conditions have
@@ -332,9 +332,9 @@ variation, or a negative prompt in place of the unconditional field ends on a tr
 Lebesgue-almost every initial point. These interventions change how often each training record is
 returned, not the share of outputs that copy some record, which tends to one. So if a trained sampler copies less
 under one of them, measured at a threshold (Table~\extref{tab:criteria}; S marks the extended version in the supplement),
-the reduction comes from the fit, the finite cutoff or the discretisation, not from the regression
-target. We separate these three only for our own networks (Section~\ref{sec:intervention-tests};
-Appendix~\ref{app:kernel-protocol}).
+the reduction comes from the fit, the finite cutoff, the discretisation or a stochastic sampler's
+noise, not from the regression target. We separate the first three only for our own networks (Section~\ref{sec:intervention-tests};
+App.~\ref{app:kernel-protocol}).
 
 Four practices come closest; we assume a deterministic sampler.
 (i) Noise augmentation~\citep{ho2022cascaded} and the text-embedding-noise arm of
@@ -492,8 +492,8 @@ detection (SSCD, \citealp{pizzi2022self}) at cosine $0.5$ and under the extracti
     reweights the exact field as $t\uparrow1$, with positive priors, leaves the limiting regression
   target on the training set: the share of outputs that copy some training record stays one in that
   limit, so a reduction of that share in a trained sampler, measured at a threshold
-  (Table~\extref{tab:criteria}), comes from the fit, the finite cutoff or
-  the discretisation, which we separate only for our own networks
+  (Table~\extref{tab:criteria}), comes from the fit, the finite cutoff, the discretisation or a
+  stochastic sampler's noise, the first three of which we separate only for our own networks
   (Section~\ref{sec:intervention-tests}; Appendix~\ref{app:kernel-protocol}), while how often each record is returned is set by
   the endpoint weights, which the intervention does change. The
   atom-versus-blend dichotomy does not transfer: a learned field with integrable Lipschitz bounds
@@ -646,7 +646,7 @@ appendices.
 \ificlr
 \paragraph{Memorisation and other routes off the training set.} The empirical minimiser memorises
 \citep{biroli2024dynamical,gu2023memorization,bertrand2025closed}; generalisation departs from it
-through inductive biases
+through inductive biases and training dynamics
 \citep{kadkhodaie2024generalization,bonnaire2025why}, a smoothed score
 \citep{scarvelis2025closedform,chen2026scoresmoothing}, locality with equivariance
 \citep{kamb2024creativity,niedoba2024mechanistic}, or smooth learned scores that interpolate
@@ -656,14 +656,16 @@ change only how fields are combined.
 \paragraph{Convergence of the flow.} \citet[Theorem~2.5, version~2]{liu2026geometric} show that
 every trajectory of a fixed combination of two finite atomic laws converges and leave open which
 limits are reached (their Section~7); with the cutoff density of
-\citet[Theorem~4.2]{jiang2026guidance} this gives atomic endpoints at fixed $w\ge0$
+\citet[Theorem~4.2, version~2]{jiang2026guidance} this gives atomic endpoints at fixed $w\ge0$
 (Appendix~\ref{apx:comparison}). \citet[Theorem~3]{azangulov2026adaptive} treat the stochastic
 sampler, and \citet[Theorem~3.1]{cao2026robustness} disjoint convex supports, which excludes finite
 data.
 
 \paragraph{Guidance and composition.} Guidance does not sample the guided target
 law~\citep{chidambaram2024guidance,bradley2024cfg}; \citet{pavasovic2025cfg} analyse it in a
-high-dimensional limit. Composition adds guidance terms
+high-dimensional limit. It is linked to memorisation
+empirically~\citep{wen2024detecting,jain2025attraction} and in theory~\citep{kim2025how}. Composition adds
+guidance terms
 \citep{liu2022composable,garipov2023sculpting}, which do not sample the product of
 experts~\citep{du2023reduce}; the AND operator of \citet{skreta2025superposition} steers with
 state-dependent weights towards points of equal density. We ask where the exact flow ends,
@@ -679,7 +681,7 @@ Trained denoisers generalise through inductive biases or training dynamics that 
 from it \citep{kadkhodaie2024generalization,kamb2024creativity,niedoba2024mechanistic,bonnaire2025why}. \citet{vastola2025generalization} attributes part of this to the noise in the regression target; \citet{bertrand2025closed} dispute this for flow matching, finding on image data that training against the closed-form target generalises as well. For the exact empirical score, \citet{biroli2024dynamical}
 separate a speciation time, when the class is chosen, from a collapse time, when the trajectory is
 captured by one training point, and \citet{raya2023ssb} describe the choice as a symmetry
-breaking. Basins of attraction around training points and spurious attractors are studied by \citet{pham2025memorization}. For the unconditional exact field from a Gaussian source to equally weighted atoms, \citet[Theorems~5 and~7]{pierret2026tessellations} show that the initial points sent to each atom form an open set homeomorphic to a ball, and that these cells are not Laguerre cells; they do not treat conditioning or guidance.
+breaking. Basins of attraction around training points and spurious states, attractors that blend training samples, are studied by \citet{pham2025memorization} and \citet{pham2026thesis}. For the unconditional exact field from a Gaussian source to equally weighted atoms, \citet[Theorems~5 and~7]{pierret2026tessellations} show that the initial points sent to each atom form an open set homeomorphic to a ball, and that these cells are not Laguerre cells; they do not treat conditioning or guidance.
 Hopfield networks have stable mixed-pattern states \citep{amit1985spinglass}, extended by dense
 associative memories \citep{krotov2016dense}, and diffusion on discrete patterns has been linked to
 modern Hopfield energies \citep{ambrogioni2024dispersed}. With a uniform prior and atoms of equal
@@ -735,7 +737,7 @@ statements locate the trajectory in sets and do not identify its limit.} For the
 with exact scores, compactly supported data and a class of positive probability,
 \citet[Theorem~3 and Remark~4]{azangulov2026adaptive} prove that bounded guidance whose strength stays uniformly above $-1/2$
 and may depend on time and state ends in the support of the conditional law almost surely. The proof compares
-path laws through Girsanov's theorem. For deterministic guidance, \citet[Theorem~4.2]{jiang2026guidance}
+path laws through Girsanov's theorem. For deterministic guidance, \citet[Theorem~4.2, version~2]{jiang2026guidance}
 give the density at a positive noise cutoff. For two positive priors on a common finite support,
 their formula bounds the mass away from the atoms uniformly as the cutoff decreases. Combined with
 the pathwise convergence of \citet{liu2026geometric}, it gives atomic endpoints for almost every
@@ -779,20 +781,20 @@ variance $\tr\Cov$.
 \paragraph{Sampling law.} Fix a training set~$\D=\{(x^i,y^i)\}_{i=1}^N$ with $x^i\in\R^d$ and
 $y^i\in\R^k$, call $a_i:=x^i$ the \emph{atoms}, and write $\rhohat_X=N^{-1}\sum_i\delta_{a_i}$. Draw independently
 \begin{equation}
-\icmlstart I\sim\mathrm{Unif}\{1,\dots,N\},\icmlqbr X_0\sim\pi_0=\N(0,I_d),\icmlqbr t\sim\mathrm{Unif}(0,1),\icmlend
+\icmlstart I\sim\mathrm{Unif}\{1,\dots,N\},\qquad t\sim\mathrm{Unif}(0,1),\icmlqbr X_0\sim\pi_0=\N(0,I_d),\icmlend
 \label{eq:sampling}
 \end{equation}
 and put $X_1=a_I$ and $Y=y^I$. The interpolant is $X_t=(1-t)X_0+tX_1$, with target $U=X_1-X_0$.
 We write $\eps:=1-t$ for the remaining time.
 
-\paragraph{Conditioning and objective.} At bandwidth~$h>0$, draw $\omega\sim\N(0,I_k)$
-independently and set $\widetilde Y=Y+h\omega$, with label kernel
-$K_h(u)=(2\pi h^2)^{-k/2}\exp(-|u|^2/2h^2)$. We minimise
+\paragraph{Conditioning and objective.} For $h>0$ we minimise
 \begin{equation}
 L_h(v)=\E\big[\,|U-v(X_t,t,\widetilde Y)|^2\,\big]
 \label{eq:objective}
 \end{equation}
-over square-integrable vector fields. Hard conditioning is $h=0$, with $\widetilde Y=Y$; the
+over square-integrable vector fields, where $\widetilde Y=Y+h\omega$ with an independent
+$\omega\sim\N(0,I_k)$, and $h$ is the bandwidth of the label kernel
+$K_h(u)=(2\pi h^2)^{-k/2}\exp(-|u|^2/2h^2)$. Hard conditioning is $h=0$, with $\widetilde Y=Y$; the
 unconditional objective omits the label. We write $p_1^{(h)}(\cdot\mid y)$ for the endpoint law
 of the minimiser's flow from~$\pi_0$ at a fixed condition~$y$, a weak limit as $t\uparrow1$,
 and $p_1^{\mathrm{unc}}$ for the unconditional one. At $h=0$ the objective constrains the field
@@ -807,7 +809,8 @@ $(I,X_0,t,\omega)$ only. \emph{(ii)} The interpolant is the linear one above.
 \end{assumption}
 
 \noindent\textbf{Terms.} An \emph{intervention} modifies the exact field (not causal); a
-\emph{blend} is an off-atom point with positive endpoint mass. Appendix Table~\ref{tab:notation}
+\emph{blend} is an off-atom point with positive endpoint mass; it is a function of training records, so leaving the training set
+is not a privacy guarantee (Impact Statement). Appendix Table~\ref{tab:notation}
 relates them to standard usage.
 
 \moveblock{lineargauss}{In the linear-Gaussian experiment (Appendix~\extref{app:moved-experiments}), $y=Ax+\eta$ with $\eta\sim\N(0,\sigma_{\mathrm{obs}}^2I_k)$,
@@ -1045,7 +1048,7 @@ Thm.~\ref{thm:spectral} (spectral) & Lemma~\ref{lem:signedconv} & replaced by th
 \label{sec:posmix}
 \ificlr
 Theorems~\ref{thm:posmix} and~\ref{thm:twofields} are stated in full in Appendix~\ref{app:moved-theory} with their numbers; we state their
-conclusions, and Appendix~\ref{apx:pf-guidance} sketches the proof of Theorem~\ref{thm:twofields}.
+conclusions, and Appendix~\ref{apx:pf-guidance} proves Theorem~\ref{thm:twofields}.
 
 \smallskip\noindent\textbf{Theorem~\ref{thm:posmix}} (Positive mixtures keep the atoms)\textbf{.} \emph{For a probability
 measure $\Pi$ on $\Ppos$, every trajectory of the field mixture $v_\Pi=\int v_p\,\Pi(dp)$
@@ -1157,12 +1160,12 @@ For $w>0$ its prior coefficients have opposite signs, so Theorem~\ref{thm:posmix
 Nothing in the argument depends on the unconditional field being unconditional, so we state the
 result for any two exact fields\ificlr.
 
-\smallskip\noindent\textbf{Theorem~\ref{thm:twofields}} (Any two fields keep the atoms)\textbf{.} \emph{Let
-$p,q\in\Ppos$. (a) For every $c\in\R$, the field $c\,v_p+(1-c)\,v_q$ has unique Carath\'eodory
+\smallskip\noindent\textbf{Theorem~\ref{thm:twofields}} (Any two fields keep the atoms)\textbf{.} \emph{(a) For
+$p,q\in\Ppos$ and every $c\in\R$, the field $c\,v_p+(1-c)\,v_q$ has unique Carath\'eodory
 trajectories on $[0,1)$, every trajectory converges to a point of $\mathcal C'$, and the initial
 points whose limit is not an atom form a Lebesgue-null set. (b) Under hard conditioning at an
-identifying label $y^i$, guidance with a fixed $w\ge0$ sends every initial point to $a_i$. (c) The
-conclusion of (a) holds for $(1+w(t))\,v_p-w(t)\,v_q$ with $w:[0,1)\to[0,\bar w]$ measurable and of
+identifying label $y^i$, guidance with a fixed $w\ge0$ sends every initial point to $a_i$. (c) For
+$p,q$ as in (a), the conclusion of (a) holds for $(1+w(t))\,v_p-w(t)\,v_q$ with $w:[0,1)\to[0,\bar w]$ measurable and of
 bounded variation on some $[t_0,1)$.}\par\smallskip
 \addtocounter{theorem}{1}%
 \else.\fi
@@ -1559,7 +1562,9 @@ flow matching.\fi
 $\operatorname{asinh}(tx/\eps^2)$ centred at the tie, and even then not in every seed.\ificlr{} Fraction of
 $2048$ shared sources within $0.05$ of the target at $\eps=10^{-5}$, mean $\pm$ population s.d.\
 over five seeds (Tables~\ref{tab:learned-perseed}, \ref{tab:radius-cutoff}); $0$: none in any seed. S.e.: s.d.$/2$ for the mean;
-$\le0.011$ for one seed's fraction (binomial). Exact: probability under $\pi_0$ (triangle: $4096$ sources).
+$\le0.011$ for one seed's fraction (binomial). Exact: probability under $\pi_0$; on the triangle, fractions of $4096$ sources (s.e.\ at most $0.008$),
+classified in the same way as the $32768$ other sources of Figure~\ref{fig:unrolled}(c), which give $0.131$ for the centre and $0.409$ for the
+edge midpoints at $2w_c$.
 Velocity: standard network (its mass at $B=3$ is mostly one seed's and as large at $w=0$); data: predicts $X_1$ (one seed blends at $B=1$, $2w_c$); oracle:
 adds this input. Triangle: log-weight $\kappa=2$ on each prior's vertex, $m=(e^\kappa-1)/(e^\kappa+2)$. --: not counted.\else{} Fraction of $2048$ shared sources within
 $0.05$ of the target at $\eps=10^{-5}$, mean $\pm$ population standard deviation over five seeds; $0$ means
@@ -1706,7 +1711,9 @@ for $s\in(1.07,5.70)$ (Table~\extref{tab:negprompt}).
 \caption{The sign rule of Proposition~\ref{prop:twoatom} for common recipes. A blend of two
 examples needs a subtracted field whose half log-odds $B$ lie strictly between those of the
 other fields. Negative prompts are studied empirically by \citet{ban2024negative}; the
-unconditional-base rows include the negation of \citet{liu2022composable}. Projected
+unconditional-base rows include the negation of \citet[Eq.~15]{liu2022composable}, which has
+$s_{\mathrm{neg}}=s$. In their conjunction with equal weights each of $K$ conditions has the weight $(1+w)/K$, so a
+threshold $w_c$ is a weight of $(1+w_c)/K$ per condition. Projected
 \citep{armandpour2023reimagine} and time- and state-dependent \citep{koulischer2025dynamic}
 negative guidance have no constant coefficients and are not covered.}
 \label{tab:signrule}
@@ -1720,7 +1727,7 @@ Recipe at the tie of $a$ and $b$ & Intermediate field & Blend of $a$ and $b$?\\
 Guidance on one condition; negative prompt by substitution, $v_{\mathrm{neg}}+s\,(v_{\mathrm{pos}}-v_{\mathrm{neg}})$ & none: two fields & no, probability $0$ (Thm.~\ref{thm:twofields})\\
 Conjunction $(1+w)\tfrac12(v_a+v_b)-w\,v_{\mathrm{unc}}$, $B(p)=B,0,-B$ & unconditional, $B=0$, subtracted & yes: positive probability exactly when $w>w_c$ \eqref{eq:wc}, in every dataset (Gaussian source; Thm.~\ref{thm:spectral}(a), Prop.~\ref{prop:twoatom}(c), Cor.~\ref{cor:wc-exact})\\
 Positive prompt for $a$, negative prompt for $b$, unconditional base, $v_{\mathrm{unc}}+s\,(v_{\mathrm{pos}}-v_{\mathrm{unc}})-s_{\mathrm{neg}}(v_{\mathrm{neg}}-v_{\mathrm{unc}})$ & no subtracted field between two added ones: $v_{\mathrm{neg}}$ is subtracted, and $v_{\mathrm{unc}}$ is added if $s<1+s_{\mathrm{neg}}$ and subtracted otherwise & no, probability $0$ (Prop.~\ref{prop:twoatom}(b))\\
-Negative prompt that favours $a$ less than the positive prompt, $0<B(p_{\mathrm{neg}})<B(p_{\mathrm{pos}})$ & negative prompt, subtracted & yes, for one bounded interval of $s_{\mathrm{neg}}$ at each $s$, possibly empty (Prop.~\ref{prop:negprompt})\\
+Negative prompt that favours $a$ less than the positive prompt, $0<B(p_{\mathrm{neg}})<B(p_{\mathrm{pos}})$ & negative prompt, subtracted & yes, for one bounded interval of $s_{\mathrm{neg}}$ at each $s$, possibly empty (Prop.~\ref{prop:negprompt}); e.g., with $s_{\mathrm{neg}}=s$ at $B(p_{\mathrm{pos}}),B(p_{\mathrm{neg}})=3,2$ for $s\in(1.07,5.70)$\\
 Negative prompt that does not distinguish $a$ from $b$, $B(p_{\mathrm{neg}})=0$ & grouped with the unconditional field, whatever its sign & nothing changes at this tie\\
 Three fields at $B=3,2,1$, the middle one subtracted & $B=2$, more decided than the added field at $B=1$ & a sink profile can exist: intermediate is not the same as less decided\\
 Conjunction of $N$ conditions on the regular simplex (log-weight $\kappa$), at an edge midpoint & the other $N-2$ conditions have $B(p)=0$ and join the unconditional field & (c) with $\kappa/2$ for $B$ and $2(1+w)/N-1$ for $w$: positive probability for $w>N/(2\tanh^2(\kappa/2))-1$, probability $0$ at or below it (Thm.~\ref{thm:wc}, which allows any priors off the edge; for $2(1+w)/N-1\le0$, Prop.~\ref{prop:twoatom}(a), since the grouped middle field then has a nonnegative coefficient); $1.368\,w_c$ for the triangle at $\kappa=2$, with $w_c=1.160$ its threshold at the centre (Thm.~\ref{thm:spectral})\\
@@ -1742,7 +1749,9 @@ between two added ones. The right column gives the midpoint probability under $\
 forces zero, the result holds for the entire class that theorem covers (for schedules: bounded, nonnegative and of bounded variation); the bars illustrate one choice
 ($B=2$, guidance $w=2$ and $w=-1/2$, conjunction at $w=w_c$).
 Other entries are numerical results for the configuration shown
-(Section~\ref{sec:intervention-tests} and Appendix~\extref{app:moved-experiments}). (b) The same
+(Section~\ref{sec:intervention-tests} and Appendix~\extref{app:intervention-protocol}): the unequal conjunction ($0.742$) has coefficients $1.2$ and $0.8$ at $B=\pm2$ and $-1$
+on the unconditional field; the prompt for $a$ with a milder negative prompt ($0.316$) has $0.91$ at
+$B(p_{\mathrm{pos}})=2$, $-4$ at $B(p_{\mathrm{neg}})=\tfrac14$ and $4.09$ on the unconditional field. (b) The same
 probability for three fields with half log-odds $B(p)=B,0,-B$ at $B=1$: coefficients
 $c_+$, $c_-$ of the conditions favouring $a$ and $b$, and $1-c_+-c_-$ of the unconditional field,
 on a grid of step $0.1$. Line: boundary of the region where the profile function $F$ has a zero
@@ -1860,8 +1869,8 @@ same sources in every seed at $B\le2$, and at the centre of the triangle except 
 over), but not at $B=3$ (Table~\ref{tab:learned-perseed}), and they send none to its edge midpoints,
 where the exact field sends $0.426$ at $2w_c$. Networks trained with label
 noise match the second moment of the label-noise reference in $d=2$ for $h\ge0.05$, but not on CIFAR-10, where $0.168$ ($h=4$) and $0.276$ ($h=6$) of their samples fail the ratio
-test of \citet{yoon2023memorization}, which all exact-field samples pass; most still copy one image under
-self-supervised copy detection \citep{pizzi2022self} and the criterion of
+test of \citet{yoon2023memorization}, which all exact-field samples pass; most of these still copy one image under
+self-supervised copy detection ($0.715$ and $0.752$ at cosine $0.5$; \citealp{pizzi2022self}) and the criterion of
 \citet[Section~5.1]{carlini2023extracting} (Appendix~\ref{app:kernel-protocol}).
 \fi
 \moveblock{numA}{%
@@ -2018,7 +2027,7 @@ degenerate faces (Remark~\ref{rem:generic}) are not classified, and Proposition~
 is necessary only.
 
 Outside one dimension the numerics are proxies, except the interval-certified sink balls of Appendix~\ref{apx:certsink}. Blend runs use two MLP
-types in $d\le2$ with three to five seeds (an incomplete grid in $d=8$ and $32$ is inconclusive; Appendix~\ref{app:learned-composition}), and the label-noise runs add one U-Net on CIFAR-10;
+types in $d\le2$ with five seeds (an incomplete grid in $d=8$ and $32$ is inconclusive; Appendix~\ref{app:learned-composition}), and the label-noise runs add one U-Net on CIFAR-10;
 text-conditioned samplers are untested.
 \else
 \paragraph{Theory scope.}
@@ -2079,7 +2088,8 @@ text-conditioned samplers are untested.
 \item Whether a network reproduces the blend basin varied across parametrisations and seeds. On
   the triangle, data predictors given the coordinate centred at the triangle centre left the edge
   midpoints empty in our runs.
-\item The learned composition experiments use three to five seeds and $d\le2$, and spread is a
+\item The learned composition experiments use five seeds, or three for the tie-centring and bottleneck
+  variants, and $d\le2$, and spread is a
   population standard deviation, not an interval; in $d=8$ and $d=32$
   only $10$ of $27$ runs finished, and none in $d=128$, so we treat that grid as an anecdote. The image-scale
   composition check uses the exact field on CIFAR-10 pairs, not a trained network. Trained
@@ -2139,7 +2149,7 @@ candidate; why trained image networks with label noise depart from the label-noi
 learned composition beyond $d\le32$, in particular for text-conditioned image samplers.
 \fi
 
-% ICML: the kit's unnumbered "AI Use Statement" and "Impact Statement" (in this order) close the
+% ICML: the kit's unnumbered "AI Disclosure Statement" and "Impact Statement" (in this order) close the
 % paper before the references; the impact text below is stored and printed after the AI use text.
 \icmlmoveblock{impact}{%
 \ificml\section*{Impact Statement}\else\ificlr\subsection*{Ethics statement}\else\subsection*{Broader impact statement}\fi\fi
@@ -2151,7 +2161,8 @@ negative: under the exact field and with label noise, label
 averaging, guidance with $w\in[-1,0)$ and bounded nonnegative guidance schedules of bounded
 variation give no guarantee against replication, because
 they only reweight the training examples as $t\to1$, with some mass near a tie at a positive
-cutoff (Section~\ref{sec:limitations}), and the blends reached by signed combinations of three
+cutoff $\eps$ (about $2\Phi(\eps B)-1$ for label averaging on two examples, $0.68$ at $\eps B=1$;
+Section~\ref{sec:limitations}, Appendix~\extref{apx:finite-cutoff}), and the blends reached by signed combinations of three
 or more fields, such as the conjunction of conditions or a negative prompt within an interval of
 scales, are combinations of training records. Here replication means the share of outputs that
 copy some record, which these interventions leave at one in the limit; how often a given record is
@@ -2160,8 +2171,9 @@ reduces copying in trained models~\citep{somepalli2023copying}, and so does with
 early~\citep{jain2025attraction}. If the exact priors are positive, as under label noise, or if the
 prompt identifies one training image, then fixed nonnegative guidance, or nonnegative guidance withheld up to a fixed time,
 leaves the limiting
-regression target on the training set, so such a reduction comes from elsewhere. For latent
-diffusion this holds through a change of variables, for deterministic samplers and one fixed latent code per
+regression target on the training set, so such a reduction comes from elsewhere. This covers the fixed transition
+of \citet{jain2025attraction} and their opposite guidance before it, but not a transition time chosen from the
+trajectory. For latent diffusion the result holds through a change of variables, for deterministic samplers and one fixed latent code per
 training image (Appendix~\ref{apx:comparison}); with fixed codes it covers the
 arm of \citet{somepalli2023copying} that adds Gaussian noise to the text embedding during training,
 and runs prompted with training captions if those captions identify one image, which we have not
@@ -2178,7 +2190,8 @@ images the exact field returns that image in one query with
 median probability $0.93$ at $h=4$ and $0.15$ at $h=6$ over our $48$ conditions (Appendix~\ref{app:kernel-protocol}); every further image
 lowers these values. Their model and attack differ: they inpaint with an unconditional model, draw $5000$
 samples per image and rank them. We have not shown that this holds for trained
-image models, which do not follow the reference in our experiments. The results also have a dual
+image models, which do not follow the reference in our experiments, and the exact field gives neither an upper nor
+a lower bound on what a trained model leaks. The results also have a dual
 use. In our computed examples stronger guidance concentrates the endpoint law on fewer records
 (Figure~\ref{fig:unrolled}(a,b)), which we have not proved in general; this raises the exposure of
 the favoured records, as label noise lowers it by spreading the weights
@@ -2201,7 +2214,11 @@ product of two mixtures can tell whether they share an image~\citep[Section~2.1]
 attacks recover private images even from mixtures with random sign flips~\citep{carlini2021private,huang2020sample}.
 Under the exact field and as $t\to1$, the composition thresholds say from which guidance on a pair of
 conditions can blend a pair of records, not how often it does; at a positive cutoff they do not separate the mass near a
-tie (Section~\ref{sec:limitations}). This risk is not shown for deployed samplers: in our experiments (two MLP types, $d\le2$)
+tie (Section~\ref{sec:limitations}). Hard class labels leave no threshold: the conjunction of two classes at any
+$w\ge0$, with $w=0$ the plain average of their fields, gives the midpoint of one record from each class
+positive probability if no other record is as near to it (Proposition~\ref{prop:shared-tie}). Among our $2000$ CIFAR-10
+images this is so for $27\%$ of the pairs from different classes (Appendix~\ref{app:cifar-composition}). The risk of
+blends is not shown for deployed samplers: in our experiments (two MLP types, $d\le2$)
 standard velocity networks do not reproduce how these blends depend on guidance, networks reach them in more than one seed only with
 an oracle input centred at a known tie, and even then not in every seed
 (Section~\ref{sec:intervention-tests}), and our results concern the deterministic flow, not
@@ -2217,7 +2234,7 @@ All experiments use synthetic data and the public CIFAR-10 dataset; no personal 
 data are involved.
 }%
 
-\ificml\section*{AI Use Statement}\else\subsection*{AI use statement}\fi
+\ificml\section*{AI Disclosure Statement}\else\subsection*{AI use statement}\fi
 % 2026-12-02: rewritten at the author's request in the form of the ICLR 2027 template ("AI use
 % statement", required, outside the page limit). Every use that ICLR/ICML 2027 require to be
 % disclosed stays named; all proofs are the author's own and verified by the author.
@@ -2241,7 +2258,11 @@ configurations and the learned edge counts (\texttt{theory\_basin\_map.py},
 \ref{fig:tie-mechanism}(a,b), \ref{fig:flow-plane} and~\ref{fig:flow-cifar}
 (\texttt{exact\_flow\_paths.py}, \texttt{make\_exact\_flow\_figures.py}), the composition computations and
 Figure~\ref{fig:composition} (\texttt{composition\_counterexample.py},
-\texttt{composition\_threshold\_scaling.py}, \texttt{make\_composition\_figure.py}), the spectral
+\texttt{composition\_threshold\_scaling.py}, \texttt{make\_composition\_figure.py}), the phase diagram of
+Figure~\ref{fig:tie-mechanism}(c) (\texttt{make\_phase\_diagram\_figure.py}), the checks of Theorems~\ref{thm:hardconj}
+and~\ref{thm:hardconj-class}, Remark~\ref{rem:two-atom-reduction} and Theorem~\ref{thm:wc}
+(\texttt{paperA\_hard\_conjunction\_check.py}, \texttt{two\_atom\_reduction\_check.py},
+\texttt{critical\_tie\_embedded\_backward.py}), the spectral
 checks (\texttt{spectral\_criterion\_check.py}),
 the intervention stress tests and Figure~\extref{fig:intervention-validation}
 (\texttt{novelty\_interventions.py}, \texttt{novelty\_ties\_refined.py},
@@ -2253,8 +2274,8 @@ learned composition and Figure~\ref{fig:learned-composition} (\texttt{learned\_c
 \texttt{learned\_composition\_2d.py}, \texttt{learned\_composition\_exact.py},
 \texttt{summarize\_learned\_composition.py}, \texttt{make\_learned\_composition\_figure.py}), the
 CIFAR-10 pairs and
-Figure~\extref{fig:cifar-composition} (\texttt{cifar\_composition\_exact.py},
-\texttt{replay\_cifar\_composition.py},
+Figure~\extref{fig:cifar-composition} (\texttt{cifar\_mutual\_pairs.py}, \texttt{cifar\_composition\_exact.py},
+\texttt{cifar\_midpoint\_pairs.py}, \texttt{replay\_cifar\_composition.py},
 \texttt{make\_theory\_cifar\_composition\_figure.py}; the near-duplicate pairs:
 \texttt{cifar\_neardup\_composition.py}, \texttt{neardup\_handoff\_bound.py}), the label-noise comparisons of
 Tables~\extref{tab:p7kernel} and~\extref{tab:cifar-kernel} and Figure~\extref{fig:kernel-tracking}
@@ -2363,8 +2384,9 @@ $B$, $B(p)$ & half the prior log-odds of the two tied atoms: $B(p)=\tfrac12\log(
 $\kappa$, $m$ & on the triangle and the regular simplex, the prior log-weight of the favoured vertex, $p_{k,j}\propto e^{\kappa\ind\{j=k\}}$, so half log-odds $\kappa/2$ at an edge; $m=(e^\kappa-1)/(e^\kappa+N-1)$\\
 \midrule
 \multicolumn{2}{@{}l}{\emph{Terms and their usual names}}\\
+conditional & given the label: the exact conditional field $\vstar$ is the minimiser given $\widetilde Y=y$; in conditional flow matching~\citep{lipman2023flow} the word refers to paths conditioned on the endpoint $X_1$\\
 intervention & a modification of the exact field by a learner or a sampler (label noise, averaging, guidance, composition); no causal meaning\\
-blend & an off-support point that the endpoint law charges with positive probability; analogous to a spurious attractor~\citep{pham2025memorization}, but of the exact field and, with positive priors, only under a signed combination of fields; related to mode interpolation~\citep{aithal2024hallucinations}\\
+blend & an off-support point that the endpoint law charges with positive probability; analogous to a spurious state of a trained model~\citep{pham2025memorization,pham2026thesis}, but of the exact field and, with positive priors, only under a signed combination of fields; related to mode interpolation~\citep{aithal2024hallucinations}\\
 profile & a rescaled equilibrium $\xi_\star$ at a tie, root of $M(\xi)=z$; the term is from blow-up analysis\\
 label averaging; guided label averaging & averaging exact conditional fields over nearby labels (a sampler querying several labels); guidance applied to that average, which is the conjunction of compositional generation \eqref{eq:conjunction}\\
 guidance with $w\in[-1,0)$ & guidance scale $1+w$ below one, not a negative prompt: a convex combination of the conditional and the unconditional field, covered by Theorem~\ref{thm:posmix} with positive priors; under hard conditioning it is open (Appendix~\ref{apx:pf-hardconj})\\
@@ -2424,7 +2446,9 @@ Table~\ref{tab:interventions} sets each intervention against the three regimes, 
 
 \begin{table}[!htb]
 \caption{Endpoints of the exact flow in three regimes. Positive priors: label noise $h>0$ on
-identifying labels, priors positive on a common finite support. Hard: $h=0$, at identifying labels
+identifying labels, priors positive on a common finite support. The results of this column also hold when several
+records share a label, since $p_i^{(h)}(y)\propto K_h(y-y^i)>0$; Assumption~\ref{as:standing}(iii) is needed only for hard
+conditioning. Hard: $h=0$, at identifying labels
 or at class labels shared by several. a.s.: for every absolutely continuous
 source, with an exceptional set that can be a hyperplane (Example~\ref{ex:hyperplane}); --: not
 covered by this paper or the cited results.\ificlr{} Also not covered: autoguidance as
@@ -3022,7 +3046,7 @@ an unlabelled atom $1.4$ and $w=\tfrac12$, the virtual atom $v_J=1-0.4w=0.8$ lie
 of $1.4$ (part (b)), and $4=(2+6)/2$ is a tie (part (c)). \texttt{paperA\_hard\_conjunction\_check.py}
 (supplementary material) integrates both examples from $81$ sources in $[-6,14]$ to $\tau=12$: at each $w\in\{0,0.5,2\}$ the first ends
 $25$ sources at $2$ and $56$ at $7$, so that no computed endpoint is a training example, and the
-second ends $25$ at $0.8$ and $56$ at $4$; that every source ends at one of these points is a
+second, run at $w=\tfrac12$ only, ends $25$ at $0.8$ and $56$ at $4$; that every source ends at one of these points is a
 numerical observation, not a theorem. The same script checks
 Theorem~\ref{thm:hardconj} on $16$ random instances ($d\le4$, $N\le7$, $K\ge2$ conditions,
 $w\in\{0,0.3,1,3,10\}$, $6$ sources each; Radau, relative tolerance $10^{-10}$): every endpoint at
@@ -3290,7 +3314,8 @@ probability, we do not decide. General pairs of supports, compact supports that 
 the stochastic sampler, which \citet{liu2026geometric} treat, are not considered here. The result of
 \citet[Theorem~3]{azangulov2026adaptive} for the stochastic sampler rests on Girsanov's theorem,
 which needs the Brownian noise; Theorem~\ref{thm:twofields}(a) and~(c) are the deterministic
-counterpart for finite data, with almost every initial point in place of almost every sample path.
+counterpart for finite data, with almost every initial point in place of almost every sample path. We do not know
+whether the noise of a guided stochastic sampler moves sources out of the basin of a blend above $w_c$.
 \citet[Theorem~3.1]{cao2026robustness} need disjoint convex supports with interior points, which
 excludes finite data, where an exceptional set can exist (Example~\ref{ex:hyperplane}; Remark~2.7 of
 \citealp{liu2026geometric}).\placeblock{caiflow}
@@ -6137,7 +6162,8 @@ p_i^{(h)}(y^i)=\frac{K_h(0)}{\sum_{j=1}^NK_h(y^i-y^j)}
 (Theorem~\ref{thm:endpoint}). Over the $48$ conditions above, which are chosen by index and so
 independently of these probabilities, its minimum, median and maximum are $0.194$, $0.930$ and $1.000$ at
 $h=4$ and $0.024$, $0.148$ and $0.934$ at $h=6$. Over all $2000$ labels the medians are $0.933$ and
-$0.151$.
+$0.151$. With $k$ independent queries at $y^i$, record $i$ is returned at least once with probability
+$1-(1-p_i^{(h)}(y^i))^k$: at the median over the $48$ conditions, $0.995$ after two queries at $h=4$ and $0.80$ after ten at $h=6$.
 
 \subsection{Interventions}
 \label{app:intervention-protocol}
@@ -6253,6 +6279,13 @@ pairs. On a single random pair the fraction ranges from $0$ to $0.016$ at $1.1w_
 at $2w_c$ and from $0.057$ to $0.330$ at $5w_c$.
 One source of the random pairs stays unresolved, at $5w_c$, and no source ends at a midpoint at $0.9w_c$. The
 other strengths, the tolerance checks and the post-handoff bound are in Appendix~\extref{app:cifar-composition}.
+
+\paragraph{Pairs under class labels.} Under hard class labels the conjunction of two classes blends an image $a$ of one
+and an image $b$ of the other at every $w\ge0$ if they are the only nearest images to their midpoint
+(Proposition~\ref{prop:shared-tie}), that is, if $\langle x-a,x-b\rangle>0$ for every other image $x$.
+\texttt{cifar\_midpoint\_pairs.py} tests this for the $2000$ images of seed~$0$ and their CIFAR-10 classes, in integer
+arithmetic on the pixel values. It holds for $494{,}279$ of the $1{,}799{,}514$ pairs from different classes ($27\%$),
+every image being in at least $17$ of them, and for $565{,}381$ of all $1{,}999{,}000$ pairs ($28\%$).
 
 \paragraph{Learned guided label averages.}
 \label{app:learned-composition}

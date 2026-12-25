@@ -95,7 +95,7 @@ def rows(basins: dict) -> list[dict]:
              cite=f"Thm {R('thm:posmix')}(d)"),
         dict(name=r"Guidance, $w\in[-1,0)$", bars=[(2.0, 0.5), (0.0, 0.5)], p=None,
              cite=f"Thm {R('thm:posmix')}(e)"),
-        dict(group="two fields, any signs", name=r"Guidance, $w\geq0$, fixed or BV schedule",
+        dict(group="two fields, any signs", name=r"Guidance, $w\geq0$, fixed or scheduled",
              bars=[(2.0, 3.0), (0.0, -2.0)], p=None,
              cite=f"Thm {R('thm:twofields')}(a), (c)"),
     ]
