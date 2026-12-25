@@ -2081,6 +2081,18 @@ check("finite cutoff h=0.05: x* within 5% of B eps", 1.0, float(max(
     abs(r["x_star"] / (r["B"] * r["eps"]) - 1) for r in _fc if abs(r["h"] - 0.05) < 1e-12) <= 0.05), 0)
 check("finite cutoff h=0.2: fraction below 2Phi(B eps)-1", 1.0, float(all(
     r["fraction_within_0.05"] < r["estimate_2Phi(B eps)-1"] for r in _fc if abs(r["h"] - 0.2) < 1e-12)), 0)
+# 2026-12-26 (review 2026-12-25, item 8): how far the law 2Phi(eps B)-1 is off at the printed cutoffs.
+_law = {k: 100 * (r["estimate_2Phi(B eps)-1"] / r["fraction_within_0.05"] - 1) for k, r in _fcd.items()}
+check("cutoff law, B=400: 3 to 4% too low", 1.0, float(
+    {round(_law[(0.05, e)]) for e in (1e-3, 1e-4, 1e-5)} == {-3, -4}), 0)
+for _e, _v in ((1e-3, 21), (1e-4, 38), (1e-5, 59)):
+    check(f"cutoff law, B=25, eps={_e:g}: too high by (%)", _v, round(_law[(0.2, _e)]), 0)
+in_tex("$3$--$4\\%$ too low")
+in_tex("$21\\%$, $38\\%$ and")
+# 2026-12-26 (item 6): w_c for two one-hot class labels, B = |y1-y2|^2/(4h^2) = 1/(2h^2).
+for _hh, _v in ((1.0, 3.68), (0.5, 0.076)):
+    check(f"class-label threshold at h={_hh:g}", _v, float(f"{1 / math.sinh(1 / (2 * _hh ** 2)) ** 2:.{3 if _hh == 1 else 2}g}"), 1e-9)
+in_tex("$w_c$ is $3.68$ at $h=1$ and $0.076$ at $h=0.5$")
 
 # 2026-12-14 (panel 2026-12-13, items 31-34): near-threshold table, perturbation rows,
 # the sampling of the signed combinations, and the edge-midpoint mass in the Table spectral caption.
@@ -2528,7 +2540,7 @@ check("CIFAR-10 midpoints: least number of cross-class partners", 17, _mp["cross
 for _h, _k, _v in (("4", 2, 0.995), ("6", 10, 0.80)):
     check(f"exposure h={_h}: record returned within {_k} queries, at the median", _v,
           1 - (1 - _ex["h"][_h]["at_48"]["self_weight"]["median"]) ** _k, 5e-3)
-check("mass near a tie at eps*B = 1", 0.68, math.erf(1 / math.sqrt(2)), 5e-3)
+check("mass near a tie at eps*B = r", 0.68, math.erf(1 / math.sqrt(2)), 5e-3)
 _sb = {b["name"]: b for b in json.loads(pathlib.Path("results/theory_signed_combinations_20261121/summary.json").read_text(
     encoding="utf-8"))["basins"]}
 for _n, _c, _b, _p in (("conjunction_unequal_B2", [1.2, -1.0, 0.8], [2.0, 0.0, -2.0], 0.742),
@@ -2542,7 +2554,7 @@ check("tab:learned-main caption: largest standard error, 4096 sources", 0.008, r
 for _s in (r"It holds for $494{,}279$ of the $1{,}799{,}514$ pairs from different classes ($27\%$)",
            r"every image being in at least $17$ of them, and for $565{,}381$ of all $1{,}999{,}000$ pairs ($28\%$)",
            r"$0.995$ after two queries at $h=4$ and $0.80$ after ten at $h=6$",
-           r"about $2\Phi(\eps B)-1$ for label averaging on two examples, $0.68$ at $\eps B=1$",
+           r"about $2\Phi(\eps B/r)-1$ to leading order in $B$, that is, $0.68$ at $\eps B=r$",
            r"images this is so for $27\%$ of the pairs from different classes",
            r"has coefficients $1.2$ and $0.8$ at $B=\pm2$ and $-1$",
            r"$-4$ at $B(p_{\mathrm{neg}})=\tfrac14$ and $4.09$ on the unconditional field",

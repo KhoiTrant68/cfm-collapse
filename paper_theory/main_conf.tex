@@ -235,17 +235,17 @@ guidance and compositional generation modify this field. We ask which of them mo
 off the training set and prove that, with priors strictly positive on a common finite support, as
 under Gaussian label noise on identifying labels, positive mixtures of fields, bounded nonnegative
 guidance schedules of bounded variation and fixed affine combinations of two fields only reweight
-the training examples as $t\to1$: if a trained sampler copies less under them, the regression target
-is not the cause. With such priors, among combinations with constant coefficients, leaving the training set
-needs three or more fields, some subtracted, and at a point whose two nearest examples are tied, a
+the training examples as $t\to1$: if a trained sampler copies less under them, the endpoint law of the
+exact flow does not account for it. With such priors and constant coefficients, leaving the training set
+needs three or more fields, some subtracted, and, at a tie of the two nearest examples, a
 subtracted field whose prior log-odds between them lie strictly inside the range of the others.
 The conjunction of compositional generation meets this condition: when its two conditions have
 log-odds $\pm2B$, it sends positive probability to the midpoint of the two examples, a blend,
-exactly when the guidance weight exceeds $w_c=1/\sinh^2B$. Hard class labels, as in deployed
-composition, leave no threshold: the conjunction of two classes blends one example of each at every
-$w\ge0$ if they are the only nearest examples to their midpoint. These blends are properties of the
-regression target: our standard velocity networks ($d\le2$) do not reproduce their dependence on
-guidance, and whether trained compositional samplers reach them is open.
+exactly when the guidance weight exceeds $w_c=1/\sinh^2B$. Without label noise there is no threshold
+for two classes seen in training that share no example: their conjunction blends one example of each at every
+$w\ge0$ if the two are the only nearest examples to their midpoint. These blends are properties of the
+exact flow: our standard velocity networks ($d\le2$, trained with label noise only) do not reproduce their
+dependence on guidance, and whether trained compositional samplers reach them is open.
 \else
 Which sampling interventions can move the endpoints of an exact conditional flow-matching sampler
 off a finite training set? We answer this for the exact field, the regression target that a
@@ -311,20 +311,17 @@ time~\citep{kynkaanniemi2024interval}, and compositional generation adds the gui
 several conditions~\citep{liu2022composable}. Deployed models replicate training
 data~\citep{carlini2023extracting,somepalli2023diffusion}.
 
-We ask a question about the regression
-target, not about a trained model: which of these interventions, alone or combined, move the
-endpoints of the exact field off the training set? A network is fitted to the exact field, so the
-answer says which interventions change that target, as distinct from how well a network fits it;
-it does not say what a trained sampler produces. Little of it transfers to trained networks
-(Proposition~\ref{prop:regular}; Sections~\ref{sec:regular-learned} and~\ref{sec:intervention-tests}),
-which we report as a scope result and a limitation, not as a contribution.
+We ask which of these interventions, alone or combined, move the
+endpoints of the exact flow off the training set. The question concerns the field that a network is
+fitted to; little of the answer transfers to trained networks, which is a limitation
+(Proposition~\ref{prop:regular}; Sections~\ref{sec:regular-learned} and~\ref{sec:intervention-tests}).
 
-We consider combinations of exact fields of the unmodified training data, with no added noise.
+We combine exact fields of the unmodified training data, with no added noise.
 When every combined field has a \emph{positive prior}, strictly positive on the same finite
 support, the answer depends on how many exact fields are combined, and with which signs
 (Figure~\ref{fig:unrolled} on three atoms, Figure~\ref{fig:overview} for each case). Such priors arise
-when a label that identifies each example is noised with a Gaussian of bandwidth $h>0$ during
-training, as in our CIFAR-10 inpainting, where the label is the image's top half.
+when labels are noised with a Gaussian of bandwidth $h>0$ during training, whether examples share labels
+or each has its own, as in our CIFAR-10 inpainting, where the label is the image's top half.
 
 \paragraph{What the answer rules out in practice.} With positive priors and as $t\to1$, the exact flow
 under label noise, guidance of any fixed strength or with a bounded nonnegative schedule of bounded
@@ -332,9 +329,11 @@ variation, or a negative prompt in place of the unconditional field ends on a tr
 Lebesgue-almost every initial point. These interventions change how often each training record is
 returned, not the share of outputs that copy some record, which tends to one. So if a trained sampler copies less
 under one of them, measured at a threshold (Table~\extref{tab:criteria}; S marks the extended version in the supplement),
-the reduction comes from the fit, the finite cutoff, the discretisation or a stochastic sampler's
-noise, not from the regression target. We separate the first three only for our own networks (Section~\ref{sec:intervention-tests};
-App.~\ref{app:kernel-protocol}).
+the endpoint law of the exact flow does not account for it; the fit (through which
+label noise can still act), the finite cutoff, the discretisation or a stochastic sampler's noise can. We separate
+the first three only for our own networks (Section~\ref{sec:intervention-tests}; App.~\ref{app:kernel-protocol}).
+With label averaging even the exact flow copies less at a cutoff $\eps=1-t$ unless $\eps B/r$ is small, for two
+tied examples $2r$ apart and averaged priors of log-odds $\pm2B$ (App.~\ref{apx:cutoff-law}).
 
 Four practices come closest; we assume a deterministic sampler.
 (i) Noise augmentation~\citep{ho2022cascaded} and the text-embedding-noise arm of
@@ -346,31 +345,32 @@ condition is noised~\citep[condition annealing,][]{sadat2024cads} up to a fixed 
 with positive priors (Appendix~\ref{apx:delayed-guidance}). Without label noise, a prompt that
 identifies one training image returns that image. At a class label, or a caption shared by several
 images, the endpoint is one of these images or a point where several of them tie for
-nearest~\citep{liu2026geometric}; whether such points carry mass is open, so we do not claim that
-guidance only reweights there.
+nearest~\citep{liu2026geometric}; whether such points carry mass is open.
 (iii) Guidance limited to a middle interval of noise levels~\citep{kynkaanniemi2024interval} leaves one
 conditional field at the end, so even without label noise it ends on a training example almost surely
 (Appendix~\ref{apx:delayed-guidance}).
-(iv) Composition~\citep{liu2022composable} is deployed with shared labels and no label noise. There the
+(iv) Composition~\citep{liu2022composable} is deployed with shared labels and no label noise. For two
+training labels with no common example, the
 conjunction gives positive probability, for every $w\ge0$, to a midpoint whose only nearest examples
-are one of each class (Proposition~\ref{prop:shared-tie}; more conditions:
-Theorem~\ref{thm:hardconj-class}); this result is local, and we have no global one.
+are one of each class (Proposition~\ref{prop:shared-tie}, Theorem~\ref{thm:hardconj-class}), a local
+result; we have no global one. New prompts and coordinates are not covered (Section~\ref{sec:setup}).
 
 \paragraph{What leaves the training set.} With positive priors, three fields, one of them subtracted,
 can give a \emph{blend} of training examples positive probability; without label noise, an average of
 two fields already does. We know of no deployed pipeline that combines noised labels of different
-records, so the sign rule, the threshold and the spectral test below are properties of the regression
-target in this regime, not predictions about deployed samplers (Appendix~\ref{app:moved-theory}). We
-study it because every endpoint is determined there.
+records, so the sign rule, the threshold and the spectral test below concern the exact flow in this
+regime, not deployed samplers (Appendix~\ref{app:moved-theory}). We
+study it because hard class labels are its limit as $h\to0$, where the threshold falls to $0$
+(Appendix~\ref{apx:pf-hardconj}), and because every trajectory of a fixed combination ends in a known finite set
+(Lemma~\ref{lem:signedconv}), though which of its points carry probability is settled only in part.
 
 \paragraph{Contributions.} All concern the deterministic flow.\nopagebreak[4]
 \ificml\begin{enumerate}[leftmargin=1.5em,itemsep=1pt,beginpenalty=10000]\else
 \begin{enumerate}[leftmargin=1.5em,itemsep=1pt]\fi
 \item \textbf{Interventions that only reweight as $t\to1$.} With positive priors, positive mixtures and
   fixed combinations of two fields end on a training example almost surely (Thms.~\ref{thm:posmix},
-  \ref{thm:twofields}). These are limits at fixed $h$: at a positive cutoff some mass stays near a tie,
-  not bounded uniformly in $h$
-  (App.~\extref{apx:finite-cutoff}). For two fields guided with a
+  \ref{thm:twofields}). These are limits at fixed $h$, not uniform in $h$
+  (App.~\ref{apx:cutoff-law}). For two fields guided with a
   fixed $w\ge0$ this follows from \citet{jiang2026guidance} with \citet[version~2]{liu2026geometric},
   which also cover some absolutely continuous schedules (App.~\ref{apx:comparison}); new are positive
   mixtures, not fields of a mixed prior, and nonnegative schedules of bounded variation with jumps
@@ -383,10 +383,8 @@ study it because every endpoint is determined there.
   qualifies only for a bounded interval of negative scales (Sec.~\ref{sec:conjunction}).
 \item \textbf{Thresholds.} For two training examples nearest to their midpoint, with conditions of
   log-odds $\pm2B$, the conjunction gives the midpoint positive probability exactly above $w_c=1/\sinh^2B$, in every training set (Thm.~\ref{thm:composition},
-  Cor.~\ref{cor:wc-exact}); under hard class labels, if their classes differ, at every $w\ge0$ (Prop.~\ref{prop:shared-tie}); at a nondegenerate profile a spectral test decides whether a blend attracts
-  an open set in any dimension (Thm.~\ref{thm:spectral}). Its matrix
-  threshold is exact for the common profile $\xi_\star$, which need not be the only one, so for a blend it
-  suffices.
+  Cor.~\ref{cor:wc-exact}); without label noise, for two training classes that share no example, at every $w\ge0$ (Prop.~\ref{prop:shared-tie}); at a nondegenerate profile a spectral test decides whether a blend attracts
+  an open set in any dimension (Thm.~\ref{thm:spectral}).
 \end{enumerate}
 \else
 Flow matching and stochastic-interpolant models
@@ -410,8 +408,8 @@ with another, move the endpoints of the exact field off the training set. This i
 the regression target, not about a trained model; replication by deployed models has been
 documented \citep{carlini2023extracting,somepalli2023diffusion}. Two groups need the answer. A
 practitioner who uses label noise, guidance schedules or negative prompts against copying needs to
-know whether the knob changes the target the network is fitted to as $t\to1$, or whether any
-reduction comes from elsewhere: from the error of the learned field, the finite cutoff or the
+know whether the knob moves the endpoints of the exact flow as $t\to1$, or whether any
+reduction needs another source: the error of the learned field, the finite cutoff or the
 discretisation. A data holder, who alone can evaluate the exact field, can
 read the probability $p_i^{(h)}(y)$ that it returns record $i$ for the query $y$ as the true-positive
 rate, at zero false-positive rate, of a one-query membership test by an adversary who holds the
@@ -436,7 +434,8 @@ image; per-example labels are known to raise memorisation in trained
 models~\citep{gu2023memorization}. Noise augmentation~\citep{ho2022cascaded} noises a per-record
 conditioning signal with a known bandwidth, but we know of no deployed pipeline that then averages,
 guides or composes such labels across records, so the log-odds that set our thresholds have no
-measured deployed value; we study the regime because every endpoint is determined there. Such
+measured deployed value; we study the regime because every trajectory of a fixed combination ends in
+a known finite set there. Such
 priors do not arise for classifier-free guidance trained with condition dropout on class or
 text labels shared by many examples. Table~\ref{tab:interventions} sets each intervention against
 the positive-prior, hard identifying-label and hard shared-label regimes. Positivity is essential: under hard conditioning ($h=0$) a
@@ -542,8 +541,8 @@ detection (SSCD, \citealp{pizzi2022self}) at cosine $0.5$ and under the extracti
   levels~\citep{kynkaanniemi2024interval}.
   So with positive priors, or at a prompt that identifies one training image under hard
   conditioning (Theorem~\ref{thm:twofields}(b), whose time-dependent extension in
-  Appendix~\ref{apx:pf-cfgatom} starts at any $t_0$), the exact-field result says that a reduction
-  of the copy share does not come from the limiting regression target. With fixed codes this covers the
+  Appendix~\ref{apx:pf-cfgatom} starts at any $t_0$), the endpoint law of the exact flow does not
+  account for a reduction of the copy share. With fixed codes this covers the
   Gaussian-noise arm, and the runs at LAION training captions if those captions identify one image,
   which we have not checked; for a template shared by several images we prove only local results
   (last column of Table~\ref{tab:interventions}). We do not test where any reported reduction comes
@@ -2019,16 +2018,15 @@ state-dependent weights and, with positive priors, schedules that are unbounded,
 variation near $t=1$ or with values in $(-1,0)$ arbitrarily close to $t=1$ without being constant
 there are not covered. All results
 concern the deterministic flow, not stochastic samplers. ``Only
-reweight'' concerns the limit $t\uparrow1$: at a positive cutoff some mass lies near a tie
-(Appendix~\extref{apx:finite-cutoff}); it vanishes as $\eps\to0$ but grows
-as $h$ decreases, so no bound uniform in $h$ is small: at a cutoff $\eps$ the two classes separate
-only where $\eps B$ is small. We give no bound for learned fields. Nonhyperbolic profiles other than the conjunction at $w_c$ and
+reweight'' concerns the limit $t\uparrow1$: at a cutoff $\eps$ some mass stays near a tie
+(Appendix~\ref{apx:cutoff-law}); reweighting and blending separate only where $\eps B/r$ of
+Section~\ref{sec:intro} is small, not uniformly in $h$. We give no bound for learned fields. Nonhyperbolic profiles other than the conjunction at $w_c$ and
 degenerate faces (Remark~\ref{rem:generic}) are not classified, and Proposition~\ref{prop:twoatom}
 is necessary only.
 
 Outside one dimension the numerics are proxies, except the interval-certified sink balls of Appendix~\ref{apx:certsink}. Blend runs use two MLP
-types in $d\le2$ with five seeds (an incomplete grid in $d=8$ and $32$ is inconclusive; Appendix~\ref{app:learned-composition}), and the label-noise runs add one U-Net on CIFAR-10;
-text-conditioned samplers are untested.
+types in $d\le2$ with five seeds, trained with label noise only (an incomplete grid in $d=8$ and $32$ is inconclusive; Appendix~\ref{app:learned-composition}); the label-noise runs add one U-Net on CIFAR-10.
+Networks with hard class labels and text-conditioned samplers are untested.
 \else
 \paragraph{Theory scope.}
 \begin{itemize}[leftmargin=1.5em,itemsep=1pt,topsep=2pt]
@@ -2108,11 +2106,11 @@ text-conditioned samplers are untested.
 \ificlr
 With positive priors, mixtures, fixed two-field combinations and bounded nonnegative schedules of
 bounded variation only reweight the training examples as $t\to1$ at fixed $h$. They therefore give no guarantee against
-copying: a trained sampler that copies less under them departs from the exact flow. With constant coefficients, leaving
+copying: if a trained sampler copies less under them, the endpoint law of the exact flow does not account for it.
+With positive priors and constant coefficients, leaving
 the training set needs three or more fields, one of them subtracted,
-as in the conjunction above $w_c$. This threshold needs positive priors, and we know of no pipeline
-that combines noised labels of different records. Hard class labels leave no threshold, a local
-result (Proposition~\ref{prop:shared-tie}). Whether trained samplers reach blends is open.
+as in the conjunction above $w_c$. Without label noise there is no threshold for two
+training classes that share no example, a local result (Proposition~\ref{prop:shared-tie}). Whether trained samplers reach blends is open.
 \else
 With positive priors, among combinations of exact fields of the unmodified data with constant
 coefficients and no added noise, leaving the training set needs three or more fields with a
@@ -2161,17 +2159,18 @@ negative: under the exact field and with label noise, label
 averaging, guidance with $w\in[-1,0)$ and bounded nonnegative guidance schedules of bounded
 variation give no guarantee against replication, because
 they only reweight the training examples as $t\to1$, with some mass near a tie at a positive
-cutoff $\eps$ (about $2\Phi(\eps B)-1$ for label averaging on two examples, $0.68$ at $\eps B=1$;
-Section~\ref{sec:limitations}, Appendix~\extref{apx:finite-cutoff}), and the blends reached by signed combinations of three
+cutoff $\eps$ (for label averaging on two examples at distance $2r$, with log-odds $\pm2B$ of the averaged priors,
+about $2\Phi(\eps B/r)-1$ to leading order in $B$, that is, $0.68$ at $\eps B=r$;
+Section~\ref{sec:limitations}, Appendix~\ref{apx:cutoff-law}), and the blends reached by signed combinations of three
 or more fields, such as the conjunction of conditions or a negative prompt within an interval of
 scales, are combinations of training records. Here replication means the share of outputs that
 copy some record, which these interventions leave at one in the limit; how often a given record is
 returned is set by the endpoint weights, which they do change. Randomising the conditioning
 reduces copying in trained models~\citep{somepalli2023copying}, and so does withholding guidance
 early~\citep{jain2025attraction}. If the exact priors are positive, as under label noise, or if the
-prompt identifies one training image, then fixed nonnegative guidance, or nonnegative guidance withheld up to a fixed time,
-leaves the limiting
-regression target on the training set, so such a reduction comes from elsewhere. This covers the fixed transition
+prompt identifies one training image, then under fixed nonnegative guidance, or nonnegative guidance withheld up to a fixed time,
+the exact flow still ends on the training set, so its endpoint law does not account for such a reduction; the fit, the
+finite cutoff, the discretisation or a stochastic sampler's noise can. This covers the fixed transition
 of \citet{jain2025attraction} and their opposite guidance before it, but not a transition time chosen from the
 trajectory. For latent diffusion the result holds through a change of variables, for deterministic samplers and one fixed latent code per
 training image (Appendix~\ref{apx:comparison}); with fixed codes it covers the
@@ -2214,11 +2213,13 @@ product of two mixtures can tell whether they share an image~\citep[Section~2.1]
 attacks recover private images even from mixtures with random sign flips~\citep{carlini2021private,huang2020sample}.
 Under the exact field and as $t\to1$, the composition thresholds say from which guidance on a pair of
 conditions can blend a pair of records, not how often it does; at a positive cutoff they do not separate the mass near a
-tie (Section~\ref{sec:limitations}). Hard class labels leave no threshold: the conjunction of two classes at any
+tie (Section~\ref{sec:limitations}). Without label noise there is no threshold for two training classes that share no
+record: their conjunction at any
 $w\ge0$, with $w=0$ the plain average of their fields, gives the midpoint of one record from each class
 positive probability if no other record is as near to it (Proposition~\ref{prop:shared-tie}). Among our $2000$ CIFAR-10
-images this is so for $27\%$ of the pairs from different classes (Appendix~\ref{app:cifar-composition}). The risk of
-blends is not shown for deployed samplers: in our experiments (two MLP types, $d\le2$)
+images this is so for $27\%$ of the pairs from different classes (Appendix~\ref{app:cifar-composition}). Prompts not
+seen in training are not covered. The risk of
+blends is not shown for deployed samplers: in our experiments (two MLP types, $d\le2$, trained with label noise only)
 standard velocity networks do not reproduce how these blends depend on guidance, networks reach them in more than one seed only with
 an oracle input centred at a known tie, and even then not in every seed
 (Section~\ref{sec:intervention-tests}), and our results concern the deterministic flow, not
@@ -2487,7 +2488,7 @@ log-odds $\pm B$ at a tie blends them above $w_c\approx4e^{-2B}$, which our trai
 reproduce in more than one seed only with an input centred at the known tie (Table~\ref{tab:learned-main}).
 Projective composition~\citep{bradley2025mechanisms} aims at off-support combinations on purpose; ours
 arise from fixed guidance on finite data. For other recipes with positive priors, Theorem~\ref{thm:spectral} decides at each
-nondegenerate profile; under hard conditioning the conjunction blends such a tie at every $w\ge0$, for shared labels if the two examples are in different classes and then locally (Table~\ref{tab:interventions}).
+nondegenerate profile; under hard conditioning the conjunction blends such a tie at every $w\ge0$, for shared labels if the two examples are in disjoint classes and then locally (Table~\ref{tab:interventions}).
 
 
 Section~\ref{sec:theory} summarises
@@ -3056,6 +3057,20 @@ factor $\tfrac14$ is attained at $w=0$, where the error is $\eps|x_0-z|$), and
 $x^\star_w=z$ exactly when $z\in\mathcal C$, by an independent nonnegative least-squares test; on the
 atoms $0,1.5,2$ it gives $x^\star_w=0.9,0.8,0.75,0.75,0.75$ at $w=0.2,0.4,0.5,1,3$, as in
 Remark~\ref{rem:hard-noncandidate}.
+
+\paragraph{Hard class labels as the limit of noised ones.}\label{apx:class-limit} Let $a=a_1$ and $b=a_2$ be
+examples of two classes with labels $y^1\ne y^2$, and suppose $\nn(z)=\{a,b\}$ for their midpoint $z$. With label noise of bandwidth $h>0$ the prior at the query $y$ is
+$p_i^{(h)}(y)\propto K_h(y-y^i)>0$, also when several examples share a label. At $y=y^1$ its log-odds between
+$a$ and $b$ are $\log\{K_h(0)/K_h(y^1-y^2)\}=|y^1-y^2|^2/(2h^2)$, at $y=y^2$ they are minus that, and
+the unconditional prior is uniform. So Corollary~\ref{cor:wc-exact} applies to the conjunction of the two
+class labels with
+\[
+B=\frac{|y^1-y^2|^2}{4h^2},\qquad w_c=\frac1{\sinh^2\bigl(|y^1-y^2|^2/(4h^2)\bigr)}\longrightarrow0
+\quad\text{as }h\to0 .
+\]
+For one-hot labels, where $|y^1-y^2|^2=2$, $w_c$ is $3.68$ at $h=1$ and $0.076$ at $h=0.5$. At $h=0$, for
+disjoint classes, Theorem~\ref{thm:hardconj-class}(c) gives $z$ positive probability at every $w\ge0$; at
+$w=0$ this differs from every $h>0$, where the average only reweights (Theorem~\ref{thm:posmix}).
 
 \subsection{Label noise}
 \label{apx:pf-kernel}
@@ -4393,6 +4408,28 @@ the exact $P_0$ to the prediction is $0.928$, $0.951$ and $0.955$ at $g=0.3$ and
 and $0.99995$ at $g=3\times10^{-4}$, with a deficit proportional to $g$. Formally and numerically the
 basin probability vanishes linearly at the threshold; Theorem~\ref{thm:composition} does not prove
 this.
+
+\paragraph{Mass near the tie at a positive cutoff.}\label{apx:cutoff-law} By part (b) of
+Theorem~\ref{thm:composition}, label averaging ($w=0$) ends on a training atom almost surely, but a sampler
+that stops at $t=1-\eps$ leaves some sources near the tie. By \eqref{eq:composition-mean} the flow is
+$\dot x=F_0(\zeta)-x$ in the time $\tau=-\log\eps$, with
+$F_0(\zeta)=\tfrac12[\tanh(\zeta+B)+\tanh(\zeta-B)]$ and $\zeta=tx/\eps^2$. It is odd and preserves order,
+so the sources still near the tie at the cutoff form an interval $(-x_\star,x_\star)$. For $0\le\zeta<B$,
+$0\le F_0(\zeta)<e^{-2(B-\zeta)}$, so near the tie $\dot x\approx-x$, that is, $x\approx\eps x_0$ and
+$\zeta\approx x_0/\eps$. A source $x_0>0$ thus stays near the tie until $\zeta$ comes close to $B$, at
+$\eps\approx x_0/B$, and then leaves for the atom $1$. Hence $x_\star\approx\eps B$, and under
+$\pi_0=\N(0,1)$, with $\Phi$ its distribution function, the mass near the tie is about
+\[
+2\Phi(\eps B)-1 .
+\]
+This law is a heuristic of leading order in $B$, not a bound: the trajectory already leaves when $\zeta$ is about
+$\log\frac1\eps-\frac12\log B$ below $B$, where $\beta F_0(\zeta)$ becomes comparable with $\zeta$
+($\beta=t/\eps^2$), so the law needs $B\gg\log\frac1\eps$. Against the
+computed fraction of sources within $0.05$ of the midpoint at $\eps=10^{-3}$, $10^{-4}$ and $10^{-5}$ (Tables~\ref{tab:exact-checks}
+and~\extref{tab:finite-cutoff}), it is $3$--$4\%$ too low at $B=400$, and $21\%$, $38\%$ and $59\%$ too high at
+$B=25$. The mass vanishes as $\eps\to0$ and grows with $B$, that is, as $h$ decreases. For two atoms at
+distance $2r$ in any dimension, the flow of Remark~\ref{rem:two-atom-reduction}(iii) depends on the time only through
+$rt/\eps$, so $\eps/r$ takes the place of $\eps$ and the mass is about $2\Phi(\eps B/r)-1$.
 
 \phantomsection\label{apx:pf-composition-open}
 \begin{proof}[Proof of Theorem~\ref{thm:composition}(c)]
@@ -6078,7 +6115,7 @@ Thm.~\ref{thm:spectral}: sampled basins & fraction of $2048$ sources (box: $512$
 \addlinespace[2pt]
 Cor.~\ref{cor:wc-exact}: CIFAR-10 pairs & fraction of $512$ sources that end at the midpoint, for eight selected, twelve random and two near-duplicate pairs ($d=3072$, $B=1$) & below $w_c$ the classes use Thm.~\ref{thm:composition}(b); above it the corollary gives no size & none at $0.9w_c$; positive for every pair at $2w_c$, in all $917$ of $4096$, $309$ of $6144$ and $247$ of $1024$; uncertified (Apps.~\ref{app:cifar-composition}, \extref{app:cifar-composition})\\
 \addlinespace[2pt]
-Thm.~\ref{thm:composition}(b): finite cutoff & fraction of sources within $0.05$ of the midpoint at $w=0$ for $\eps=10^{-3}$, $10^{-4}$ and $10^{-5}$ & the theorem concerns the limit $\eps\to0$ & $0.3235$, $0.0331$ and $0.0033$ at $h=0.05$; $0.0165$, $0.0015$ and $0.0001$ at $h=0.2$ (Table~\extref{tab:finite-cutoff})\\
+Thm.~\ref{thm:composition}(b): finite cutoff & fraction of sources within $0.05$ of the midpoint at $w=0$ for $\eps=10^{-3}$, $10^{-4}$ and $10^{-5}$ & the theorem concerns the limit $\eps\to0$ & $0.3235$, $0.0331$ and $0.0033$ at $h=0.05$ ($B=400$); $0.0165$, $0.0015$ and $0.0001$ at $h=0.2$ ($B=25$) (App.~\ref{apx:cutoff-law}, Table~\extref{tab:finite-cutoff})\\
 \bottomrule
 \end{tabular}
 \end{table}
