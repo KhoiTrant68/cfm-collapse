@@ -124,7 +124,7 @@ Các hộp "Giải thích thêm":
 1. Chứng minh ngắn của Grönwall với nhân khả tích (lập luận chuẩn).
 2. Ví dụ v_δ=(a-x)/(ε+δ): ánh xạ điểm cuối là phép co tỉ số e^{-Λ}, nên cận ở Bước 2 là chặt. Khối lượng trong bán kính 0.05: 0.418 khi δ=0.1, >0.999999 khi δ=0.01 (đã kiểm số).
 3. Đổi thời gian s=-log ε để giải thích ngưỡng g'(z)=1 (heuristic).
-4. Kiểm từng chi tiết của phản ví dụ χ (giải tích).
+4. Kiểm từng chi tiết của phản ví dụ χ, và của ví dụ m = g − ε·tanh(tx/ε²) (giải tích, đã kiểm số).
 5. g_w có hữu hạn điểm bất động. Ví dụ B=1: w_c=0.7241; tại w=2w_c, điểm bất động 0.8488 (đẩy) và 2.0934 (hút); lưu vực trung điểm 0.604, so với 0.406 của trường chính xác (đã kiểm số).
 6. Độ dốc ε^{-2}: F_w'(0)=-1/cosh²1≈-0.420, nên ∂_x x̂_1≈-4.2e5 tại ε=1e-3 (đã kiểm số).
 7. Kiểm một ô của tab:finite-cutoff: 2Φ(0.4)-1=0.3108, khớp bảng.
