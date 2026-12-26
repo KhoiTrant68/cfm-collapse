@@ -216,7 +216,7 @@ def main() -> None:
     if HEADERS:
         header(x0 + 0.02, x0 + 2 * side + gap - 0.02, "Sources coloured by endpoint: training atoms",
                INK)
-        header(x0 + 2 * (side + gap) + 0.02, W - 0.03, "Composition also reaches blends", BLEND)
+        header(x0 + 2 * (side + gap) + 0.02, W - 0.03, "The conjunction also reaches blends", BLEND)
 
     assert_inside_canvas(fig)
     OUT.parent.mkdir(parents=True, exist_ok=True)
@@ -237,7 +237,7 @@ def main_column() -> None:
     inch = lambda x, y, w, h: fig.add_axes((x / W, y / H, w / W, h / H))   # noqa: E731
     side, gap, x0, y0 = 1.03, 0.07, 0.01, 1.47
     for k, (tag, name) in enumerate((("one_r0", "One field"), ("cfg_r2", "Guidance"),
-                                     ("conj_r2", "Composition"))):
+                                     ("conj_r2", "Conjunction"))):
         xk = x0 + k * (side + gap)
         ax = inch(xk, y0, side, side)
         draw_map(ax, z[tag], g, A, show_blends=tag.startswith("conj"))
@@ -274,7 +274,7 @@ def main_column() -> None:
         fig.add_artist(FancyArrowPatch((a, (y1 + ts / 2) / H), (b, (y1 + ts / 2) / H),
                                        transform=fig.transFigure, arrowstyle="-|>", lw=0.9,
                                        mutation_scale=7, color=BLEND, shrinkA=0, shrinkB=0))
-    lead_text(fig, x0 / W, (y1 + ts + 0.05) / H, "d", "CIFAR-10, composition",
+    lead_text(fig, x0 / W, (y1 + ts + 0.05) / H, "d", "CIFAR-10, conjunction",
               fontsize=TITLE_PT)
     assert_inside_canvas(fig)
     out = Path("paper_theory/figures/fig_unrolled_exact_col.pdf")

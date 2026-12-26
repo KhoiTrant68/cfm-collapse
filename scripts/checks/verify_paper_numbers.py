@@ -936,12 +936,10 @@ _s10 = {r["run"]: r for r in json.loads(pathlib.Path(
     "results/s10_cifar_transfer_20261108/s10_summary_ckpt_60000.json").read_text())}
 _g = lambda h: [r for k, r in _s10.items() if f"_h{h}_" in k]
 check("S10 run count", 7, len(_s10), 0)
-for _h, _mu, _sd in ((4, 0.168, 0.012), (6, 0.276, 0.008)):
+for _h, _mu, _sd in ((4, 0.168, 0.010), (6, 0.276, 0.006)):
     _f = [r["off_frac"] for r in _g(_h)]
     check(f"S10 h={_h} off-atom mean", _mu, round(_st.mean(_f), 3), 1e-9)
-    check(f"S10 h={_h} off-atom sd", _sd, round(_st.stdev(_f), 3), 1e-9)
-for _h, _psd in ((4, 0.010), (6, 0.006)):  # population SDs quoted next to the sample SDs (App. C)
-    check(f"S10 h={_h} off-atom population sd", _psd, round(_st.pstdev([r["off_frac"] for r in _g(_h)]), 3), 1e-9)
+    check(f"S10 h={_h} off-atom population sd", _sd, round(_st.pstdev(_f), 3), 1e-9)
 check("S10 h=0 off-atom", 0.0, _g(0)[0]["off_frac"], 0)
 check("S10 exact off-atom", 0.0, max(r["exact_off_frac"] for r in _s10.values()), 0)
 check("S10 exact final error <= 0.006", 1.0, float(max(r["exact_e_final_max"] for r in _s10.values()) <= 0.006), 0)
@@ -972,7 +970,7 @@ for _h, _k, _fr in ((4, 389, 0.169), (6, 622, 0.270)):
 check("SSCD second pass cutoff 1e-4", 1e-4, _sscd["cutoff_eps"], 0)
 check("R11: exact RK4 arm used for all six (stability product > 0)", 1.0, float(min(d["exact_rk4_max_beta_trcov_dtau"] for d in _s10runs) > 0), 0)
 for _s in (r"with values in $(-1,0)$ arbitrarily close to $t=1$ without", r"only for our own networks",
-           *((r"most of these still copy one image under",) if "main_conf" in os.environ.get("PAPER_A_TEX", "") else (r"of a second integration", r"at the same step")),
+           *((r"Most failures still copy one image under",) if "main_conf" in os.environ.get("PAPER_A_TEX", "") else (r"of a second integration", r"at the same step")),
            r"which we separate", r"cosine above $0.5$ to a pair average and higher than to"):
     in_tex(_s)
 for _s in (r"doubling the networks' step moves", r"of its samples fails the ratio test at $\eps=10^{-4}$ for any of the six networks",
@@ -1132,8 +1130,9 @@ check("R16: largest of the eight largest cosines", 0.894, _r3(max(_near)), 1e-9)
 check("R16: share of held-out images flagged at the 99% quantile", 0.01, _thr["0.99"]["heldout_false_copy_share"], 1e-9)
 check("R16: share of held-out images flagged at the 99.9% quantile", 0.001, _thr["0.999"]["heldout_false_copy_share"], 1e-9)
 check("R16: the ratio test flags none of the eight", 1.0, float(all(s["ratio_test_off_support"] for s in _nd["selected_pairs_of_the_paper"])), 0)
-for _s in (r"the one that flags $1\%$ of held-out images flags the midpoints of all eight of our selected CIFAR-10 pairs",
-           r"and the one that flags $0.1\%$ flags only one of them",
+for _s in (*((r"the one that flags $1\%$ of held-out images, a cosine of $0.608$, flags the midpoints of all eight pairs, and",
+              r"the one that flags $0.1\%$, a cosine of $0.874$, flags only one of them; their largest cosine to a training image",
+              r"is $0.619$ to $0.894$ (Appendix~\extref{app:cifar-composition})") if CONF else ()),
            r"training image range from $0.619$ to $0.894$, so on this descriptor it withholds all eight at cosine $0.5$",
            r"and at the $99\%$ quantile, and one at the $99.9\%$ quantile. The ratio test flags none of them."):
     in_tex(_s)
@@ -1179,7 +1178,7 @@ check("S10 final error = d1 within 0.2%", 1.0, float(_rd <= 0.002), 0)
 for s in (r"leaves $0.168$ of the samples at $h=4$ and $0.276$ at $h=6$ outside" + "\n"
           + (r"the ratio test of Section~\ref{sec:intervention-tests}" if "main_conf" in os.environ.get("PAPER_A_TEX", "")
              else r"the nearest-neighbour ratio test (nearest image more than $\tfrac13$ as far as the second"),
-          r"three seeds, $0.012$ and $0.008$; the population values are $0.010$ and $0.006$", r"at most $0.006$", r"$6.2$--$7.1$", r"$2.5$--$2.9$",
+          r"standard deviations of these fractions over the three seeds are $0.010$ and $0.006$", r"at most $0.006$", r"$6.2$--$7.1$", r"$2.5$--$2.9$",
           r"AUC $0.985$ at $h=4$ and", r"median $1.08$ at $h=0$", r"within $0.2\%$ for every sample",
           r"$7.2$--$8.0$ against", r"AUC $0.97$ and $0.95$ at $h=4$ and $6$ by" + "\n" + r"$t\approx0.53$"):
     in_tex(s)
@@ -1790,13 +1789,16 @@ check("follow: exact B=1 5w_c same sources", 1798, _psd[("two atoms, B=1: midpoi
 check("follow: exact triangle 2w_c same sources", 283, _psd[("triangle, B=2: centre", "2w_c", "data, oracle")]["exact"], 0)
 check("follow: triangle overshoot 112/2048 printed as 0.055", 0.055, round(112 / 2048, 3), 0)
 for _s in (r"data predictors end within $0.029$ of the exact",
-           r"at the centre of the triangle except one seed at $5w_c$ ($0.055$",
+           (r"at the triangle's centre except one seed at $5w_c$ ($0.055$" if CONF
+            else r"at the centre of the triangle except one seed at $5w_c$ ($0.055$"),
            (r"over), but not at $B=3$ (Table~\ref{tab:learned-perseed})" if "main_conf" in os.environ.get("PAPER_A_TEX", "")
             else r"at $B=3$ seed~$0$ leaves the midpoint empty up to $5w_c$ and seeds~$1$ and~$4$ just above $w_c$"),
            (r"leaves it empty up to $5w_c$" if "main_conf" in os.environ.get("PAPER_A_TEX", "")
             else r"leaves the midpoint empty up to $5w_c$"),
-           r"At $B=3$ one seed of five ends $0.21$, $0.23$ and $0.24$ of its sources",
-           r"at the midpoint at $w=0$, $2w_c$ and $5w_c$ (exact: $0$, $0.07$, $0.22$)",
+           *((r"At $B=3$ one seed of five ends $0.21$ to $0.24$ of its sources",
+              r"at the midpoint from $w=0$ to $5w_c$ (exact: $0$ to $0.22$)") if CONF else
+             (r"At $B=3$ one seed of five ends $0.21$, $0.23$ and $0.24$ of its sources",
+              r"at the midpoint at $w=0$, $2w_c$ and $5w_c$ (exact: $0$, $0.07$, $0.22$)")),
            "The mean stays\nbetween $0.047$ and $0.057$ at every stored strength up to $10w_c$, while the exact fraction grows from $0$ to $0.396$",
            r"within $0.018$ on the triangle except in one seed at $5w_c$",
            r"$24$ sources ($0.012$) of the exact count in every seed",
@@ -2204,7 +2206,7 @@ for _r in _rows:
             _p = [float(x) for x in re.findall(r"\d(?:\.\d+)?", _fc)]
             check(f"cifar-sources: {_r[0]} step {_r[1]} eps 1e{_e} h={_h:g} mean", _p[0], round(np.mean(_k) / 768, 3), 1e-9)
             if len(_p) > 1:
-                check(f"cifar-sources: {_r[0]} step {_r[1]} eps 1e{_e} h={_h:g} sd", _p[1], round(np.std(_k, ddof=1) / 768, 3), 1e-9)
+                check(f"cifar-sources: {_r[0]} step {_r[1]} eps 1e{_e} h={_h:g} sd", _p[1], round(np.std(_k) / 768, 3), 1e-9)
 check("cifar-sources: sources", 20261022, _s10runs[0]["source_seed"], 0)
 _ex48 = json.loads(pathlib.Path("results/paperA_exposure_20261214/summary.json").read_text(encoding="utf-8"))["conditions_48"]
 check("48 conditions: round(1999 j/47)", 1.0, float(_ex48 == [round(1999 * j / 47) for j in range(48)]), 0)
@@ -2554,13 +2556,38 @@ check("tab:learned-main caption: largest standard error, 4096 sources", 0.008, r
 for _s in (r"It holds for $494{,}279$ of the $1{,}799{,}514$ pairs from different classes ($27\%$)",
            r"every image being in at least $17$ of them, and for $565{,}381$ of all $1{,}999{,}000$ pairs ($28\%$)",
            r"$0.995$ after two queries at $h=4$ and $0.80$ after ten at $h=6$",
-           r"about $2\Phi(\eps B/r)-1$ to leading order in $B$, that is, $0.68$ at $\eps B=r$",
-           r"images this is so for $27\%$ of the pairs from different classes",
+           "is about $2\\Phi(\\eps B/r)-1$,\nthat is, $0.68$ at $\\eps B=r$",
+           r"Among $2000$ CIFAR-10 images, $27\%$ of the cross-class pairs meet the condition on $z$",
            r"has coefficients $1.2$ and $0.8$ at $B=\pm2$ and $-1$",
            r"$-4$ at $B(p_{\mathrm{neg}})=\tfrac14$ and $4.09$ on the unconditional field",
            r"which give $0.131$ for the centre and $0.409$ for the",
            r"with $s_{\mathrm{neg}}=s$ at $B(p_{\mathrm{pos}}),B(p_{\mathrm{neg}})=3,2$ for $s\in(1.07,5.70)$",
            *((r"($0.715$ and $0.752$ at cosine $0.5$; \citealp{pizzi2022self})",) if CONF else ())):
+    in_tex(_s)
+print("\nWording items of the 2026-12-25 review")
+for _h, _n, _pc in (("4", 1678, 84), ("5", 990, 50), ("6", 349, 17)):  # labels whose own record comes back with probability >= 1/2
+    _a = _ex["h"][_h]["all_N"]
+    check(f"exposure h={_h}: labels with self-weight at least one half", _n, _a["self_weight_ge_0.5"], 0)
+    check(f"exposure h={_h}: their share (%)", _pc, round(100 * _a["self_weight_ge_0.5"] / _ex["N"]), 0)
+check("exposure h=6: largest self-weight over all labels", 0.996, round(_ex["h"]["6"]["all_N"]["self_weight"]["max"], 3), 1e-9)
+check("exposure: label dimension", 1536, _ex["k"], 0)
+_nmc = json.loads(pathlib.Path("results/nonmember_controls_20261210/summary.json").read_text())
+for _h, _v in (("4", 0.952), ("6", 0.933)):
+    check(f"copies by the ratio test or SSCD at 0.5, h={_h}", _v, _r3(1 - _nmc["samples"][_h]["c=0.5"]["off_and_not_copy_of_all"]["share"]), 1e-9)
+check("product form, K=2: w=1 exceeds w_c from B", 0.88, round(math.asinh(1), 2), 1e-9)
+_bd = [math.floor(float(f"{v:.6e}".split("e")[0]) * 1000) / 1000 for v in (min(_printed), max(_printed))]
+check("Section 5: least certified bound (mantissa, e-39)", 1.257, _bd[0], 1e-9)
+check("Section 5: largest certified bound (mantissa, e-2)", 1.868, _bd[1], 1e-9)
+check("d=8, 32 grid: strengths from 2w_c", 1.0, float({r["r"] for r in _nd8 if r["exact"] > 0} == {2.0, 5.0, 10.0}), 0)
+for _s in (r"interval arithmetic adds lower bounds from $1.257\times10^{-39}$ to" + "\n" + r"$1.868\times10^{-2}$",
+           r"least one half for $84\%$ and $17\%$ of all $2000$ images",
+           r"threshold \eqref{eq:wc} once $\sinh B>1$ ($B>0.88$)",
+           r"$0.952$ and $0.933$ of all samples are", r"($84\%$) at $h=4$", r"$349$ ($17\%$) at",
+           *((r"by either of the first two tests about $0.95$ and $0.93$ of all samples",
+              r"$10$ finished; from $2w_c$ on they" + "\n" + r"end at most $0.002$ of their sources at the blend (exact: $0.400$ to $0.997$)") if CONF else
+             (r"by the ratio test or SSCD about $0.95$ and" + "\n" + r"$0.93$ of all samples are copies", r"$990$ ($50\%$) at $h=5$",
+              r"where the largest is $0.996$",
+              r"from $2w_c$ on they end at most $0.002$ of their sources at the blend (exact: $0.400$ to $0.997$)"))):
     in_tex(_s)
 print(f"\n{ok} checks passed, {fail} failed"
       + (f" ({ext} text checks read from the extended version's cut appendices)" if ext else ""))
