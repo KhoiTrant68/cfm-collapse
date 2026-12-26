@@ -3,7 +3,7 @@
 
 Targets (each written to submit/<name>/, PDF copied to submit/pdf/<name>.pdf):
   A_icml_conf  paper A for ICML 2027 (main_conf.tex, icml2027.sty/.bst, two columns, 8-page main
-             body, shortened appendix); the submission
+             body, shortened appendix); the submission. A longer body fails the build (check_body)
   A_icml     paper A's extended version in the same layout, built from main.tex; it is the
              supplementary material that A_icml_conf cites
   B_neurips  paper B, anonymous, NeurIPS 2026 layout (neurips_2026.sty, 9-page main text, paper
@@ -162,7 +162,7 @@ TARGETS = {
     # Conference version of A with a shortened appendix (main_conf.tex, built as main.tex);
     # main.tex stays the full source of the extended version A_icml.
     "A_icml_conf": {"src": "paper_theory", "main": "main_conf.tex", "edit": edit_icml,
-                    "anon": True, "zip": False},
+                    "anon": True, "zip": False, "body_pages": 8},
 }
 
 
@@ -208,6 +208,25 @@ def source_digest(name):
     return {p.relative_to(ROOT).as_posix(): file_sha256(p) for p, _ in paper_inputs(name) if p.exists()}
 
 
+# The label that \bodyend writes at the end of the main body: its last figure and table, and its last page.
+BODY_END = re.compile(r"^\\newlabel\{end:body\}\{\{(\d+)/(\d+)\}\{(\d+)\}", re.M)
+FLOAT_LABEL = re.compile(r"^\\newlabel\{((fig|tab):[^}]*)\}\{\{(\d+)\}\{(\d+)\}", re.M)
+
+
+def check_body(name, aux, limit):
+    """Stop when the text of the main body, or one of its figures or tables, is past page `limit`."""
+    end = BODY_END.search(aux)
+    if end is None:
+        raise BuildError(f"{name}: no \\bodyend after the conclusion, so the length of the body is unknown")
+    last = {"fig": int(end[1]), "tab": int(end[2])}
+    over = [f"the text ends on page {end[3]}"] if int(end[3]) > limit else []
+    over += [f"{key} is on page {page}" for key, kind, num, page in FLOAT_LABEL.findall(aux)
+             if int(num) <= last[kind] and int(page) > limit]
+    if over:
+        raise BuildError(f"{name}: the main body may take {limit} pages, but " + "; ".join(over)
+                         + f" (see submit/{name}/main.pdf)")
+
+
 def build_paper(name, notes):
     cfg = TARGETS[name]
     dst = OUT / name
@@ -251,6 +270,8 @@ def build_paper(name, notes):
     pages = re.search(r"Output written on main\.pdf \((\d+) pages", log)
     # The label numbers, for scripts/checks/make_concordance_A.py (the package itself drops .aux).
     aux = (dst / "main.aux").read_bytes()
+    if "body_pages" in cfg:
+        check_body(name, aux.decode("utf-8", "replace"), cfg["body_pages"])
 
     # Keep only what LaTeX actually read, plus the .bbl (arXiv does not need the .bib) and the PDF.
     used = set()

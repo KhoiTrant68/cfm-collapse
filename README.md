@@ -148,7 +148,7 @@ uv run python scripts/experiments/analyze_exp1.py --cond "results/exp1/exp1_cond
 | `A_icml`, `A_iclr`, `B_iclr` | the full papers in the ICML and ICLR layouts (`supp_A` ships `A_icml` as the extended version) | `submit/pdf/*.pdf` |
 | `supp_A`, `supp_B` | anonymised code and the results it reads | `submit/supp_*.zip` |
 
-Each package has comments stripped, a clean build, and a scan for names, lab paths and `TODO` notes. The scan fails the target on a leak or on a supplement over 95 MB. Open notes are listed in `submit/stripped_notes.txt`: resolve them before submitting. Before a submission, also run `PYTHONPATH=. python scripts/checks/verify_paper_numbers.py` (needs torch), and for the conference version of paper A the same command with `PAPER_A_TEX=paper_theory/main_conf.tex`. Review notes of the current revision are in `docs/review/paper{A,B}_panel_2026-11-30/`.
+Each package has comments stripped, a clean build, and a scan for names, lab paths and `TODO` notes. The scan fails the target on a leak or on a supplement over 95 MB. `A_icml_conf` also fails when its main body, figures and tables included, runs past page 8. Open notes are listed in `submit/stripped_notes.txt`: resolve them before submitting. Before a submission, also run `PYTHONPATH=. python scripts/checks/verify_paper_numbers.py` (needs torch), and for the conference version of paper A the same command with `PAPER_A_TEX=paper_theory/main_conf.tex`. Review notes of the current revision are in `docs/review/paper{A,B}_panel_2026-11-30/`.
 
 ## Layout
 
