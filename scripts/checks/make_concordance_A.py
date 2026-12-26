@@ -47,7 +47,11 @@ SECTION_PREFIXES = ("app", "apx", "sec")
 SECTION_ANCHOR = re.compile(r"^(section|subsection|subsubsection|appendix|paragraph)\.")
 # Paragraph labels whose enclosing appendix differs between the two versions.
 PARAGRAPH_NAMES = {"apx:negprompt": "the negative-prompt paragraph",
-                   "apx:certsink": "the certified sink test"}
+                   "apx:certsink": "the certified sink test",
+                   "apx:cutoff-law": "the paragraph on the mass near a tie at a positive cutoff",
+                   "apx:published-studies": "the paragraph on published copying studies",
+                   "apx:blend-records": "the paragraph on records from blends",
+                   "apx:signed-check": "the check of random signed combinations"}
 COMMENT = re.compile(r"(?m)(?<!\\)((?:\\\\)*)%.*$")  # an unescaped % and the rest of its line
 NEWLABEL = re.compile(r"^\\newlabel\{([^}]*)\}\{\{([^}]*)\}\{([^}]*)\}\{.*?\}\{([^}]*)\}")
 
@@ -100,7 +104,8 @@ def concordance(layout, conf_text=None):
                          "needs an entry in PARAGRAPH_NAMES")
             paras.append((PARAGRAPH_NAMES[key], num, ext[key][0]))
             continue
-        if name is None or not num:
+        # A section label that the submission never cites (one on a running paragraph) is no citation to map.
+        if name is None or not num or (name == "Section" and key not in cited):
             continue
         if key not in ext:
             missing.append(key)

@@ -749,8 +749,8 @@ check("B=1 w_c data-prediction sd", 0.009, round(_xs1[1.0][1], 3), 1e-9)
 check("triangle 2w_c data-prediction mean", 0.143, round(_xs2[2.0][0], 3), 1e-9)
 check("triangle 2w_c data-prediction sd", 0.004, round(_xs2[2.0][1], 3), 1e-9)
 check("triangle 2w_c exact", 0.133, round(_ex2[2.0], 3), 1e-9)
-check("velocity B in {1,2}: max seed-mean occupancy", 0.001,
-      round(max(m for B in (1.0, 2.0) for m, _, _ in _lc_occ(_LC1, "cfm_v", B).values()), 3), 1e-9)
+check("velocity B in {1,2}: max seed-mean occupancy", 0.0011,
+      round(max(m for B in (1.0, 2.0) for m, _, _ in _lc_occ(_LC1, "cfm_v", B).values()), 4), 1e-9)
 check("velocity triangle: max seed-mean occupancy", 0.0, max(m for m, _, _ in _lc_occ(_LC2, "cfm_v").values()), 0)
 for _v in ("cfm_v_tis", "cfm_v_sep"):
     check(f"{_v} B=1: max seed-mean occupancy", 0.0, max(m for m, _, _ in _lc_occ(_LC1, _v, 1.0).values()), 0)
@@ -970,7 +970,7 @@ for _h, _k, _fr in ((4, 389, 0.169), (6, 622, 0.270)):
 check("SSCD second pass cutoff 1e-4", 1e-4, _sscd["cutoff_eps"], 0)
 check("R11: exact RK4 arm used for all six (stability product > 0)", 1.0, float(min(d["exact_rk4_max_beta_trcov_dtau"] for d in _s10runs) > 0), 0)
 for _s in (r"with values in $(-1,0)$ arbitrarily close to $t=1$ without", r"only for our own networks",
-           *((r"Most failures still copy one image under",) if "main_conf" in os.environ.get("PAPER_A_TEX", "") else (r"of a second integration", r"at the same step")),
+           *((r"but $0.168$ ($h=4$) and $0.276$ ($h=6$) of the network samples are not",) if "main_conf" in os.environ.get("PAPER_A_TEX", "") else (r"of a second integration", r"at the same step")),
            r"which we separate", r"cosine above $0.5$ to a pair average and higher than to"):
     in_tex(_s)
 for _s in (r"doubling the networks' step moves", r"of its samples fails the ratio test at $\eps=10^{-4}$ for any of the six networks",
@@ -1791,12 +1791,12 @@ check("follow: triangle overshoot 112/2048 printed as 0.055", 0.055, round(112 /
 for _s in (r"data predictors end within $0.029$ of the exact",
            (r"at the triangle's centre except one seed at $5w_c$ ($0.055$" if CONF
             else r"at the centre of the triangle except one seed at $5w_c$ ($0.055$"),
-           (r"over), but not at $B=3$ (Table~\ref{tab:learned-perseed})" if "main_conf" in os.environ.get("PAPER_A_TEX", "")
+           (r"over). At $B=3$ one seed leaves the midpoint empty up to $5w_c$ (Table~\ref{tab:learned-perseed})" if "main_conf" in os.environ.get("PAPER_A_TEX", "")
             else r"at $B=3$ seed~$0$ leaves the midpoint empty up to $5w_c$ and seeds~$1$ and~$4$ just above $w_c$"),
            (r"leaves it empty up to $5w_c$" if "main_conf" in os.environ.get("PAPER_A_TEX", "")
             else r"leaves the midpoint empty up to $5w_c$"),
-           *((r"At $B=3$ one seed of five ends $0.21$ to $0.24$ of its sources",
-              r"at the midpoint from $w=0$ to $5w_c$ (exact: $0$ to $0.22$)") if CONF else
+           *((r"At $B=3$ one seed of five ends $0.21$ to" + "\n" + r"$0.24$ of its sources at the midpoint",
+              r"but from $w=0$ to $5w_c$ alike (exact: $0$ to $0.22$)") if CONF else
              (r"At $B=3$ one seed of five ends $0.21$, $0.23$ and $0.24$ of its sources",
               r"at the midpoint at $w=0$, $2w_c$ and $5w_c$ (exact: $0$, $0.07$, $0.22$)")),
            "The mean stays\nbetween $0.047$ and $0.057$ at every stored strength up to $10w_c$, while the exact fraction grows from $0$ to $0.396$",
@@ -2490,7 +2490,8 @@ for _s in (r"$0,43,85,\dots,1999$", r"$\operatorname{round}(1999j/47)$", "source
            "the velocity networks end $40$,\n$437$, $0$, $13$ and $0$ of the $2048$ sources within $0.05$ of it, a mean fraction of $0.048$",
            r"$0.035$ to $0.354$ on a single pair",
            "from $0$ to $0.016$ at $1.1w_c$, from $0.006$ to $0.102$\nat $2w_c$ and from $0.057$ to $0.330$ at $5w_c$",
-           "leave the blend all but empty at every guidance strength (radius $0.05$;",
+           ("leave the blend all but empty at every\nguidance strength (radius $0.05$;" if CONF
+            else "leave the blend all but empty at every guidance strength (radius $0.05$;"),
            "Of the $3841$ combinations, $1583$ subtract an intermediate" if CONF
            else "$1583$ subtract an intermediate prior, among them all\n$143$ with a profile with $F'<0$",
            r"certifies $\lambda_t=0.26847$", r"$C=2(1+2w)\approx11.28$", r"$\rho=0.015871$ and $\lambda_1=0.089491$ and gives the bound $3.064\times10^{-5}$",
@@ -2562,7 +2563,7 @@ for _s in (r"It holds for $494{,}279$ of the $1{,}799{,}514$ pairs from differen
            r"$-4$ at $B(p_{\mathrm{neg}})=\tfrac14$ and $4.09$ on the unconditional field",
            r"which give $0.131$ for the centre and $0.409$ for the",
            r"with $s_{\mathrm{neg}}=s$ at $B(p_{\mathrm{pos}}),B(p_{\mathrm{neg}})=3,2$ for $s\in(1.07,5.70)$",
-           *((r"($0.715$ and $0.752$ at cosine $0.5$; \citealp{pizzi2022self})",) if CONF else ())):
+           *((r"of the failures of a second integration at the same step, $0.715$ ($h=4$) and $0.752$",) if CONF else ())):
     in_tex(_s)
 print("\nWording items of the 2026-12-25 review")
 for _h, _n, _pc in (("4", 1678, 84), ("5", 990, 50), ("6", 349, 17)):  # labels whose own record comes back with probability >= 1/2
@@ -2579,11 +2580,12 @@ _bd = [math.floor(float(f"{v:.6e}".split("e")[0]) * 1000) / 1000 for v in (min(_
 check("Section 5: least certified bound (mantissa, e-39)", 1.257, _bd[0], 1e-9)
 check("Section 5: largest certified bound (mantissa, e-2)", 1.868, _bd[1], 1e-9)
 check("d=8, 32 grid: strengths from 2w_c", 1.0, float({r["r"] for r in _nd8 if r["exact"] > 0} == {2.0, 5.0, 10.0}), 0)
-for _s in (r"interval arithmetic adds lower bounds from $1.257\times10^{-39}$ to" + "\n" + r"$1.868\times10^{-2}$",
+for _s in ((r"the probability is at least $1.257\times10^{-39}$ (simplex, $1.1w_c$) to $1.868\times10^{-2}$ (triangle, $5w_c$)" if CONF
+            else r"interval arithmetic adds lower bounds from $1.257\times10^{-39}$ to" + "\n" + r"$1.868\times10^{-2}$"),
            r"least one half for $84\%$ and $17\%$ of all $2000$ images",
-           r"threshold \eqref{eq:wc} once $\sinh B>1$ ($B>0.88$)",
+           r"above $w_c$ once $\sinh B>1$ ($B>0.88$)",
            r"$0.952$ and $0.933$ of all samples are", r"($84\%$) at $h=4$", r"$349$ ($17\%$) at",
-           *((r"by either of the first two tests about $0.95$ and $0.93$ of all samples",
+           *((r"about $0.95$ and $0.93$ of all their samples are copies",
               r"$10$ finished; from $2w_c$ on they" + "\n" + r"end at most $0.002$ of their sources at the blend (exact: $0.400$ to $0.997$)") if CONF else
              (r"by the ratio test or SSCD about $0.95$ and" + "\n" + r"$0.93$ of all samples are copies", r"$990$ ($50\%$) at $h=5$",
               r"where the largest is $0.996$",
@@ -2613,7 +2615,8 @@ check("two classes: least distance of an endpoint to a training image (rounded d
       math.floor(10 * min(c["least_distance_to_a_training_image"] for c in _cw.values())) / 10, 1e-9)
 check("two classes: no endpoint passes the ratio test as a copy", 1.0,
       float(min(c["least_ratio_of_the_two_nearest_distances"] for c in _cw.values()) > 1 / 3), 0)
-for _s in (r"the conjunction sends at least $92\%$ of" + "\n" + r"$1080$ sources to a midpoint $(a+b)/2$ and none to an image",
+for _s in ((r"at least $92\%$ of $1080$" + "\n" + r"sources end at a midpoint of one image of each and none at an image" if CONF
+            else r"the conjunction sends at least $92\%$ of" + "\n" + r"$1080$ sources to a midpoint $(a+b)/2$ and none to an image"),
            r"At $w=0$ all $1080$ sources end at the midpoint of one image of each",
            r"$1011$, $994$ and $998$ of them do" + "\n" + r"($94\%$, $92\%$ and $92\%$), and at least $19$ of the $24$ for each pair of classes",
            r"The others end within $0.38\,r$ of", r"every endpoint is at distance at least $6.5$ from all of them",

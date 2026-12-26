@@ -162,7 +162,7 @@ def draw(out: Path, cifar: bool) -> None:
     ax1.xaxis.set_minor_formatter(plt.NullFormatter())
     ax1.set_xlabel(r"guidance relative to threshold, $w/w_c$" if not cifar else "guidance over threshold, $w/w_c$",
                    labelpad=1.5 if cifar else None)
-    ax1.set_ylabel(r"profile $\zeta=tx/\varepsilon^2$ at the tie" if not cifar else r"profile $\zeta=tx/\varepsilon^2$",
+    ax1.set_ylabel(r"profile $\zeta=tx/\varepsilon^2$ at the tie" if not cifar else r"position $\zeta=tx/\varepsilon^2$",
                    labelpad=1.0 if cifar else None)
     ax1.grid(False)
     panel_title(ax1, "a", r"At $w_c$ the tie turns attracting")
