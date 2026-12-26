@@ -137,6 +137,10 @@ examples a blend needs a subtracted field whose log-odds lie strictly between th
   `figures/tikz/tie_mechanism.tex`, which stay in the repository.
 - `scripts/theory/cifar_midpoint_pairs.py` counts the CIFAR-10 pairs whose midpoint has only those two images as
   nearest images (appendix F.2, "Pairs under class labels"); it needs the 2000-image instance and the training labels.
+- `scripts/theory/cifar_class_conjunction.py` follows the exact conjunction of two CIFAR-10 classes from 1080 sources
+  at each guidance strength and records where each one ends (same paragraph); it needs the 2000-image instance only.
+- `scripts/experiments/cifar_blend_filters.py` applies the ratio test and the SSCD copy filter to blends that were not
+  selected (`tab:blend-filters`); it needs the SSCD TorchScript file and takes about ten minutes on a CPU.
 
 ## What moved to paper B (mechanism)
 

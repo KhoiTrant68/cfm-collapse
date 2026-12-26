@@ -2589,6 +2589,78 @@ for _s in (r"interval arithmetic adds lower bounds from $1.257\times10^{-39}$ to
               r"where the largest is $0.996$",
               r"from $2w_c$ on they end at most $0.002$ of their sources at the blend (exact: $0.400$ to $0.997$)"))):
     in_tex(_s)
+print("\nCIFAR-10 classes: where the exact conjunction ends (item 10 of the 2026-12-25 review)")
+_cc = json.loads(pathlib.Path("results/cifar_class_conjunction_20261226/summary.json").read_text(encoding="utf-8"))
+check("two classes: images, pairs of classes, sources per pair, seed", 1.0,
+      float((_cc["images"], _cc["class_pairs"], _cc["per_class_pair"], _cc["seed"]) == (2000, 45, 24, 20261226)), 0)
+_cw = _cc["by_w"]
+check("two classes: guidance strengths", 1.0, float(sorted(_cw, key=float) == ["0", "1", "2", "6.5"]), 0)
+for _w, _n, _pc in (("0", 1080, 100), ("1", 1011, 94), ("2", 994, 92), ("6.5", 998, 92)):
+    _c = _cw[_w]
+    check(f"two classes, w={_w}: sources", 1080, _c["sources"], 0)
+    check(f"two classes, w={_w}: at the midpoint of one image of each class", _n, _c["midpoint_of_one_image_of_each_class"], 0)
+    check(f"two classes, w={_w}: their share (%)", _pc, round(100 * _c["midpoint_of_one_image_of_each_class"] / _c["sources"]), 0)
+    check(f"two classes, w={_w}: undecided sources", 0, _c["undecided"], 0)
+    check(f"two classes, w={_w}: same endpoint at relative tolerance 1e-10", 1080, _c["same_endpoint_at_rtol_1e-10"], 0)
+    check(f"two classes, w={_w}: a and b among the nearest images of every other endpoint", _c["elsewhere"],
+          _c["elsewhere_both_images_among_the_nearest"], 0)
+check("two classes: least number of midpoints for one pair of classes", 19, min(c["midpoints_per_class_pair"][0] for c in _cw.values()), 0)
+check("two classes: images in the other endpoints", 1.0,
+      float({m for c in _cw.values() for m in c["elsewhere_number_of_images"]} == {"3", "4", "5", "6"}), 0)
+check("two classes: largest distance of an endpoint from its midpoint, over r (rounded up)", 0.38,
+      math.ceil(100 * max(c["elsewhere_largest_distance_to_the_midpoint_over_r"] or 0 for c in _cw.values())) / 100, 1e-9)
+check("two classes: least distance of an endpoint to a training image (rounded down)", 6.5,
+      math.floor(10 * min(c["least_distance_to_a_training_image"] for c in _cw.values())) / 10, 1e-9)
+check("two classes: no endpoint passes the ratio test as a copy", 1.0,
+      float(min(c["least_ratio_of_the_two_nearest_distances"] for c in _cw.values()) > 1 / 3), 0)
+for _s in (r"the conjunction sends at least $92\%$ of" + "\n" + r"$1080$ sources to a midpoint $(a+b)/2$ and none to an image",
+           r"At $w=0$ all $1080$ sources end at the midpoint of one image of each",
+           r"$1011$, $994$ and $998$ of them do" + "\n" + r"($94\%$, $92\%$ and $92\%$), and at least $19$ of the $24$ for each pair of classes",
+           r"The others end within $0.38\,r$ of", r"every endpoint is at distance at least $6.5$ from all of them",
+           r"at relative tolerance $10^{-10}$ instead of $10^{-8}$" + "\n" + "every source keeps its endpoint"):
+    in_tex(_s)
+print("\nCopy filters on typical CIFAR-10 blends: appendix F.2 (2026-12-26)")
+_bf = json.loads(pathlib.Path("results/cifar_blend_filters_20261226/summary.json").read_text())
+_bq = ("0.5", "1% of held-out", "0.1% of held-out")
+for _q, _c in zip(_bq, (0.5, 0.608, 0.874)):
+    check(f"blend filters: threshold {_q}", _c, round(_bf["thresholds"][_q], 3), 1e-9)
+_share = lambda v: f"${v:g}\\%$"
+for _g, _name, _n, _med, _fl in (
+        ("selected", "midpoints, eight selected pairs", 8, 0.73, (8, 8, 1)),
+        ("random", "midpoints, twelve random pairs", 12, 0.62, (12, 7, 0)),
+        ("classes", "midpoints, random pairs from different classes", 2000, 0.57, (84, 30, 0)),
+        ("flow_w0", "endpoints for two classes, $w=0$", 1080, 0.59, (90, 39, 0.1)),
+        ("flow_w1", "endpoints for two classes, $w=1$", 1080, 0.57, (87, 33, 0)),
+        ("flow_w2", "endpoints for two classes, $w=2$", 1080, 0.57, (87, 32, 0.1)),
+        ("flow_w6.5", "endpoints for two classes, $w=6.5$", 1080, 0.57, (87, 34, 0))):
+    _r = _bf["groups"][_g]
+    check(f"blend filters, {_g}: blends", _n, _r["blends"], 0)
+    check(f"blend filters, {_g}: median of the largest cosine", _med, round(_r["largest_cosine"]["median"], 2), 1e-9)
+    check(f"blend filters, {_g}: flagged by the ratio test", 0, _r["ratio_test"]["flagged"], 0)
+    for _q, _v in zip(_bq, _fl):
+        _k = _r["sscd"][_q]["flagged"]
+        check(f"blend filters, {_g}: flagged at {_q}", _v, _k if _n < 20 else round(100 * _k / _n, 1 if _v < 1 else 0), 1e-9)
+    in_tex(f"{_name} & ${_n}$ & ${_med:.2f}$ & "
+           + " & ".join(f"${v}$ of ${_n}$" if _n < 20 else _share(v) for v in _fl) + r"\\")
+check("blend filters: held-out images", 10000, _bf["held_out"]["images"], 0)
+check("blend filters: median of the held-out cosines", 0.41, round(_bf["held_out"]["median_cosine"], 2), 1e-9)
+for _q, _v in zip(_bq, (5.6, 1.1, 0.1)):
+    check(f"blend filters: held-out images flagged at {_q} (%)", _v, round(100 * _bf["held_out"]["sscd"][_q]["share"], 1), 1e-9)
+in_tex(r"held-out images & $10000$ & $0.41$ & $5.6\%$ & $1.1\%$ & $0.1\%$\\")
+_ty = [_bf["groups"][g] for g in ("classes", "flow_w0", "flow_w1", "flow_w2", "flow_w6.5")]
+check("blend filters: typical blends", 6320, sum(r["blends"] for r in _ty), 0)
+check("blend filters: typical blends flagged at the 0.1% threshold", 2, sum(r["sscd"][_bq[2]]["flagged"] for r in _ty), 0)
+_miss = [100 - 100 * r["sscd"][_bq[1]]["flagged"] / r["blends"] for r in _ty]
+check("blend filters: midpoints of the drawn pairs missed at the 1% threshold (%)", 70, round(_miss[0]), 0)
+check("blend filters: endpoints missed at the 1% threshold, least (%)", 61, round(min(_miss[1:])), 0)
+check("blend filters: endpoints missed at the 1% threshold, most (%)", 68, round(max(_miss[1:])), 0)
+check("blend filters: least share flagged at cosine 0.5 (%)", 84, round(min(100 * r["sscd"]["0.5"]["share"] for r in _ty)), 0)
+check("blend filters: largest share flagged at cosine 0.5 (%)", 90, round(max(100 * r["sscd"]["0.5"]["share"] for r in _ty)), 0)
+for _s in (r"The threshold that flags $1\%$ of held-out images misses $70\%$ of the midpoints of the $2000$ pairs",
+           r"and $61\%$ to $68\%$ of the endpoints, though it misses none of the eight selected midpoints",
+           r"$0.1\%$ misses all but two of these $6320$ blends. The cosine $0.5$ used for the networks flags $84\%$ to $90\%$ of",
+           r"descriptor set to flag $1\%$ of held-out images misses $61\%$ to $68\%$ of the blends at which the exact conjunction"):
+    in_tex(_s)
 print(f"\n{ok} checks passed, {fail} failed"
       + (f" ({ext} text checks read from the extended version's cut appendices)" if ext else ""))
 raise SystemExit(1 if fail else 0)

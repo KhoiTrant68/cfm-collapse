@@ -14,6 +14,8 @@ Dated folders (`_YYYYMMDD`) are written once and not overwritten; a rerun goes t
 | `theory_basin_map_20261121` | endpoint basin maps on the triangle | `theory/theory_basin_map.py`, `figures/make_theory_hero_figure.py` |
 | `exact_flow_paths_20261224` | paths of the exact flows drawn in the figures: two atoms, triangle, one CIFAR-10 pair | `theory/exact_flow_paths.py`, `figures/make_exact_flow_figures.py` |
 | `cifar_midpoint_pairs_20261225` | pairs of the 2000 CIFAR-10 images whose midpoint has only those two as nearest images, with the class of each image | `theory/cifar_midpoint_pairs.py` |
+| `cifar_class_conjunction_20261226` | where the exact conjunction of two CIFAR-10 classes ends: 1080 sources at each of four guidance strengths | `theory/cifar_class_conjunction.py` |
+| `cifar_blend_filters_20261226` | how often the ratio test and the SSCD copy filter flag blends of CIFAR-10 images: selected, random and cross-class pairs, and the endpoints of the row above | `experiments/cifar_blend_filters.py` |
 | `theory_signed_combinations_20261121`, `theory_signed_probability_20261121` | signed combinations at a tie | `theory/signed_combinations_{check,probability}.py`, `figures/make_signed_combinations_figure.py` |
 | `learned_composition_20261021`, `learned_composition_2d_20261021` | learned guided label averaging, 1-D and triangle | `theory/learned_composition{,_2d,_exact}.py`, `figures/make_learned_composition_figure.py` |
 | `composition_ablation_20261105`, `composition_ablation_2d_20261105`, `bottleneck_2d_20261107`, `composite_solver_checks_20261108.json` | ablations and solver checks of the learned runs | `infra/server_composition_ablation*.sh`, `infra/server_bottleneck_2d_cpu.sh`, `theory/summarize_composite_solver_checks.py` |
