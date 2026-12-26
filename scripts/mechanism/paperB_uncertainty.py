@@ -11,7 +11,7 @@ in only to be compared against.
    instance).
 2. EDM AUCs (Section sec:edm, Table tab:edm-models, Table tab:edm-rho). The late contraction
    C = sum_{k=11}^{16} (1 - (rho_k + rho_{k+1})/2) log(sigma_k/sigma_{k+1}), rho = err/n1, exactly as
-   in fig_clocks of scripts/figures/make_edm_figures.py, and the nearest-image baseline dD, recomputed from
+   in late_contraction of scripts/figures/make_paperB_figures_v2.py, and the nearest-image baseline dD, recomputed from
    the per-sample files with stratified-bootstrap (B=10000) and DeLong intervals and a class-cluster
    bootstrap. Where the two groups are completely separated the percentile bootstrap returns the
    degenerate interval [1, 1]; there we give a distribution-free one-sided 95% lower confidence

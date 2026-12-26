@@ -13,10 +13,10 @@ Targets (each written to submit/<name>/, PDF copied to submit/pdf/<name>.pdf):
              supp_A ships submit/pdf/A_icml.pdf as extended_version.pdf, so it needs A_icml and
              A_icml_conf built from the current sources (it checks their numbering concordance)
 
-The paper sources still carry their TMLR/ICLR layout switches; only the ICML and NeurIPS targets
-are built here.
+The paper sources still carry their TMLR/ICLR layout switches, with the style files they load; only the
+ICML and NeurIPS targets are built here.
 
-Every package gets: comments stripped (arXiv publishes the source), unused files pruned,
+Every package gets: comments stripped (they hold working notes), unused files pruned,
 a clean latexmk build, and a leak scan of the sources and of the PDF text. The comments
 that carried TODO/FLAG/decision notes are not lost: they go to submit/stripped_notes.txt.
 Only a paper that passed its checks reaches submit/pdf, with its label numbers and a record of
@@ -52,12 +52,10 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "submit"
 PDF_DIR = OUT / "pdf"
 
-PAPER_FILES = ["main.tex", "math_commands.tex", "refs.bib", "tmlr.sty", "tmlr.bst",
-               "fancyhdr.sty", "natbib.sty", "iclr2027_conference.sty", "iclr2027_conference.bst",
-               "icml2027.sty", "icml2027.bst", "neurips_2026.sty", "neurips_checklist.tex"]
-# Style files of each layout; a package carries only those of its own layout.
-VENUE_FILES = {"tmlr": ("tmlr.",), "iclr": ("iclr2027_conference.",), "icml": ("icml2027.",),
-               "neurips": ("neurips_2026.", "neurips_checklist.")}
+# What every paper package carries besides its main file, its figures and the files of its own layout.
+PAPER_FILES = ["math_commands.tex", "refs.bib", "fancyhdr.sty", "natbib.sty"]
+ICML_FILES = ["icml2027.sty", "icml2027.bst"]
+NEURIPS_FILES = ["neurips_2026.sty", "neurips_checklist.tex"]
 
 # Strings that must never reach a reviewer or the public source.
 LEAK_ALWAYS = [r"/Users/", r"/mnt/", r"(?i)khoitm8", r"(?i)tmkhang", r"(?i)KhoiTrant", r"/tmp/claude-\d",
@@ -70,7 +68,7 @@ LEAK_ID = ["/Users/", "/mnt/", "khoitm8", "tmkhang", "KhoiTrant", "/tmp/claude-"
 LEAK_ID_RE = re.compile(b"|".join(re.escape(s.encode(enc)) for s in LEAK_ID
                                   for enc in ("utf-8", "utf-16-le", "utf-16-be", "utf-32-le", "utf-32-be")),
                         re.IGNORECASE)
-# Names, host names and affiliations, only for the anonymous builds. Word-bounded so "Transfer" etc. do
+# Names, host names and affiliations: every package is anonymous. Word-bounded so "Transfer" etc. do
 # not match. The repository's name leads to the authors' public repository.
 LEAK_ANON = [r"gmail", r"\bKhang\b", r"\bKh[o\u00f4]i\b", r"\bTr[a\u1ea7]n\b", r"(?i)lab-?09", r"(?i)nexai",
              r"\bFPT\b", r"\bNTNU\b", r"(?i)Norwegian University", r"(?i)cfm[-_]collapse"]
@@ -136,13 +134,6 @@ def strip_comments(text, label):
 
 
 # --- per-target source edits ----------------------------------------------------------
-def replace_once(text, old, new, label):
-    c = text.count(old)
-    if c != 1:
-        raise BuildError(f"{label}: expected exactly one {old!r}, found {c}")
-    return text.replace(old, new)
-
-
 def edit_neurips(text):
     # main.tex switches to neurips_2026.sty, the 9-page layout and the checklist when \neuripsversion
     # is defined (paper B only).
@@ -157,12 +148,12 @@ def edit_icml(text):
 
 
 TARGETS = {
-    "B_neurips": {"src": "paper_mechanism", "edit": edit_neurips, "anon": True, "zip": False},
-    "A_icml": {"src": "paper_theory", "edit": edit_icml, "anon": True, "zip": False},
+    "B_neurips": {"src": "paper_mechanism", "main": "main.tex", "edit": edit_neurips, "layout": NEURIPS_FILES},
+    "A_icml": {"src": "paper_theory", "main": "main.tex", "edit": edit_icml, "layout": ICML_FILES},
     # Conference version of A with a shortened appendix (main_conf.tex, built as main.tex);
     # main.tex stays the full source of the extended version A_icml.
-    "A_icml_conf": {"src": "paper_theory", "main": "main_conf.tex", "edit": edit_icml,
-                    "anon": True, "zip": False, "body_pages": 8},
+    "A_icml_conf": {"src": "paper_theory", "main": "main_conf.tex", "edit": edit_icml, "layout": ICML_FILES,
+                    "body_pages": 8},
 }
 
 
@@ -174,27 +165,12 @@ def run(cmd, cwd, log):
     return p.returncode
 
 
-def layout_of(name):
-    """Venue layout of a paper target: tmlr, iclr, icml or neurips."""
-    base = name[:-len("_conf")] if name.endswith("_conf") else name
-    return base.rsplit("_", 1)[1] if base.endswith(("_iclr", "_icml", "_neurips")) else "tmlr"
-
-
 def paper_inputs(name):
     """(source, path in the package) of every file a paper target is built from."""
     cfg = TARGETS[name]
     src = ROOT / cfg["src"]
-    # Each package carries only its own venue's style files (the latexmk shim lists every file it saw).
-    skip = tuple(p for k, ps in VENUE_FILES.items() if k != layout_of(name) for p in ps)
-    pairs = []
-    for f in PAPER_FILES:
-        if f.startswith(skip) or (cfg.get("main") and f == "main.tex"):
-            continue
-        if f.startswith(VENUE_FILES["neurips"]) and not (src / f).exists():
-            continue  # the NeurIPS files exist only in paper_mechanism/
-        pairs.append((src / f, f))
-    if cfg.get("main"):
-        pairs.append((src / cfg["main"], "main.tex"))
+    # Only the style files of its own layout (the latexmk shim lists every file it saw).
+    pairs = [(src / cfg["main"], "main.tex")] + [(src / f, f) for f in PAPER_FILES + cfg["layout"]]
     pairs += [(p, p.relative_to(src).as_posix()) for p in sorted((src / "figures").rglob("*")) if p.is_file()]
     return pairs
 
@@ -234,8 +210,6 @@ def build_paper(name, notes):
         shutil.rmtree(dst)
     dst.mkdir(parents=True)
     for p, rel in paper_inputs(name):
-        if rel is None:
-            continue  # read by the target's edit
         if not p.exists():
             raise BuildError(f"{name}: missing {p}")
         (dst / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -246,9 +220,7 @@ def build_paper(name, notes):
     main = (dst / "main.tex").read_text(encoding="utf-8")
     # tmlr.sty prints \openreview only with [accepted]; the placeholder id is dead weight.
     main = re.sub(r"\\newcommand\{\\openreview\}\{[^\n]*\}\n", "", main)
-    if cfg["edit"]:
-        main = cfg["edit"](main)
-    (dst / "main.tex").write_text(main, encoding="utf-8")
+    (dst / "main.tex").write_text(cfg["edit"](main), encoding="utf-8")
     for tex in [dst / "main.tex", dst / "math_commands.tex"] + sorted(dst.glob("figures/**/*.tex")):
         rel = f"{name}/{tex.relative_to(dst).as_posix()}"
         tex.write_text(strip_comments(tex.read_text(encoding="utf-8"), rel),
@@ -273,7 +245,7 @@ def build_paper(name, notes):
     if "body_pages" in cfg:
         check_body(name, aux.decode("utf-8", "replace"), cfg["body_pages"])
 
-    # Keep only what LaTeX actually read, plus the .bbl (arXiv does not need the .bib) and the PDF.
+    # Keep only what LaTeX actually read, plus the .bbl and the PDF.
     used = set()
     for line in (dst / "main.fls").read_text(encoding="utf-8", errors="replace").splitlines():
         if line.startswith("INPUT "):
@@ -292,18 +264,14 @@ def build_paper(name, notes):
             f.rmdir()
 
     pdf, paper = dst / "main.pdf", name[0]
-    leaks = scan_dir(dst, cfg["anon"], paper)
+    leaks = scan_dir(dst, paper)
     leaks += [h for f in source_files(dst) for h in
-              scan_text(f.relative_to(dst).as_posix(), f"{name} (file name)", cfg["anon"], paper)]
-    leaks += scan_pdf(pdf, cfg["anon"], paper, where=f"{name}.pdf")
-    leaks += scan_bytes([pdf] + (source_files(dst) if cfg["zip"] else []))
-    if not cfg["anon"]:
-        leaks += [f"{name}: PDF has no author block"] if "Anonymous authors" in pdf_text(pdf) else []
+              scan_text(f.relative_to(dst).as_posix(), f"{name} (file name)", paper)]
+    leaks += scan_pdf(pdf, paper, where=f"{name}.pdf")
+    leaks += scan_bytes([pdf])
     if leaks:
         raise BuildError(f"{name}: leak scan failed:\n  " + "\n  ".join(leaks[:30]))
 
-    if cfg["zip"]:
-        make_zip(dst, OUT / f"{name}_source.zip", source_files(dst))
     # Publish only a package that passed every check: its PDF, its label numbers and the record of
     # what it was built from, which supp_A checks before it ships A_icml as the extended version.
     PDF_DIR.mkdir(exist_ok=True)
@@ -313,13 +281,11 @@ def build_paper(name, notes):
     record = {"pdf_sha256": file_sha256(PDF_DIR / f"{name}.pdf"), "sources": digest}
     (OUT / "aux" / f"{name}.sources.json").write_text(json.dumps(record, indent=1, sort_keys=True) + "\n",
                                                       encoding="utf-8")
-    n = len(source_files(dst))
-    return f"{pages.group(1) if pages else '?'} pages, {n} source files" + (" (the zip)" if cfg["zip"] else "")
+    return f"{pages.group(1) if pages else '?'} pages, {len(source_files(dst))} source files"
 
 
 # Build outputs that a latexmk run can leave beside the sources (the latexmk shim lists every file
-# of the folder as read); a source zip carries none of them: arXiv builds from main.bbl, without
-# the .bib, and the logs and the PDF are not sources.
+# of the folder as read), and the .bib, which main.bbl replaces: none of them counts as a source file.
 NOT_SOURCE = (".aux", ".out", ".toc", ".log", ".blg", ".bib", ".fls", ".fdb_latexmk", ".synctex.gz",
               ".xdv")
 
@@ -330,18 +296,18 @@ def source_files(d):
 
 
 # --- leak scan ------------------------------------------------------------------------
-def patterns(anon, paper, supp=False):
+def patterns(paper, supp=False):
     """The leak patterns of a package of paper "A" or "B"; with supp, of a supplement: no note markers,
     plus the names, addresses, accounts and letters of LEAK_SUPP."""
-    pats = LEAK_ALWAYS + (LEAK_ANON if anon else []) + (LEAK_A if paper == "A" else LEAK_B)
+    pats = LEAK_ALWAYS + LEAK_ANON + (LEAK_A if paper == "A" else LEAK_B)
     if supp:
         pats = [p for p in pats if p not in NOTE_MARKERS] + LEAK_SUPP
     return pats
 
 
-def scan_text(text, where, anon, paper, supp=False):
+def scan_text(text, where, paper, supp=False):
     hits = []
-    for pat in patterns(anon, paper, supp):
+    for pat in patterns(paper, supp):
         for m in re.finditer(pat, text):
             line = text.count("\n", 0, m.start()) + 1
             hits.append(f"{where}:{line}: {pat} -> {text[max(0, m.start()-30):m.end()+30]!r}")
@@ -415,7 +381,7 @@ def text_of(data, texty=False):
     return None if codec is None else data[len(codec[1]):].decode(codec[0])
 
 
-def scan_dir(d, anon, paper):
+def scan_dir(d, paper):
     """Text scan of the files of a paper package with a SCAN_SUFFIX suffix (its .bib and .sty files name
     other people)."""
     hits = []
@@ -423,7 +389,7 @@ def scan_dir(d, anon, paper):
         if f.is_file() and f.suffix in SCAN_SUFFIX:
             text = text_of(f.read_bytes(), texty=True)
             if text is not None:
-                hits += scan_text(text, f.relative_to(OUT).as_posix(), anon, paper)
+                hits += scan_text(text, f.relative_to(OUT).as_posix(), paper)
     return hits
 
 
@@ -594,15 +560,15 @@ def pdf_text(pdf):
 PDF_TZ = re.compile(r"(?m)^(CreationDate|ModDate):\s*\S*?([+-]\d\d(?::?\d\d)?)\s*$")
 
 
-def scan_pdf(pdf, anon, paper, where=None, supp=False):
+def scan_pdf(pdf, paper, where=None, supp=False):
     """The text and the metadata (Info and XMP) of a PDF; its dates must be in UTC."""
     where = where or pdf.name
-    hits = scan_text(pdf_text(pdf), where, anon, paper, supp)
+    hits = scan_text(pdf_text(pdf), where, paper, supp)
     if shutil.which("pdfinfo"):
         for args in (["-isodates"], ["-meta"]):
             info = subprocess.run(["pdfinfo", *args, str(pdf)], stdout=subprocess.PIPE, text=True,
                                   errors="replace").stdout
-            hits += scan_text(info, where + " (metadata)", anon, paper, supp)
+            hits += scan_text(info, where + " (metadata)", paper, supp)
             hits += [f"{where} (metadata): {m.group(1)} in the time zone {m.group(2)}; dates must be in UTC"
                      for m in PDF_TZ.finditer(info) if m.group(2).strip("+-:0")]
     return hits
@@ -701,7 +667,7 @@ def scan_shipped(name, d, paper):
     hits, tokens = [], {}
     for f in sorted(p for p in d.rglob("*") if p.is_file()):
         rel = f.relative_to(d).as_posix()
-        hits += scan_text(rel, f"{name} (file name)", True, paper, supp=True)
+        hits += scan_text(rel, f"{name} (file name)", paper, supp=True)
         for where, kind, text, blob in shipped_texts(f):
             at = f"{name}/{rel}{where}"
             if kind == "unreadable":
@@ -710,12 +676,12 @@ def scan_shipped(name, d, paper):
                 continue
             hits += byte_hits(at, blob)
             if kind == "member" and text is not None:
-                hits += scan_text(text, at, True, paper, supp=True)
+                hits += scan_text(text, at, paper, supp=True)
             for t in HEX_ID.findall(text if kind == "member" and text is not None else blob.decode("latin-1")):
                 tokens.setdefault(t, at)
         if f.suffix.lower() == ".pdf":
             # the extended version is a paper: its references name other people, as in the paper builds
-            hits += scan_pdf(f, True, paper, where=f"{name}/{rel}", supp=f.name != "extended_version.pdf")
+            hits += scan_pdf(f, paper, where=f"{name}/{rel}", supp=f.name != "extended_version.pdf")
     ids = repo_object_ids(tokens)
     if ids is None:
         print(f"[note] {name}: not in a git checkout, so git object ids were not checked")
@@ -899,7 +865,7 @@ def build_supp(name, notes):
         # the conference numbers (its concordance paragraph); both are written from submit/aux, so
         # check them against the packages that were actually built.
         problems = check_built("A_icml_conf") + check_built("A_icml")
-        problems = problems or check_concordance("icml")
+        problems = problems or check_concordance()
         if problems:
             raise BuildError("supp_A: " + "; ".join(problems))
     dst = OUT / name
@@ -1254,7 +1220,7 @@ gives the commands for the fresh 2,000-image spot checks and translated positive
         encoding="utf-8")
 
 
-def check_concordance(layout):
+def check_concordance():
     """Problems with the numbers that the conference package and the extended version cite of each
     other (scripts/checks/make_concordance_A.py), against the packages in submit/."""
     path = ROOT / "scripts" / "checks" / "make_concordance_A.py"
@@ -1262,15 +1228,15 @@ def check_concordance(layout):
         spec = importlib.util.spec_from_file_location("make_concordance_A", path)
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
-        pkgs = [OUT / target / "main.tex" for target in mod.PAIRS[layout]]
+        pkgs = [OUT / target / "main.tex" for target in (mod.SUBMISSION, mod.EXTENDED)]
         missing = [p.parent.name for p in pkgs if not p.exists()]
         if missing:
             return [f"build {' and '.join(missing)} first"]
-        return mod.check_packages(layout, *(p.read_text(encoding="utf-8") for p in pkgs))
+        return mod.check_packages(*(p.read_text(encoding="utf-8") for p in pkgs))
     except SystemExit as e:  # the script stops on missing labels or aux files
         return [str(e)]
     except Exception as e:  # a missing or broken script must fail this target, not the whole run
-        return [f"concordance check ({layout}) failed: {type(e).__name__}: {e}"]
+        return [f"concordance check failed: {type(e).__name__}: {e}"]
 
 
 def open_notes():
@@ -1296,8 +1262,7 @@ def main(argv):
     notes, ok = open_notes(), True
     for name in names:
         # A failed target must not leave an older, unchecked upload file behind.
-        for stale in [OUT / f"{name}.zip", OUT / f"{name}_source.zip", PDF_DIR / f"{name}.pdf",
-                      OUT / "aux" / f"{name}.sources.json"]:
+        for stale in [OUT / f"{name}.zip", PDF_DIR / f"{name}.pdf", OUT / "aux" / f"{name}.sources.json"]:
             if stale.exists():
                 stale.unlink()
         try:

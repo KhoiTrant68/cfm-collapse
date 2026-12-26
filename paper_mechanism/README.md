@@ -6,13 +6,11 @@ the pre-split `paper/main.tex` (removed on 2026-11-23; it is in the git history)
 
 Draft title: *Trained Samplers Choose Early and Land Late*.
 
-The NeurIPS 2027 style file is not out yet, so the draft is built on the same TMLR setup as
-`paper_theory/` (anonymous by default; the ICLR `\moveblock`/`\placeblock` machinery is dropped).
-When the CFP is out: swap in the NeurIPS style, add the paper checklist, and cut the main text
-(through the Conclusion) to 9 pages. The comment at the top of `main.tex` says the same.
-
-The submission package is built by `python submit/build.py` from the repository root (see the root
-README). To build this paper alone:
+The submission package is built by `python submit/build.py B_neurips` from the repository root (see the
+root README), in the NeurIPS 2026 layout with its paper checklist and a 9-page main text (through the
+Conclusion). The NeurIPS 2027 style file is not out yet; when it is, replace `neurips_2026.sty` with it.
+The source keeps its TMLR and ICLR layouts, which no package uses; compiled alone, the paper comes out in
+the TMLR one:
 
 ```
 pdflatex main && bibtex main && pdflatex main && pdflatex main

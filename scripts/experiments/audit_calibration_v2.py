@@ -52,7 +52,6 @@ MIN_ITER = 3000
 N_TEST, N_VAL, N_TRAIN_COND, M = 100, 30, 20, 400
 GRID = np.exp(np.linspace(np.log(1e-3), np.log(5.0), 240))
 PIT_GRID = np.linspace(0.05, 0.95, 19)
-CHI2_2 = {0.5: 1.3862944, 0.9: 4.6051702}
 
 
 def chi2_quantile(q: float, dof: int) -> float:

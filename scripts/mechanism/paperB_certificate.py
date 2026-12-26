@@ -9,7 +9,8 @@ and, by Cauchy-Schwarz and |m* - a| <= omega = (1 - w_a) max_k |x^k - a|,
     rad <= |D - a|/n <= rho + omega/n,       rho = |D - m*|/n,
     log(n(sigma_0)/n(sigma_1)) >= C_rho - Omega,   C_rho = int (1 - rho), Omega = int omega/n   (CERTIFICATE).
 The saved per-sample arrays are values at the grid points of the Heun sampler, so all integrals are trapezoidal in
-log sigma on the sampler's grid, exactly as the paper's late contraction (scripts/figures/make_edm_figures.py, fig_clocks):
+log sigma on the sampler's grid, exactly as the paper's late contraction (late_contraction in
+scripts/figures/make_paperB_figures_v2.py):
 the IDENTITY then holds only up to the Heun discretisation gap, which is what section 1 measures.
 
 Sections (all written to results/paperB_20261121/certificate/):
@@ -558,7 +559,8 @@ def main():
     GM = {m: gap_map(m) for m in ("sub500", "sub2000", "sub500s1")}
     R = {"meta": {"script": "scripts/mechanism/paperB_certificate.py", "sources": {n: RUNS[n][0] for n in RUNS},
                   "memo_sources": MEMO, "off_atom": "d1/d2 >= 1/3", "sigma0": SIG0,
-                  "integral": "trapezoid in log sigma on the sampler grid (as scripts/figures/make_edm_figures.py fig_clocks)",
+                  "integral": "trapezoid in log sigma on the sampler grid (as late_contraction in "
+                              "scripts/figures/make_paperB_figures_v2.py)",
                   "bootstrap": {"B": B_BOOT, "seed": SEED}}}
     # consistency of the two sub500 runs (same latents, batch 25 vs 50)
     a, b = D["sub500_rho"], D["sub500_s18"]

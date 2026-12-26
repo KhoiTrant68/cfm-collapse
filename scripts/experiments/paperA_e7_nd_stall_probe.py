@@ -5,7 +5,7 @@ step sizes, for a wall-clock budget.
 
     python -m scripts.experiments.paperA_e7_nd_stall_probe --run d8_cfm_x_s_seed0 --r 0.9 --minutes 20
 """
-import argparse, inspect, math, pathlib, time, textwrap
+import argparse, inspect, pathlib, time, textwrap
 import torch
 import scripts.theory.learned_composition as lc
 from scripts.experiments.paperA_e7_learned_composition_nd import FieldND, OUT, learned_mean, sources, unit_vector, w_c, B

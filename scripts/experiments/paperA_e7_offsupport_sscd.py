@@ -35,7 +35,6 @@ SRC = ROOT / "results/cifar_offatom_midpoints_20261125"
 OUT = ROOT / "results/paperA_e7_20261203/offsupport_sscd"
 SSCD = "/mnt/data/khoitm8/models/sscd/sscd_disc_mixup.torchscript.pt"
 THR = 0.5
-CUT = 2  # eps = 1e-4
 
 
 def wilson(k, n, z=1.959964):

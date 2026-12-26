@@ -21,7 +21,7 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 
-from scripts.figures.figstyle_paperA import (COLORS, FULL_W, INK, OI, assert_inside_canvas, direct_label,
+from scripts.figures.figstyle_paperA import (FULL_W, INK, OI, assert_inside_canvas, direct_label,
                                             panel_title, style, use_paper_style)
 
 ROOT = Path("results/novelty_interventions_20261016")

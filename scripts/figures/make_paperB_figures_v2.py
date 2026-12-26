@@ -11,18 +11,18 @@ Writes into paper_mechanism/figures (names as in paper_mechanism/main.tex):
                        over the training images, at the network's own state x_k) at the levels sigma_7..sigma_17
                        of the 18-step Heun schedule, then the output and its nearest training image. (The choice and
                        landing curves of the swaps, formerly below the tiles, are drawn only in fig_swap.pdf (b).)
-  fig_mechanism.pdf    Figure 2 (fig:mechanism; replaces fig_unrolled_learned.pdf and fig_landscape.pdf): 1-D flows
+  fig_mechanism.pdf    Figure 2 (fig:mechanism): 1-D flows
                        over the exact density p_t of four training points, for the exact field and two learned
                        fields x1hat = m* + rho_t (z - m*); the rho_t profiles; the distance to the training point.
-  fig_collapse.pdf     Figure 3 (fig:collapse; replaces fig_exp1_collapse, fig_cifar_collapse): EXP-1 variance
+  fig_collapse.pdf     Figure 3 (fig:collapse): EXP-1 variance
                        through training and CIFAR-10 completions through training. The label-smoothing panel
                        (generated against the kernel reference Cov_h) is no longer drawn.
-  fig_landing.pdf      Figure 5 (fig:landing; replaces fig_edm_clocks.pdf): rho along EDM trajectories by outcome
+  fig_landing.pdf      Figure 5 (fig:landing): rho along EDM trajectories by outcome
                        and model; the late contraction per sample; AUCs at sigma >= 0.585 only (below, the
                        nearest-neighbour baseline is bookkeeping: D_theta at sigma = 0.002 is the sample).
   fig_collapse_details.pdf  Appendix (fig:collapse-details): the EXP-1 and CIFAR-10 panels moved out of the main text
                        (without the EXP-1 ratio to Cov_h, which is no longer drawn).
-The appendix figures fig_heun, fig_image_training and fig_image_class are still drawn by make_paperB_figures.py, and
+The appendix figures fig_heun, fig_image_training and fig_image_class are drawn by make_paperB_figures.py, and
 fig_swap by make_swap_figure.py.
 
 Data (every number and image drawn is read from these files, or computed here as stated):
@@ -37,14 +37,13 @@ Data (every number and image drawn is read from these files, or computed here as
   results/exp3/exp3_cifar_ddpm_h0*/{raw/metrics.csv,figures/grid_it*.png}.
 Computed here: rho = err / n1; the late contraction C = int_{0.002}^{0.585} (1 - rho) dlog(1/sigma) by the
 trapezoidal rule on the sampler's levels (as in the paper); AUCs with the rank formula of
-scripts/n3_edm_memorization.auc; the toy flows of
+scripts/mechanism/n3_edm_memorization.auc; the toy flows of
 Figure 2 by RK4 from the closed-form fields; whether an image tile "is" the output's nearest training image y1,
 by the off-atom criterion applied to the tile v: |v - y1| < |v - y2| / 3, with y2 the output's second-nearest
 training image.
 """
 from __future__ import annotations
 
-import json
 import os
 import sys
 from pathlib import Path
@@ -54,9 +53,23 @@ import numpy as np
 from matplotlib.lines import Line2D
 
 from scripts.figures.figstyle import COLORS, FULL_W, OI, panel_title
-from scripts.figures.figstyle_paperB import LABEL_FS, LEADER, TEXT_FS, legend_strip, save_fixed, use_paperB_style
-from scripts.figures.make_edm_figures import _img, auc
-from scripts.figures.make_paperB_figures import axes_in, blank, figtitle, frac_q, tile, title
+from scripts.figures.figstyle_paperB import LEADER, TEXT_FS, legend_strip, save_fixed, use_paperB_style
+from scripts.figures.make_paperB_figures import axes_in, blank, figtitle, frac_q, tile
+
+try:
+    from scripts.mechanism.n3_edm_memorization import auc
+except (ImportError, OSError):  # that module imports torch; the figures only need this helper
+    def auc(pos, neg):
+        """P(pos > neg) + P(pos = neg)/2; a copy of scripts.mechanism.n3_edm_memorization.auc."""
+        pos, neg = pos[np.isfinite(pos)], neg[np.isfinite(neg)]
+        if len(pos) == 0 or len(neg) == 0:
+            return float("nan")
+        x = np.concatenate([pos, neg]); r = np.empty(len(x)); o = x.argsort(kind="mergesort")
+        r[o] = np.arange(1, len(x) + 1)
+        for v in np.unique(x):
+            m = x == v
+            r[m] = r[m].mean()
+        return float((r[:len(pos)].sum() - len(pos) * (len(pos) + 1) / 2) / (len(pos) * len(neg)))
 
 R = Path("results")
 OUT = Path(os.environ.get("FIGOUT", "paper_mechanism/figures"))
@@ -87,12 +100,8 @@ def late_contraction(z, k0: int = 11):
     return inc[:, k0:].sum(1)
 
 
-def swap_levels(path: Path, run: str):
-    rows = {r["run"]: r for r in json.loads(path.read_text(encoding="utf-8"))}[run]["levels"]
-    s = np.array([r["sigma"] for r in rows])
-    choice = np.array([r["net2exact"]["nn_eq_learned"] for r in rows])
-    land = np.array([1 - r["exact2net"]["off"] for r in rows])
-    return s, choice, land
+def _img(v):
+    return np.clip((np.asarray(v, np.float32).reshape(3, 32, 32).transpose(1, 2, 0) + 1) / 2, 0, 1)
 
 
 def on_image(v, y1, y2) -> bool:
@@ -169,11 +178,27 @@ AT4 = np.array([-2.1, -0.7, 0.7, 2.1])
 P4 = np.array([0.12, 0.48, 0.28, 0.12])
 
 
+def _m1d(z, t, atoms, p):
+    lg = np.log(p)[None] - (z[:, None] - t * atoms[None]) ** 2 / (2 * (1 - t) ** 2)
+    lg -= lg.max(1, keepdims=True); w = np.exp(lg); w /= w.sum(1, keepdims=True)
+    return w @ atoms
+
+
+def _run1d(F, z0, T=12.0, n=3000):
+    """Integrate dz/dtau = F(z, t) in log time tau = -log(1-t) (the flow is dz/dt = F/(1-t)); RK4."""
+    taus = np.linspace(0, T, n + 1); t = lambda s: 1 - np.exp(-s)  # noqa: E731
+    z = z0.copy(); out = [z.copy()]
+    for a, b in zip(taus[:-1], taus[1:]):
+        h = b - a
+        k1 = F(z, t(a)); k2 = F(z + h / 2 * k1, t(a + h / 2)); k3 = F(z + h / 2 * k2, t(a + h / 2)); k4 = F(z + h * k3, t(b))
+        z = z + h / 6 * (k1 + 2 * k2 + 2 * k3 + k4); out.append(z.copy())
+    return 1 - np.exp(-taus), np.array(out)
+
+
 def _toy_fields():
-    """The three 1-D fields of the mechanism figure (those of make_paperB_figures.fig_unrolled_learned): the exact
+    """The three 1-D fields of the mechanism figure: the exact
     field (rho = 0) and learned fields x1hat = m* + rho_t (z - m*) with rho_t = 0.6 and 1 - rho_t = 0.6 (1-t)^(1/2).
     dz/dtau = F(z, t) in log time tau = -log(1 - t)."""
-    from scripts.figures.make_edm_figures import _m1d
     return [
         ("exact", lambda t: 0.0 * t, lambda z, t: _m1d(z, t, AT4, P4) - z),
         ("rho06", lambda t: 0.6 + 0.0 * t, lambda z, t: 0.4 * (_m1d(z, t, AT4, P4) - z)),
@@ -184,9 +209,8 @@ def _toy_fields():
 def fig_mechanism():
     """(a-c) 1-D flows from 1500 sources over the exact density p_t (grey, normalised per time), with the output law
     at the bottom; (d) the relative error rho_t of the three fields; (e) the median distance (IQR shaded) of the
-    trajectories to the training point their endpoint is nearest to. RK4 in log time (make_edm_figures._run1d)."""
+    trajectories to the training point their endpoint is nearest to. RK4 in log time (_run1d)."""
     from matplotlib.colors import LinearSegmentedColormap
-    from scripts.figures.make_edm_figures import _run1d
     rng = np.random.default_rng(0)
     z0 = np.sort(rng.normal(size=1500))
     fields = _toy_fields()
@@ -426,8 +450,7 @@ def fig_collapse():
     of one condition at four checkpoints (cells of results/exp3/exp3_cifar_ddpm_h0/figures/grid_it*.png) with the
     training-time trace. The former panel (c), label smoothing against the kernel reference Cov_h, is no
     longer drawn here."""
-    from scripts.figures.make_image_bandwidth_figure import cells
-    from scripts.figures.make_paperB_figures import EXP1, EXP3, band, read_csv, seed_mean
+    from scripts.figures.make_paperB_figures import EXP1, EXP3, band, cells, read_csv, seed_mean
     W, H = FULL_W, 2.4                                # fixed canvas (printed height was 2.42 in)
     fig = plt.figure(figsize=(W, H))
     yb = 0.36

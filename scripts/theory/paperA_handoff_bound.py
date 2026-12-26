@@ -36,7 +36,7 @@ import math
 import multiprocessing as mp
 import pathlib
 import time
-from collections import Counter, defaultdict
+from collections import Counter
 
 import numpy as np
 from scipy.integrate import solve_ivp

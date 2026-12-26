@@ -51,7 +51,6 @@ OUT = ROOT / "results/cifar_composition_neardup_20261210"
 DRAW = ROOT / "results/paperA_e7_20261203/offsupport_sscd/cifar2000_seed0.npz"
 BATCHES = pathlib.Path("/mnt/data/khoitm8/datasets/cifar10/cifar-10-batches-py")
 THRESH = ROOT / "results/paperA_sscd_threshold_20261206/summary.json"
-REPLAY = ROOT / "results/cifar_composition_replay/summary.json"
 PY = sys.executable  # the solver runs under the interpreter that runs this script
 RATIOS = ["0", "0.5", "0.9", "1.1", "2", "5", "10"]
 SELECTED = [(292, 1938), (1491, 1514), (158, 230), (1578, 1677), (81, 819), (1104, 1984), (1315, 1877),

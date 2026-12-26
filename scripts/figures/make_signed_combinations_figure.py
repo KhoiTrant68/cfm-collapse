@@ -43,11 +43,10 @@ from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.patches import FancyArrowPatch
 
 from scripts.figures.figstyle_paperA import (BLEND_RAMP, COLORS, FULL_W, INK, OI, TITLE_PT, lead_text,
-                                            panel_title, style, use_paper_style)
+                                            style, use_paper_style)
 
 ROOT = Path("results/theory_signed_combinations_20261121")
 PROB = Path("results/theory_signed_probability_20261121")
-COMP = Path("results/theory_composition_20261019/summary.json")
 # The ICLR and ICML layouts number the results differently (one result of the TMLR text moves to the
 # appendix, and ICML puts the theory in Section 4), so each gets its own copy: LAYOUT=iclr writes
 # fig_signed_combinations_iclr.pdf and LAYOUT=icml fig_signed_combinations_icml.pdf with their numbers.

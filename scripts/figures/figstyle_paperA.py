@@ -38,7 +38,6 @@ except ImportError:  # pragma: no cover
     import figstyle as _fs
 
 FULL_W = _fs.FULL_W
-HALF_W = _fs.HALF_W
 OI = dict(_fs.OI)
 lead_text = _fs.lead_text
 panel_title = _fs.panel_title
@@ -48,7 +47,6 @@ BLEND = OI["vermillion"]
 EXACT = OI["blue"]
 INK = "#1a1a1a"
 GREY = "#555555"
-LIGHT_GREY = "#9a9a9a"
 
 COLORS = dict(_fs.COLORS)
 COLORS.update({"blend": BLEND, "exact": EXACT, "ink": INK, "grey": GREY})
@@ -62,7 +60,6 @@ BLEND_RAMP = ("#fbe3d1", "#f4a46c", BLEND, "#8c3a00")
 
 LW = {"data": 1.5, "theory": 1.0, "axes": 0.8, "arrow": 1.1, "thin": 0.6}
 TITLE_PT = 8.0            # panel titles ("(a)  text"), the same in every figure
-MIN_MARKER_PT = 3.0       # marker diameter in points (8 px^2 area at 150 dpi is about 2.9 pt)
 
 
 def use_paper_style() -> None:

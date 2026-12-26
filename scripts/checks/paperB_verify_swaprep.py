@@ -59,10 +59,6 @@ def table(label):
             for r in rows]
 
 
-def nums(row_text_cells):
-    return [float(x) for x in re.findall(r"-?\d+\.\d+|-?\d+", row_text_cells)]
-
-
 def compare(name, printed, computed, bad):
     if printed is None:
         print(f"{name}: " + "  ".join(f"{c:.3f}" for c in computed))

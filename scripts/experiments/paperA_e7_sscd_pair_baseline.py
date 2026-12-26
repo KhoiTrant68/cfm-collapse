@@ -1,7 +1,7 @@
 """Baseline for paperA_e7_offsupport_sscd.py: SSCD cosine between the pixel average (a+b)/2 of each
 off-support sample's nearest-midpoint pair and the nearer of its endpoints a, b (eps = 1e-4 samples).
 Shows how far 'feature copy of the pixel average' can be told apart from 'copy of an endpoint'."""
-import json, pathlib
+import json
 import numpy as np, torch
 from scripts.experiments.paperA_e7_offsupport_sscd import OUT, SRC, SSCD, embed
 

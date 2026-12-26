@@ -1,13 +1,13 @@
 """Numbering concordance between paper A's conference submission and its extended version.
 
-The conference submission (paper_theory/main_conf.tex, built as A_icml_conf / A_iclr_conf) and the
-extended version in its supplementary material (paper_theory/main.tex, built as A_icml / A_iclr)
-share their labels but number several appendix results, figures and tables differently. This script
+The conference submission (paper_theory/main_conf.tex, built as A_icml_conf) and the extended
+version in its supplementary material (paper_theory/main.tex, built as A_icml) share their labels
+but number several appendix results, figures and tables differently. This script
 reads the label numbers that submit/build.py keeps in submit/aux/<target>.aux and
 
   * writes a concordance (submission number -> extended-version number, for every shared label whose
     number differs) into main.tex between the BEGIN-CONCORDANCE / END-CONCORDANCE markers, printed
-    only in the ICML and ICLR layouts;
+    only in the ICML layout;
   * writes the extended-version numbers of the results that are proved only there (the per-source
     trapping test, the post-handoff envelope, the retention rule and the lemmas behind them) into
     main_conf.tex between the BEGIN-SUPPNUMBERS / END-SUPPNUMBERS markers;
@@ -20,8 +20,8 @@ appendix around it. When such a label is cited in the submission and lands in a 
 of the extended version, the concordance names it through PARAGRAPH_NAMES; a shifted paragraph label
 without an entry there stops the script.
 
-Run it after building A_icml_conf, A_iclr_conf, A_icml and A_iclr, then rebuild all four (the
-inserted text changes no number). With --check it changes nothing and exits 1 if either file would
+Run it after building A_icml_conf and A_icml, then rebuild both (the inserted text changes no
+number). With --check it changes nothing and exits 1 if either file would
 change, so a stale concordance is caught.
 submit/build.py calls check_packages when it builds supp_A, so an ICML package whose printed
 numbers no longer match the shipped extended version stops the build.
@@ -36,7 +36,7 @@ ROOT = Path(__file__).resolve().parents[2]
 AUX = ROOT / "submit" / "aux"
 EXT = ROOT / "paper_theory" / "main.tex"
 CONF = ROOT / "paper_theory" / "main_conf.tex"
-PAIRS = {"icml": ("A_icml_conf", "A_icml"), "iclr": ("A_iclr_conf", "A_iclr")}
+SUBMISSION, EXTENDED = "A_icml_conf", "A_icml"  # targets of submit/build.py
 
 # Label prefix -> printed name. Sectioning labels count only when the label sits on a real
 # sectioning command (hyperref anchor section./subsection./...), not on a \phantomsection.
@@ -83,11 +83,10 @@ def sort_key(num):
     return [(0, int(p)) if p.isdigit() else (1, p) for p in parts]
 
 
-def concordance(layout, conf_text=None):
-    """Shifted labels of one layout. conf_text is the submission source whose citations count
-    (default: paper_theory/main_conf.tex; build.py passes the packaged one)."""
-    conf_t, ext_t = PAIRS[layout]
-    conf, ext = read_aux(conf_t), read_aux(ext_t)
+def concordance(conf_text=None):
+    """Shifted labels. conf_text is the submission source whose citations count (default:
+    paper_theory/main_conf.tex; build.py passes the packaged one)."""
+    conf, ext = read_aux(SUBMISSION), read_aux(EXTENDED)
     if conf_text is None:
         conf_text = CONF.read_text(encoding="utf-8")
     # Citations inside comments do not count: the packaged source has none of them, and the writer
@@ -100,7 +99,7 @@ def concordance(layout, conf_text=None):
         if (name is None and key.split(":", 1)[0] in SECTION_PREFIXES and key in cited and num
                 and key in ext and ext[key][0] != num):
             if key not in PARAGRAPH_NAMES:
-                sys.exit(f"{layout}: shifted paragraph label {key} ({num} -> {ext[key][0]}) "
+                sys.exit(f"shifted paragraph label {key} ({num} -> {ext[key][0]}) "
                          "needs an entry in PARAGRAPH_NAMES")
             paras.append((PARAGRAPH_NAMES[key], num, ext[key][0]))
             continue
@@ -113,7 +112,7 @@ def concordance(layout, conf_text=None):
         if ext[key][0] != num:
             rows.append((name, num, ext[key][0]))
     if missing:
-        sys.exit(f"{layout}: labels of the submission missing from the extended version: {missing}")
+        sys.exit(f"labels of the submission missing from the extended version: {missing}")
     rows = sorted(set(rows), key=lambda r: (r[0] in ("Figure", "Table", "Algorithm"),
                                              r[0] == "Appendix", sort_key(r[1]), r[0], sort_key(r[2])))
     return rows, sorted(set(paras)), ext
@@ -126,7 +125,7 @@ KIND_PLURAL = {"Theorem": "results", "Proposition": "results", "Lemma": "results
 
 
 def concordance_paragraph(rows, paras):
-    """The concordance paragraph of one layout, or None when no cited number differs."""
+    """The concordance paragraph, or None when no cited number differs."""
     if not (rows or paras):
         return None
     kinds = []
@@ -142,25 +141,26 @@ def concordance_paragraph(rows, paras):
             "number cited in the submitted paper names the same item here.")
 
 
-def render_concordance(rows_by_layout, paras_by_layout):
-    out = ["% BEGIN-CONCORDANCE: written by scripts/checks/make_concordance_A.py, do not edit by hand."]
-    for layout in ("icml", "iclr"):
-        out.append(("\\ificml" if layout == "icml" else "\\else\\ificlr") + "%")
-        para = concordance_paragraph(rows_by_layout[layout], paras_by_layout[layout])
-        if para:
-            out.append(para)
-    out.append("\\fi\\fi")
-    out.append("% END-CONCORDANCE")
-    return "\n".join(out)
+def concordance_block(rows, paras):
+    """What the extended version prints: the concordance paragraph, in the ICML layout only."""
+    return "\n".join(["\\ificml%", *filter(None, [concordance_paragraph(rows, paras)]), "\\fi"])
 
 
-def supp_macros(ext, layout):
+def render_concordance(rows, paras):
+    return "\n".join([
+        "% BEGIN-CONCORDANCE: written by scripts/checks/make_concordance_A.py, do not edit by hand.",
+        concordance_block(rows, paras),
+        "% END-CONCORDANCE",
+    ])
+
+
+def suppnumbers_line(ext):
     """The \\SUPP* definitions: extended-version numbers of the results proved only there."""
     need = ["prop:certsink", "prop:handoff", "cor:handoff", "prop:retention",
             "lem:logit-dynamics", "lem:handoff-prior", "lem:handoff-odds"]
     lost = [k for k in need if k not in ext]
     if lost:
-        sys.exit(f"{layout}: labels missing from the extended version: {lost}")
+        sys.exit(f"labels missing from the extended version: {lost}")
     n = {k: ext[k][0] for k in need}
     macros = {
         "SUPPTRAP": f"Proposition~{n['prop:certsink']}",
@@ -169,20 +169,14 @@ def supp_macros(ext, layout):
         "SUPPHANDOFFLEMMAS": (f"Lemmas~{n['lem:logit-dynamics']}, {n['lem:handoff-prior']} and "
                               f"{n['lem:handoff-odds']}"),
     }
-    return "".join(f"\\newcommand{{\\{k}}}{{{v}}}" for k, v in macros.items())
+    return "".join(f"\\newcommand{{\\{k}}}{{{v}}}" for k, v in macros.items()) + "%"
 
 
-def suppnumbers_line(ext, layout):
-    """The line of the SUPPNUMBERS block that the given layout reads."""
-    return f"\\ificml{supp_macros(ext, 'icml')}%" if layout == "icml" else f"\\else{supp_macros(ext, 'iclr')}\\fi"
-
-
-def render_suppnumbers(ext_by_layout):
+def render_suppnumbers(ext):
     return "\n".join([
         "% BEGIN-SUPPNUMBERS: numbers of results proved only in the extended version (supplement);",
         "% written by scripts/checks/make_concordance_A.py from submit/aux, do not edit by hand.",
-        suppnumbers_line(ext_by_layout["icml"], "icml"),
-        suppnumbers_line(ext_by_layout["iclr"], "iclr"),
+        suppnumbers_line(ext),
         "% END-SUPPNUMBERS",
     ])
 
@@ -208,28 +202,21 @@ def render_snumbers(ext, conf_text):
     ])
 
 
-def check_packages(layout, conf_pkg, ext_pkg):
-    """Compare the packaged sources of one layout (texts of submit/<target>/main.tex) with the label
+def check_packages(conf_pkg, ext_pkg):
+    """Compare the packaged sources (texts of submit/<target>/main.tex) with the label
     numbers of the same builds (submit/aux). Returns the problems found; empty when the \\SUPP*
     numbers printed by the submission and the concordance printed by the extended version both
     match the extended version that is shipped."""
-    rows, paras, ext = concordance(layout, conf_pkg)
-    conf_t, ext_t = PAIRS[layout]
+    rows, paras, ext = concordance(conf_pkg)
     problems = []
-    if layout == "icml" and any(line not in conf_pkg for line in snum_lines(ext, conf_pkg)):
-        problems.append(f"{conf_t} prints extended-version numbers (S...) that differ from {ext_t}; "
+    if any(line not in conf_pkg for line in snum_lines(ext, conf_pkg)):
+        problems.append(f"{SUBMISSION} prints extended-version numbers (S...) that differ from {EXTENDED}; "
                         "run scripts/checks/make_concordance_A.py and rebuild")
-    if suppnumbers_line(ext, layout) not in conf_pkg:
-        problems.append(f"{conf_t} cites extended-version numbers ({chr(92)}SUPP*) that differ from {ext_t}; "
+    if suppnumbers_line(ext) not in conf_pkg:
+        problems.append(f"{SUBMISSION} cites extended-version numbers ({chr(92)}SUPP*) that differ from {EXTENDED}; "
                         "run scripts/checks/make_concordance_A.py and rebuild")
-    # The block is "\\ificml%", the ICML paragraph, "\\else\\ificlr%", the ICLR paragraph, "\\fi\\fi";
-    # look for this layout's paragraph in its own branch (the two paragraphs are often equal).
-    para = concordance_paragraph(rows, paras)
-    body = "" if para is None else para + "\n"
-    branch = ("\\ificml%\n" + body + "\\else\\ificlr%" if layout == "icml"
-              else "\\else\\ificlr%\n" + body + "\\fi\\fi")
-    if branch not in ext_pkg:
-        problems.append(f"{ext_t} prints a numbering concordance that differs from {conf_t}; "
+    if concordance_block(rows, paras) not in ext_pkg:
+        problems.append(f"{EXTENDED} prints a numbering concordance that differs from {SUBMISSION}; "
                         "run scripts/checks/make_concordance_A.py and rebuild")
     return problems
 
@@ -246,23 +233,20 @@ def splice(text, begin, end, block, path):
 
 def main():
     check = "--check" in sys.argv[1:]
-    rows, paras, exts = {}, {}, {}
-    for layout in PAIRS:
-        rows[layout], paras[layout], exts[layout] = concordance(layout)
+    rows, paras, ext = concordance()
     ext_old = EXT.read_text(encoding="utf-8")
     conf_old = CONF.read_text(encoding="utf-8")
     ext_new = splice(ext_old, "% BEGIN-CONCORDANCE", "% END-CONCORDANCE", render_concordance(rows, paras), EXT)
     conf_new = splice(conf_old, "% BEGIN-SUPPNUMBERS", "% END-SUPPNUMBERS",
-                      render_suppnumbers(exts), CONF)
+                      render_suppnumbers(ext), CONF)
     conf_new = splice(conf_new, "% BEGIN-SNUMBERS", "% END-SNUMBERS",
-                      render_snumbers(exts["icml"], conf_new), CONF)
+                      render_snumbers(ext, conf_new), CONF)
     stale = [p.name for p, a, b in ((EXT, ext_old, ext_new), (CONF, conf_old, conf_new)) if a != b]
-    for layout in PAIRS:
-        print(f"{layout}: {len(rows[layout])} shifted labels")
-        for n, a, b in rows[layout]:
-            print(f"  {n} {a} -> {b}")
-        for d, a, b in paras[layout]:
-            print(f"  {d}: Appendix {a} -> {b}")
+    print(f"{len(rows)} shifted labels")
+    for n, a, b in rows:
+        print(f"  {n} {a} -> {b}")
+    for d, a, b in paras:
+        print(f"  {d}: Appendix {a} -> {b}")
     if check:
         if stale:
             print("stale:", ", ".join(stale))
@@ -270,9 +254,9 @@ def main():
         print("concordance up to date")
         return 0
     if ext_new != ext_old:
-        EXT.write_text(ext_new, encoding="utf-8")
+        EXT.write_text(ext_new, encoding="utf-8", newline="\n")
     if conf_new != conf_old:
-        CONF.write_text(conf_new, encoding="utf-8")
+        CONF.write_text(conf_new, encoding="utf-8", newline="\n")
     print("updated:", ", ".join(stale) if stale else "nothing")
     return 0
 

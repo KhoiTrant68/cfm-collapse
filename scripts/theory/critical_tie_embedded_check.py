@@ -17,7 +17,7 @@ Exact field: dx/dtau = mbar(x,t) - x, t = 1 - exp(-tau), beta = t/eps^2.
 import os
 os.environ.setdefault('OMP_NUM_THREADS', '1')
 os.environ.setdefault('OPENBLAS_NUM_THREADS', '1')
-import json, sys, time
+import json, time
 import numpy as np
 from scipy.integrate import solve_ivp
 from scipy.special import logsumexp

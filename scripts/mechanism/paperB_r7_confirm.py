@@ -22,7 +22,6 @@ from scripts.mechanism.paperB_seen_unseen_stats import ci, effective_levels, eqL
 
 OUT = pathlib.Path("results/paperB_rr_20261207")
 CRITS = ["0.2", "1/3", "0.5", "abs"]
-AXES = ["nominal", "effective"]
 
 
 def main():

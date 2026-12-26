@@ -32,7 +32,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.lines import Line2D
 
-from figstyle_paperA import COLORS, FULL_W, INK, LW, OI, assert_inside_canvas, panel_title, use_paper_style
+from figstyle_paperA import COLORS, FULL_W, INK, LW, assert_inside_canvas, panel_title, use_paper_style
 
 LC1, LC2 = Path("results/learned_composition_20261021"), Path("results/learned_composition_2d_20261021")
 AB1, AB2 = Path("results/composition_ablation_20261105"), Path("results/composition_ablation_2d_20261105")
@@ -48,7 +48,7 @@ EXACT = COLORS["exact"]
 PANELS = (("cfm_v", "Velocity", ""), ("cfm_x", "Data prediction", ""),
           ("cfm_v_s", "Velocity", ""), ("cfm_x_s", "Data prediction", ""))
 CONFIGS = (("B1", "two atoms, $B=1$", "o", 4.0), ("B2", "two atoms, $B=2$", "s", 3.6),
-           ("tri", "triangle, $\kappa=2$", "^", 4.4))
+           ("tri", r"triangle, $\kappa=2$", "^", 4.4))
 
 
 def root_of(variant: str, cfg: str) -> Path:

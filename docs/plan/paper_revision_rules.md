@@ -112,11 +112,11 @@ review trình bày 2026-11-25 (`REVIEW.md`), [shared_notation.md](../notation/sh
 | Gate | Lệnh hoặc cách làm | Đạt khi |
 |---|---|---|
 | Notation lint | `python scripts/checks/check_notation.py` | in ra `clean` |
-| Build và leak scan | `python submit/build.py A_tmlr A_arxiv B_neurips` | exit 0 |
+| Build và leak scan | `python submit/build.py A_icml_conf A_icml B_neurips` | exit 0 |
 | Tham chiếu | `pdftotext … \| grep -c '??'` | 0 |
 | Con số | `python scripts/checks/pdf_numbers.py compare <pdf> docs/plan/baseline_numbers_{A,B}.txt` | mọi khác biệt đều giải thích được (dời chỗ, xuống dòng, lỗi đọc text của figure) |
 | Font | `pdffonts <pdf>` | không còn STIXGeneral |
-| Trang (R9.1) | build A_iclr, B_iclr, B_neurips | Conclusion nằm trọn trong trang 9 |
+| Trang (R9.1) | build A_icml_conf, B_neurips | main text của A trong 8 trang (build tự kiểm), Conclusion của B trong trang 9 |
 | Bất biến toán | Agent kiểm tra độc lập với context sạch, chỉ đọc diff | PASS |
 | Tác giả duyệt | Danh sách proof bị chạm | đồng ý |
 

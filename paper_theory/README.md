@@ -1,12 +1,12 @@
-# Paper A: theory (target TMLR, then the Journal-to-Conference track)
+# Paper A: theory (target ICML 2027)
 
 `main.tex` is the theory half of the split described in
 `paper_split_plan_2026-11-21.md` (removed, in git history), assembled on 2026-11-21 from
 the pre-split `paper/main.tex` (removed on 2026-11-23; it is in the git history). This file is edited on its own.
 
-Submission packages (anonymous TMLR PDF, arXiv source, code supplement) are built by
-`python submit/build.py` from the repository root; see the root README. To build this paper alone with
-the TMLR style (anonymous by default):
+The submission packages (the anonymous ICML PDF, the extended version and the code supplement) are built
+by `python submit/build.py` from the repository root; see the root README. The sources keep their TMLR and
+ICLR layouts, which no package uses; compiled alone, the paper comes out in the TMLR one:
 
 ```
 pdflatex main && bibtex main && pdflatex main && pdflatex main
@@ -27,23 +27,21 @@ The figures of 2026-11-26 were drawn that way.
 
 ## Conference version (`main_conf.tex`)
 
-`main_conf.tex` is the conference submission of this paper, built as `A_icml_conf` and `A_iclr_conf`:
-the main text of `main.tex` with a shortened appendix. `main.tex` stays the full source of `A_tmlr` and
-`A_arxiv`, and its ICML and ICLR builds (`A_icml`, `A_iclr`) are the extended versions; `supp_A` ships
-`A_icml` as `extended_version.pdf`. The two files are parallel copies, so a change to the shared text is
+`main_conf.tex` is the conference submission of this paper, built as `A_icml_conf`: the main text of
+`main.tex` with a shortened appendix. `main.tex` is the extended version, built as `A_icml`; `supp_A`
+ships it as `extended_version.pdf`. The two files are parallel copies, so a change to the shared text is
 made in both. They cite each other by number, and both sides are written by a script from the label
 numbers that `build.py` keeps in `submit/aux/`:
 
 ```
-python submit/build.py A_icml_conf A_iclr_conf A_icml A_iclr
-python scripts/checks/make_concordance_A.py      # concordance in main.tex, \SUPP* numbers in main_conf.tex
-python submit/build.py A_icml_conf A_iclr_conf A_icml A_iclr supp_A
+python submit/build.py A_icml_conf A_icml
+python scripts/checks/make_concordance_A.py      # concordance in main.tex, \SUPP* and \snumdef numbers in main_conf.tex
+python submit/build.py A_icml_conf A_icml supp_A
 ```
 
-`make_concordance_A.py --check` exits 1 when either file is stale. `supp_A` runs the same check for the
-ICML pair, and for the ICLR pair when `A_iclr_conf` and `A_iclr` are builds of the current sources
-(otherwise it prints a note). It stops when `A_icml_conf` or `A_icml` is missing or is not a build of
-the current sources, judged by the source hashes each build records in `submit/aux/<target>.sources.json`.
+`make_concordance_A.py --check` exits 1 when either file is stale. `supp_A` runs the same check, and stops
+when `A_icml_conf` or `A_icml` is missing or is not a build of the current sources, judged by the source
+hashes each build records in `submit/aux/<target>.sources.json`.
 From the repository root, the numbers of the conference version are checked with
 `PAPER_A_TEX=paper_theory/main_conf.tex PYTHONPATH=. python scripts/checks/verify_paper_numbers.py`
 (each run reads the tables of its own source, so run it with and without `PAPER_A_TEX`).
@@ -125,8 +123,8 @@ examples a blend needs a subtracted field whose log-odds lie strictly between th
   `--faces` adds the face masses of the `tab:spectral` configurations (key `faces`), and
   `--learned-edges` the learned edge counts and off-candidate fractions on the triangle (key
   `learned_edge_counts`).
-- Figure 1 is `fig_unrolled_exact.pdf`, drawn by `scripts/figures/make_theory_hero_figure.py` from
-  `results/theory_basin_map_20261121/` (no longer by `scripts/figures/make_edm_figures.py`).
+- Figure 1 is `fig_unrolled_exact_col.pdf`, drawn by `scripts/figures/make_theory_hero_figure.py` from
+  `results/theory_basin_map_20261121/`.
 - `scripts/theory/exact_flow_paths.py` writes `results/exact_flow_paths_20261224/`: paths of the exact flows on two
   atoms, on the triangle and for one CIFAR-10 pair, with their endpoint laws. `--line --plane` runs with
   `uv run --no-project --with numpy --with scipy`; `--cifar` also needs torch and the 2000-image instance
@@ -186,8 +184,8 @@ Details, sources and rejected proposals: `changes_paperA_2026-11-21.md` (removed
 
 ## Status (2026-11-24)
 
-- Run `python submit/build.py A_tmlr A_icml_conf A_icml supp_A` from the repository root to rebuild
-  the anonymous PDF and its code and data supplement (supp_A needs the two ICML builds; see
+- Run `python submit/build.py A_icml_conf A_icml supp_A` from the repository root to rebuild
+  the anonymous PDF and its code and data supplement (supp_A needs the two other builds; see
   "Conference version" above).
 - Round 3 (2026-11-23): statement fixes (two-field corollary needs strictly positive priors, "intermediate"
   instead of "less decided", the generic remark), Sontag cited for Caratheodory flows, the

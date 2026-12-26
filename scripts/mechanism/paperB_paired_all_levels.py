@@ -27,7 +27,7 @@ import pathlib
 
 import numpy as np
 
-from scripts.mechanism.paperB_seen_unseen_stats import (B, ORDER, RATIO, SEED, SW, THR, ci, effective_levels,
+from scripts.mechanism.paperB_seen_unseen_stats import (B, ORDER, RATIO, SEED, ci, effective_levels,
                                                         eqL, half, load, on_curves)
 
 E5 = pathlib.Path("results/paperB_e5_20261204")

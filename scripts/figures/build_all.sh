@@ -16,16 +16,13 @@ run() { echo "== $*"; "$PY" "$@"; }
 check() { if [[ ${FIGCHECK:-0} == 1 ]]; then echo "== figcheck $*"; "$PY" -m scripts.figures.figcheck "$@"; else run "$@"; fi; }
 
 if [[ $which == *A* ]]; then
-  check scripts/figures/make_theory_hero_figure.py               # fig_unrolled_exact
-  LAYOUT=iclr check scripts/figures/make_theory_hero_figure.py    # fig_unrolled_exact_iclr
-  LAYOUT=icmlcol check scripts/figures/make_theory_hero_figure.py  # fig_unrolled_exact_col (title page)
+  check scripts/figures/make_theory_hero_figure.py               # fig_unrolled_exact_col (title page)
   check scripts/figures/make_exact_flow_figures.py               # fig_flow_line fig_tie_potential fig_flow_plane fig_flow_cifar
   check scripts/figures/make_composition_figure.py               # fig_composition fig_composition_cifar
   check scripts/figures/make_signed_combinations_figure.py       # fig_signed_combinations
   LAYOUT=iclr check scripts/figures/make_signed_combinations_figure.py  # fig_signed_combinations_iclr
   LAYOUT=icml check scripts/figures/make_signed_combinations_figure.py  # fig_signed_combinations_icml
-  check scripts/figures/make_phase_diagram_figure.py             # fig_phase_diagram
-  LAYOUT=icml check scripts/figures/make_phase_diagram_figure.py  # fig_phase_diagram_icml
+  check scripts/figures/make_phase_diagram_figure.py             # fig_phase_diagram_icml
   check scripts/figures/make_learned_composition_figure.py       # fig_learned_composition
   check scripts/figures/make_theory_kernel_tracking_figure.py    # fig_kernel_tracking
   check scripts/figures/make_intervention_validation_figure.py   # fig_intervention_validation
@@ -41,8 +38,8 @@ if [[ $which == *B* ]]; then
   check scripts/figures/make_test_idea_figure.py     # fig_test_idea
 fi
 # FIGCHECK=1: then check the finished PDFs themselves (scripts/figures/pdf_textcheck.py): word boxes
-# against each other and against the drawn marks, for matplotlib and TikZ figures alike. 13% is the
-# label inside its own bar of fig_unrolled_exact, 12 the stacked 1/2 of the phase-diagram title.
+# against each other and against the drawn marks, for matplotlib and TikZ figures alike. 12 is how
+# pdftotext reads a stacked 1/2.
 if [[ ${FIGCHECK:-0} == 1 ]]; then
-  "$PY" -m scripts.figures.pdf_textcheck --allow '^(13%|12)$' paper_theory/figures/fig_*.pdf paper_mechanism/figures/fig_*.pdf
+  "$PY" -m scripts.figures.pdf_textcheck --allow '^12$' paper_theory/figures/fig_*.pdf paper_mechanism/figures/fig_*.pdf
 fi

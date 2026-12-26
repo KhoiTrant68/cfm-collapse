@@ -45,7 +45,6 @@ THRESHOLDS = {"0.2": 0.2, "1/3": RATIO, "0.5": 0.5}
 ABS_FACTOR = 2.0                # R10: D_ABS = ABS_FACTOR x median d1 of the memorising model's own copies
 SEED_FILT = SEED + 1130         # bootstrap seed for the margin-filtered subsets (not in paperB_swap)
 ECDF_AT = [0.05, 0.1, 0.2, 1 / 3, 0.5, 0.7, 0.9]
-SHORT = {"public": "public", "sub1000": "1000 img.", "sub500": "500 img."}
 
 
 class _FixedIdx:
@@ -292,10 +291,6 @@ def time_axes(res):
 
 
 # --------------------------------------------------------------------------- LaTeX
-def f3(x):
-    return "--" if x is None or (isinstance(x, float) and math.isnan(x)) else f"{x:.3f}"
-
-
 def fclock(c, ax="nominal"):
     v = c[ax]
     if v["status"] == "reached_at_max_s":

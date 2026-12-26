@@ -29,7 +29,7 @@ from pathlib import Path
 
 import numpy as np
 
-from scripts.figures.make_image_bandwidth_figure import cells
+from scripts.figures.make_paperB_figures import cells
 
 BASE = Path("results/exp3")
 OUT = BASE / "_grid_nn"

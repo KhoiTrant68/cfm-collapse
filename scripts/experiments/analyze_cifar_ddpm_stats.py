@@ -46,10 +46,6 @@ SRC = Path("results/exp3/_cifar_ddpm/reeval.json")
 OUT = SRC.parent
 FIG = Path("figures_out/fig_cifar_ddpm_tracking.png")
 
-# Okabe-Ito, as in scripts/figures/figstyle.py.
-OI = {"black": "#000000", "orange": "#E69F00", "sky": "#56B4E9",
-      "blue": "#0072B2", "vermillion": "#D55E00"}
-
 
 def ols(x: np.ndarray, y: np.ndarray) -> dict[str, float]:
     """Slope, intercept, R^2 and the slope's standard error."""

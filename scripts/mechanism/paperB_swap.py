@@ -38,13 +38,11 @@ import csv
 import json
 import math
 import re
-import sys
 from pathlib import Path
 
 import numpy as np
 
-sys.modules.setdefault("torch", None)  # figstyle imports torch optionally; this analysis must stay torch-free
-import matplotlib  # noqa: E402
+import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402

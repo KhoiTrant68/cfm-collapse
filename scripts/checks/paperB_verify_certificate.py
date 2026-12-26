@@ -141,10 +141,6 @@ def fmean(v):
     return float(np.mean(v)) if np.size(v) else float("nan")
 
 
-def rnd(x, k=4):
-    return None if x is None else (round(float(x), k) if np.isfinite(x) else float("nan"))
-
-
 # ----------------------------------------------------------------------------- data
 Z = {k: load(p) for k, p in FILES.items() if p.exists()}
 M = {k: load(p) for k, p in MEMO.items() if p.exists()}

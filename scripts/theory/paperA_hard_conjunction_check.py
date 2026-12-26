@@ -23,16 +23,6 @@ from scipy.optimize import minimize
 OUT = pathlib.Path("results/paperA_proofs_20261203/hard_conjunction_check.json")
 
 
-def gibbs_mean(x, t, A, logp):
-    """Posterior mean of the prior exp(logp) (entries -inf allowed) at (x, t)."""
-    eps = 1 - t
-    lg = logp + (t * (A @ x) - 0.5 * t * t * (A ** 2).sum(1)) / eps ** 2
-    lg = lg - lg.max()
-    q = np.exp(lg)
-    q /= q.sum()
-    return q @ A
-
-
 def mean_cov(x, t, A, logp):
     eps = 1 - t
     lg = logp + (t * (A @ x) - 0.5 * t * t * (A ** 2).sum(1)) / eps ** 2

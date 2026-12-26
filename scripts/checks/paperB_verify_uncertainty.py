@@ -113,10 +113,6 @@ Z = Phi_inv(0.975)
 
 
 # ----------------------------------------------------------------------------- helpers
-def r3(x, k=3):
-    return None if x is None else round(float(x), k)
-
-
 def matches(value, printed, decimals):
     """True when value rounds to the printed number at its printed precision."""
     return abs(value - printed) <= 0.5 * 10 ** (-decimals) + 1e-12
