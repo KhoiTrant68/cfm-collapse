@@ -926,10 +926,13 @@ def build_supp(name, notes):
         shutil.copy2(PDF_DIR / "A_icml.pdf", dst / "extended_version.pdf")
         with open(dst / "README.md", "a", encoding="utf-8") as fh:
             fh.write("\n## Extended version\n\n`extended_version.pdf` is the paper with the full appendix. "
-                     "The conference PDF refers to it as the supplementary material for the copy-detection "
-                     "sweep, the fixed-step stress-test comparison, the per-source trapping test, the "
-                     "orientation scans, the post-handoff envelope and retention rule with their proofs, "
-                     "and the incomplete learned grid in d = 8 and d = 32.\n")
+                     "The conference PDF cites it with the prefix S. It holds further results with their "
+                     "proofs: the hyperplane of sources that end at a midpoint, networks that see a coarse "
+                     "label, endpoint noise, the bound for the certified sinks and the "
+                     "post-handoff envelope and retention rule. It also holds the full protocols and "
+                     "tables: the copy-detection sweep, the fixed-step stress-test comparison, the "
+                     "per-source trapping test, the orientation scans, the sensitivity to radius and "
+                     "cutoff, and the incomplete learned grid in d = 8 and d = 32.\n")
     # Rewrite what can be rewritten (git object ids, PDF dates), then scan everything that ships, the
     # extended version included (scan_shipped).
     ids_in = anonymize_shipped(dst)
@@ -1150,8 +1153,7 @@ Figure scripts import their style as a sibling module; run them as files:
 - `results/`: the saved outputs the paper's numbers are read from. Model checkpoints and
   run logs are left out to keep the archive small.
 
-The reproducibility statement at the end of the paper says which script produces which
-figure, table or number. Analysis and figure scripts read `results/` and run on a CPU in
+{statement} Analysis and figure scripts read `results/` and run on a CPU in
 minutes. Training and sampling scripts rebuild those outputs from scratch; the image-scale
 ones need a GPU and download CIFAR-10 or MNIST on first use. Many scripts write by default to
 the `results/` folder that holds their saved outputs and replace the files there: to compare
@@ -1216,7 +1218,12 @@ gives the commands for the fresh 2,000-image spot checks and translated positive
 
 """
     (dst / "README.md").write_text(
-        SUPP_README.format(title=title, rows="\n".join(rows), results=results, omitted=omitted, cifar=cifar),
+        SUPP_README.format(title=title, rows="\n".join(rows), results=results, omitted=omitted, cifar=cifar,
+                           statement="`extended_version.pdf` names the scripts behind its figures, tables and numbers: most in "
+                                     "its\nreproducibility statement, the others beside the numbers in its appendices."
+                           if name == "supp_A" else
+                           "The reproducibility statement at the end of the paper says which script produces which\n"
+                           "figure, table or number."),
         encoding="utf-8")
 
 

@@ -31,18 +31,14 @@ import yaml
 tex = "\n".join(pathlib.Path(p).read_text(encoding="utf-8")
                 for p in (os.environ.get("PAPER_A_TEX", "paper_theory/main.tex"),
                           "paper_mechanism/main.tex"))
-# The conference version cuts Appendices A.1, A.2 and A.4 and prints short protocols in place of
-# Appendix F; the extended version keeps them in full, and the conference text cites it with the
-# S prefix. In the conference run, text that is missing from main_conf.tex but sits in one of those
-# parts of main.tex is checked there and tagged [ext].
+# The conference version prints a shorter appendix; the extended version keeps all of it, and the
+# conference text cites it with the S prefix. In the conference run, text that is missing from
+# main_conf.tex but sits in the appendix of main.tex is checked there and tagged [ext].
 CONF = "main_conf" in os.environ.get("PAPER_A_TEX", "")
 _ext_only = ""
 if CONF:
     _m = pathlib.Path("paper_theory/main.tex").read_text(encoding="utf-8")
-    for _a, _b in ((r"\label{app:moved}", r"\label{app:moved-theory}"),
-                   (r"\label{app:moved-experiments}", r"\label{app:proofs}"),
-                   (r"\label{app:expdetails}", r"\end{document}")):
-        _ext_only += _m[_m.index(_a):_m.index(_b)] + "\n"
+    _ext_only = _m[_m.index("\n\\appendix\n"):]
 ext = 0
 reev = {f"{float(r['h']):.0f}": r
         for r in json.loads(pathlib.Path("results/exp3/_cifar_ddpm/reeval.json")
@@ -2330,8 +2326,8 @@ def _chi2_cdf(d, u):
     return _t * math.fsum((-_x) ** k * _a / ((_a + k) * math.factorial(k)) for k in range(12))
 
 
-_at = _texA.index(r"\label{prop:certbasin}")
-_disp = _texA[_texA.index("\\Pr(X_1=z)\\ \\ge\\\n\\begin{cases}", _at):]
+_cb = _src(r"\label{prop:certbasin}", _texA)
+_disp = _cb[_cb.index("\\Pr(X_1=z)\\ \\ge\\\n\\begin{cases}", _cb.index(r"\label{prop:certbasin}")):]
 _printed = [float(f"{a}e{b}") for a, b in re.findall(r"(\d\.\d+)\\times10\^\{(-\d+)\}", _disp[:_disp.index(r"\end{cases}")])]
 _order = [("tri2", "1.1 w_c", "boxes"), ("tri2", "2 w_c", "boxes"), ("tri2", "5 w_c", "boxes"),
           ("simplex8", "1.1 w_c", "analytic"), ("simplex8", "2 w_c", "analytic"), ("simplex8", "5 w_c", "analytic")]
@@ -2377,6 +2373,9 @@ check("protocol: training draws (x1e8)", 4.1, round(2048 * 200000 / 1e8, 1), 1e-
 # tab:exact-checks: each value is recomputed from the stored results, formatted as printed and looked up in its row.
 _rows = _table_rows("tab:exact-checks")
 _xr = {r[0].split(": ")[1]: " & ".join(r) for r in _rows if r[0] != "statement"}
+if CONF:                    # the row of the remark that only the extended version states
+    _xr.update({r[0].split(": ")[1]: " & ".join(r) for r in _table_rows("tab:exact-checks", _ext_only)
+                if r[0].endswith(": reduction to the line")})
 check("exact checks: rows", 18, len(_xr), 0)
 check("exact checks: rows of the last block", 4, len(_rows) - 1 - [r[0] for r in _rows].index("statement"), 0)
 
@@ -2499,19 +2498,21 @@ for _s in (r"$0,43,85,\dots,1999$", r"$\operatorname{round}(1999j/47)$", "source
            "from $0$ to $0.016$ at $1.1w_c$, from $0.006$ to $0.102$\nat $2w_c$ and from $0.057$ to $0.330$ at $5w_c$",
            ("leave the blend all but empty at every\nguidance strength (radius $0.05$;" if CONF
             else "leave the blend all but empty at every guidance strength (radius $0.05$;"),
-           "Of the $3841$ combinations, $1583$ subtract an intermediate" if CONF
-           else "$1583$ subtract an intermediate prior, among them all\n$143$ with a profile with $F'<0$",
+           *(() if CONF else ("$1583$ subtract an intermediate prior, among them all\n$143$ with a profile with $F'<0$",)),
            r"certifies $\lambda_t=0.26847$", r"$C=2(1+2w)\approx11.28$", r"$\rho=0.015871$ and $\lambda_1=0.089491$ and gives the bound $3.064\times10^{-5}$",
            r"certifies $\lambda_1=0.13423$ on the eight times larger radius $\rho=0.12697$", r"$e\lambda_1\rho^2=5.883\times10^{-3}$",
            r"$2.937\times10^{-3}$: every source with $|x_0|<\rho\sqrt{e\lambda_1}=0.0767$", "sampled fraction is $0.141$",
            "there is no fixed training-sample size: $4.1\\times10^8$ draws", r"AdamW without weight decay, gradient norm clipped at $1$"):
     in_tex(_s)
 if CONF:  # wording of the submission's shorter protocols
-    for _s in ("half log-odds $B(p_k)$ at the tie are independent and uniform on $[-4,4]$", r"leaves $3841$", r"$143$ of these have such a profile and $1440$ do not",
-               "$201$, $1681$ and $4046$ of the sources at the midpoint", r"so the step is $0.0180$ or $0.0090$",
-               "its minimum, median and maximum are $0.194$, $0.930$ and $1.000$ at\n$h=4$ and $0.024$, $0.148$ and $0.934$ at $h=6$",
+    check("signed combinations: without a subtracted intermediate", 2258, _cnt[0] - _cnt[2], 0)
+    for _s in (r"none in the $2258$ combinations that subtract no such prior; one in $143$ of the other $1583$",
+               r"$4096$ sources are integrated in $\tau$ with step $0.018$ or $0.009$",
+               r"$0.410$ of them end at the midpoint at $2w_c$, as under the exact field ($0.406$)",
+               "the minimum, median and maximum of this probability are $0.194$, $0.930$\nand $1.000$ at $h=4$ and $0.024$, $0.148$ and $0.934$ at $h=6$",
+               r"$w_c=1.160$ and $4.802$", r"with $\upsilon=(2,1)$ and" "\n" r"$b=(2,\tfrac12)$",
                "Over all $2000$ labels the medians are $0.933$ and\n$0.151$", r"$917$ of $4096$ ($0.224$)", r"$309$ of $6144$ ($0.050$)",
-               r"with learning rate $2\times10^{-4}$ and batch", r"contributes at most $0.008$", r"(seed $20261105$)", r"(seed $20261108$,"):
+               r"with learning rate $2\times10^{-4}$ and batch", r"moves no fraction by more than $0.008$", r"(seed $20261105$)", r"(seed $20261108$,"):
         in_tex(_s)
 
 print("\nExact flows drawn in the figures (results/exact_flow_paths_20261224)")
@@ -2570,7 +2571,7 @@ for _s in (r"It holds for $494{,}279$ of the $1{,}799{,}514$ pairs from differen
            r"$-4$ at $B(p_{\mathrm{neg}})=\tfrac14$ and $4.09$ on the unconditional field",
            r"which give $0.131$ for the centre and $0.409$ for the",
            r"with $s_{\mathrm{neg}}=s$ at $B(p_{\mathrm{pos}}),B(p_{\mathrm{neg}})=3,2$ for $s\in(1.07,5.70)$",
-           *((r"of the failures of a second integration at the same step, $0.715$ ($h=4$) and $0.752$",) if CONF else ())):
+           *((r"leaves $389$ ($h=4$) and $622$ ($h=6$) failures of $2304$; $0.715$ and $0.752$",) if CONF else ())):
     in_tex(_s)
 print("\nFigure fig:network-samples: copies by at least one of the two tests, per network of the second integration")
 _nets = {}

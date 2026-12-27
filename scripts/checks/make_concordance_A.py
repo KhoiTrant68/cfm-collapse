@@ -42,7 +42,7 @@ SUBMISSION, EXTENDED = "A_icml_conf", "A_icml"  # targets of submit/build.py
 # sectioning command (hyperref anchor section./subsection./...), not on a \phantomsection.
 NAMES = {"thm": "Theorem", "prop": "Proposition", "lem": "Lemma", "cor": "Corollary",
          "ex": "Example", "rem": "Remark", "def": "Definition", "fact": "Fact",
-         "fig": "Figure", "tab": "Table", "alg": "Algorithm"}
+         "fig": "Figure", "tab": "Table", "alg": "Algorithm", "eq": "Equation"}
 SECTION_PREFIXES = ("app", "apx", "sec")
 SECTION_ANCHOR = re.compile(r"^(section|subsection|subsubsection|appendix|paragraph)\.")
 # Paragraph labels whose enclosing appendix differs between the two versions.
@@ -51,7 +51,9 @@ PARAGRAPH_NAMES = {"apx:negprompt": "the negative-prompt paragraph",
                    "apx:cutoff-law": "the paragraph on the mass near a tie at a positive cutoff",
                    "apx:published-studies": "the paragraph on published copying studies",
                    "apx:blend-records": "the paragraph on records from blends",
-                   "apx:signed-check": "the check of random signed combinations"}
+                   "apx:signed-check": "the check of random signed combinations",
+                   "app:cifar-composition": "the paragraph on guided label averages on CIFAR-10 pairs",
+                   "app:learned-composition": "the paragraph on learned guided label averages"}
 COMMENT = re.compile(r"(?m)(?<!\\)((?:\\\\)*)%.*$")  # an unescaped % and the rest of its line
 NEWLABEL = re.compile(r"^\\newlabel\{([^}]*)\}\{\{([^}]*)\}\{([^}]*)\}\{.*?\}\{([^}]*)\}")
 
@@ -103,8 +105,8 @@ def concordance(conf_text=None):
                          "needs an entry in PARAGRAPH_NAMES")
             paras.append((PARAGRAPH_NAMES[key], num, ext[key][0]))
             continue
-        # A section label that the submission never cites (one on a running paragraph) is no citation to map.
-        if name is None or not num or (name == "Section" and key not in cited):
+        # A section label (one on a running paragraph) or an equation that the submission never cites is no citation to map.
+        if name is None or not num or (name in ("Section", "Equation") and key not in cited):
             continue
         if key not in ext:
             missing.append(key)
@@ -113,7 +115,7 @@ def concordance(conf_text=None):
             rows.append((name, num, ext[key][0]))
     if missing:
         sys.exit(f"labels of the submission missing from the extended version: {missing}")
-    rows = sorted(set(rows), key=lambda r: (r[0] in ("Figure", "Table", "Algorithm"),
+    rows = sorted(set(rows), key=lambda r: (r[0] in ("Figure", "Table", "Algorithm"), r[0] == "Equation",
                                              r[0] == "Appendix", sort_key(r[1]), r[0], sort_key(r[2])))
     return rows, sorted(set(paras)), ext
 
@@ -121,7 +123,8 @@ def concordance(conf_text=None):
 KIND_PLURAL = {"Theorem": "results", "Proposition": "results", "Lemma": "results",
                "Corollary": "results", "Example": "results", "Remark": "results",
                "Definition": "results", "Fact": "results", "Figure": "figures", "Table": "tables",
-               "Algorithm": "algorithms", "Appendix": "appendices", "Section": "sections"}
+               "Algorithm": "algorithms", "Appendix": "appendices", "Section": "sections",
+               "Equation": "equations"}
 
 
 def concordance_paragraph(rows, paras):
@@ -133,7 +136,7 @@ def concordance_paragraph(rows, paras):
         if KIND_PLURAL[n] not in kinds:
             kinds.append(KIND_PLURAL[n])
     what = ", ".join(kinds[:-1]) + (" and " if len(kinds) > 1 else "") + kinds[-1] if kinds else "some items"
-    items = "; ".join(f"{n}~{a} is {b}" for n, a, b in rows)
+    items = "; ".join(f"{n}~({a}) is ({b})" if n == "Equation" else f"{n}~{a} is {b}" for n, a, b in rows)
     items += "".join(f"; {d} of Appendix~{a} is in Appendix~{b}" for d, a, b in paras)
     return ("\\paragraph{Numbering of the submitted paper.} This extended version numbers "
             f"some {what} differently from the submitted "
