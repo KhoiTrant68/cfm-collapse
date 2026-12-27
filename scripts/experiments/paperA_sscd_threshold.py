@@ -1,5 +1,4 @@
-"""SSCD copy shares over a range of thresholds, and the threshold calibrated on held-out CIFAR-10 images
-(panel item S20 of 2026-12-05).
+"""SSCD copy shares over a range of thresholds, and the threshold calibrated on held-out CIFAR-10 images.
 
 The copy check of App. F.1 (paperA_e7_offsupport_sscd.py) counts a sample as a feature-space copy when its
 SSCD cosine to a training image exceeds 0.5, a threshold set for full-resolution photographs; here the

@@ -1,4 +1,6 @@
-"""Learned guided label averaging on the equilateral triangle (Section 6.2, Theorem thm:spectral).
+"""Learned guided label averaging on three training atoms, the corners of an equilateral triangle.
+
+See Theorem thm:spectral.
 
 Three atoms a_k on the unit circle around z = 0, one-hot labels e_k in R^3 with Gaussian label
 noise h = 1. At the query y = B e_k the label weights are p_j ~ exp(B 1{j=k}), the conditional

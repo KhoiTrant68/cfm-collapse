@@ -1,4 +1,6 @@
-"""Figure fig:intervention-validation in the paper style.
+"""Draw the intervention diagnostics: distance to the atoms, sources near a tie, learned against exact averages.
+
+Figure fig:intervention-validation of paper_theory, in the paper style.
 
     python -m scripts.figures.make_intervention_validation_figure
 

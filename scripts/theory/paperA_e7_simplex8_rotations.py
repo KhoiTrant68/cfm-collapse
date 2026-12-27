@@ -1,5 +1,7 @@
-"""Spread of the simplex8 (d=8) Table 7 counts over random orientations of the simplex
-(Haar rotations applied to simplex(9); protocol of spectral_criterion_check.run, seed 11, 2048 sources).
+"""Spread of the counts of the spectral check for the simplex in d = 8 over random orientations of the simplex.
+
+Rows simplex8 of Table tab:spectral. Haar rotations applied to simplex(9); protocol of
+spectral_criterion_check.run, seed 11, 2048 sources.
 
     python -m scripts.theory.paperA_e7_simplex8_rotations <ratio> <n_rot>
 """

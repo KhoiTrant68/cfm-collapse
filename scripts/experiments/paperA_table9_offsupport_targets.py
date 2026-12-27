@@ -1,4 +1,6 @@
-"""Table 9 (tab:cifar-offsupport), regenerated: where the off-support CIFAR-10 samples lie (panel item S21).
+"""Where the off-support samples of the CIFAR-10 networks lie: nearest images, pair midpoints, segments and hulls.
+
+Regenerates Table tab:cifar-offsupport (called Table 9 in the file names).
 
 The pass that wrote results/cifar_offatom_midpoints_20261125 (d1, d2, d_mid, d_seg, d_hull, d_lab, pair,
 hull and label n_eff per sample) was run with an analysis script that was not kept. This script recomputes

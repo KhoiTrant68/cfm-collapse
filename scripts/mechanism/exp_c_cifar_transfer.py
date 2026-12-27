@@ -1,4 +1,6 @@
-"""EXP-C: where do the off-atom CIFAR-10 samples come from? (Section sec:cifarddpm)
+"""Where do the off-atom samples of the CIFAR-10 networks come from: the cutoff, the integration step or the fit?
+
+EXP-C; see Section sec:cifarddpm of paper_mechanism.
 
 At h = 6 the paper reports 38% of finite-cutoff completions off the training atoms by the
 nearest-neighbour criterion d1/d2 < 1/3, measured on saved sample grids of runs whose weights

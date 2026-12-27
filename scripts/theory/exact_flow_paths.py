@@ -1,4 +1,4 @@
-"""Paths of the exact flows that the figures of paper_theory draw: on the line, in the plane, on CIFAR-10.
+"""Paths of the exact flows that the paper's figures draw: on the line, in the plane and on CIFAR-10.
 
     PYTHONPATH=. python scripts/theory/exact_flow_paths.py --line --plane                    # under a minute on a CPU
     PYTHONPATH=. python scripts/theory/exact_flow_paths.py --cifar cifar2000_seed0.npz       # a few minutes on a CPU

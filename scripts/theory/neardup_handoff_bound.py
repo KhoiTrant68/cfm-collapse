@@ -1,4 +1,4 @@
-"""Post-handoff bound for the near-duplicate composition runs (panel 2026-12-10, item S25).
+"""Post-handoff error bound for the near-duplicate CIFAR-10 pairs.
 
 Runs the unchanged test of paperA_handoff_bound.py (the a posteriori envelope after the two-atom handoff
 and the single-atom retention rule of App. "A bound after the two-atom handoff") on the runs of

@@ -1,4 +1,6 @@
-"""Figure fig:phase of paper_theory: where the two-atom conjunction blends, over (w, B).
+"""Draw the probability that the conjunction at two training atoms ends at their midpoint, over w and B.
+
+Figure fig:tie-mechanism(c) of paper_theory.
 
     PYTHONPATH=. python scripts/figures/make_phase_diagram_figure.py            # draw (computes once)
     PYTHONPATH=. python scripts/figures/make_phase_diagram_figure.py --compute  # recompute the cache

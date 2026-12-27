@@ -1,4 +1,6 @@
-"""Exact endpoint basin maps on the triangle of Section 6 (data for Figure fig:unrolled of paper_theory).
+"""Basin maps and endpoint probabilities of the exact flow on a triangle of training atoms.
+
+Data for Figure fig:unrolled of paper_theory.
 
     PYTHONPATH=. python scripts/theory/theory_basin_map.py [--workers 48] [--n-grid 500]
 

@@ -1,4 +1,6 @@
-"""Signed combinations of exact fields at a two-atom tie (paper_theory, Section sec:conjunction).
+"""Check which signed combinations of exact fields can blend two training atoms at a tie.
+
+See Section sec:conjunction of paper_theory.
 
     uv run --no-sync python -m scripts.theory.signed_combinations_check
 

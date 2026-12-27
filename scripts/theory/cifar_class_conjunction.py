@@ -1,4 +1,6 @@
-"""Where does the exact conjunction of two CIFAR-10 classes end? (Proposition prop:shared-tie, Theorem thm:hardconj-class)
+"""Where does the exact conjunction of two CIFAR-10 classes end?
+
+See Proposition prop:shared-tie and Theorem thm:hardconj-class.
 
 The training set is the N = 2000 images of seed 0 with their CIFAR-10 classes. For classes S1, S2 the field is
 

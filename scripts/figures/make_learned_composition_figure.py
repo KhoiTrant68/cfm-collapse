@@ -1,4 +1,6 @@
-"""Figure fig:learned-composition of paper_theory: which network reproduces the exact midpoint probability.
+"""Draw which learned guided label averages reproduce the exact probability of the midpoint.
+
+Figure fig:learned-composition of paper_theory.
 
     PYTHONPATH=. python scripts/figures/make_learned_composition_figure.py
 

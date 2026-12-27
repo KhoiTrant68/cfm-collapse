@@ -1,4 +1,6 @@
-"""Basin probability of the midpoint just above the threshold (Theorem thm:composition).
+"""Probability that guided label averaging ends at the midpoint, just above the threshold w_c.
+
+See Theorem thm:composition.
 
 Symmetric two-atom case: atoms {-1, +1}, averaged priors with log-odds +-2B, uniform unconditional
 prior, guidance w = (1 + delta) w_c with w_c = 1/sinh^2 B. Near s = 0 the profile function is

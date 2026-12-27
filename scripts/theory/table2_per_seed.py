@@ -1,4 +1,6 @@
-"""Per-seed counts behind Table 2 (tab:learned-main) and Table tab:learned-perseed.
+"""Per-seed counts of the sources that end at the target blend under the learned guided label averages.
+
+Table tab:learned-perseed prints the counts; Table 2 below is Table tab:learned-main.
 
 Reads the stored per-seed summaries and final states of the learned guided label averages and writes,
 for every learned cell of Table 2, the number of the 2048 shared sources (the first 2048 of the

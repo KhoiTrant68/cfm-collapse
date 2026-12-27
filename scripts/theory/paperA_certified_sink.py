@@ -1,6 +1,8 @@
-"""Certified sink test for Theorem 5.4(a) on the configurations of Table 7 (panel item S5).
+"""Certified balls around the sinks of the spectral check, by interval arithmetic, and a trapping test per source.
 
-All Table 7 configurations have every atom on the unit sphere around z = 0 (S = A), so the
+See Theorem thm:spectral(a); the configurations are those of Table tab:spectral.
+
+All these configurations have every atom on the unit sphere around z = 0 (S = A), so the
 blown-up profile equation is exact (no off-tie remainder):  dx/dtau = M(beta x) - x  for all t,
 equivalently d xi/d tilde-tau = M(xi) + kappa xi with kappa = eps^2/t^2 = 1/(t beta).
 

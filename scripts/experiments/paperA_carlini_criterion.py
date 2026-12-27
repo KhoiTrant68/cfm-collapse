@@ -1,4 +1,4 @@
-"""Carlini et al. (2023, Section 5.1) extraction criterion for the CIFAR-10 samples of App. F.1 (panel item 44).
+"""Extraction criterion of Carlini et al. (2023, Section 5.1) for the samples of the CIFAR-10 networks.
 
 Criterion.  For a generated image x^ and a training image x,
     l(x^, x; S) = ||x^ - x||_2 / (alpha * mean_{y in S} ||x^ - y||_2),

@@ -1,4 +1,4 @@
-"""List the mutual-nearest-neighbour pairs of the EXP-3 CIFAR-10 images and draw a random subset.
+"""List the pairs of mutual nearest neighbours among the 2000 CIFAR-10 training images and draw a random subset.
 
 For every pair (i, j) of mutual nearest neighbours this prints the candidate margin
 min_{k != i,j} |x^k - z|^2 / r^2, z = (x^i + x^j)/2, r = |x^i - x^j|/2, which Theorem spectral(c)

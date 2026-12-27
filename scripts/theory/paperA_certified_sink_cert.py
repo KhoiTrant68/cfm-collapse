@@ -1,4 +1,6 @@
-"""Certificate-only rerun of paperA_certified_sink.py with the three rigour fixes of the 2026-12-03 proof audit.
+"""Certified lower bounds on the probability of the sinks of the spectral check, in interval arithmetic.
+
+Recomputes the certificates of paperA_certified_sink.py with three fixes of rigour:
 
 (1) Box cover (d = 2): the box edges are one array e_0 = -rho < e_1 < ... < e_nb = rho (e_nb set to rho exactly), and
     box (a, b) is [e_a, e_{a+1}] x [e_b, e_{b+1}], so adjacent boxes share their edge exactly and the union of the boxes

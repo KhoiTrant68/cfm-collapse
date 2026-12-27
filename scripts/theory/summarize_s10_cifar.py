@@ -1,4 +1,4 @@
-"""S10: does the scaled field error separate the off-atom CIFAR-10 samples from the others?
+"""Does the scaled field error separate the off-atom CIFAR-10 samples from the others?
 
 Reads the per_sample_ckpt_<iter>.npz files written by scripts/mechanism/exp_c_cifar_transfer.py, in which
 e_learned[n, g] = (1-t)|Delta(Z_t)| = |m_hat - m*| along the learned path at grid point g, against

@@ -1,4 +1,4 @@
-"""Exact references E1-E4 for scripts/theory/learned_composition.py.
+"""Exact reference values for the two-atom networks of scripts/theory/learned_composition.py.
 
 Two atoms {-1, 1}, ell = h = 1, so the query offset u0 is B. In tau = -log(1-t) every exact
 field here is dx/dtau = F(s) - x with s = t x/(1-t)^2:

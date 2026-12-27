@@ -1,4 +1,6 @@
-"""Table 2 (tab:learned-main) at other radii and cutoffs: Table tab:radius-cutoff.
+"""The counts of table2_per_seed.py at other radii and cutoffs.
+
+Table tab:radius-cutoff prints them; Table 2 below is Table tab:learned-main.
 
 Table 2 counts the sources that end within delta = 0.05 of the target at the cutoff eps = 1e-5. The
 runs also store the occupancies at delta = 0.02 and 0.1 and at eps = 1e-3 and 1e-4. This script writes,

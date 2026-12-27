@@ -1,4 +1,4 @@
-"""Pictures of the exact flows of paper_theory: on the line, at the tie, in the plane and on CIFAR-10.
+"""Draw the exact flows: on the line, at the tie, in the plane and on CIFAR-10.
 
     PYTHONPATH=. python scripts/figures/make_exact_flow_figures.py [line tie plane cifar]
 

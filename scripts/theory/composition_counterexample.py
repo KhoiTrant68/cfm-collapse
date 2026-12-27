@@ -1,4 +1,6 @@
-"""Exact two-atom check of guided label averaging (Theorem thm:composition).
+"""Probability that guided label averaging on two training atoms ends at their midpoint, under the exact field.
+
+See Theorem thm:composition.
 
 Atoms {-1,+1} in R. Conditional priors with log-odds 2*B_k are averaged with
 weights lam_k; the unconditional prior has log-odds 2*B_u; guidance strength w.

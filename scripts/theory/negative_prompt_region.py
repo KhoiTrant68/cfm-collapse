@@ -1,4 +1,6 @@
-"""Where the unconditional-base negative-prompt recipe blends two examples (sec:conjunction, apx:negprompt).
+"""Negative scales at which the negative-prompt recipe with an unconditional base blends two training examples.
+
+See Section sec:conjunction and Appendix apx:negprompt.
 
 Recipe: v_unc + s (v_pos - v_unc) - s_neg (v_neg - v_unc). At the midpoint z of two atoms a, b with
 nn(z) = {a, b}, only the restricted log-odds B(p) of (eq:tie-logodds) enter, and the profile

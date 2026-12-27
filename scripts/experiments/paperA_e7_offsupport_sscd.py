@@ -1,4 +1,6 @@
-"""Panel item S20: SSCD copy-detection check of the CIFAR-10 off-support samples (Table 9).
+"""SSCD copy-detection check of the off-support samples of the CIFAR-10 networks.
+
+The samples are those of Table tab:cifar-offsupport.
 
 Inputs (read only):
   results/cifar_offatom_midpoints_20261125/exp3_cifar_heff_h{4,6}_s{0,1,2}_ckpt_60000.npz

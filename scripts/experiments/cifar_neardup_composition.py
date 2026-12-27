@@ -1,4 +1,4 @@
-"""Guided label averaging with the exact field at a near-duplicate CIFAR-10 pair (panel 2026-12-10, item S25).
+"""Guided label averaging with the exact field at near-duplicate CIFAR-10 pairs.
 
 The composition example of the paper (results/cifar_composition_replay) uses pairs of distinct images in the
 seed-0 draw of 2000 CIFAR-10 training images. No pair of that draw has SSCD cosine above 0.85: its most

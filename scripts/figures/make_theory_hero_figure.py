@@ -1,4 +1,6 @@
-"""Title-page figure of paper_theory (one column): where every source ends, on a triangle of training atoms.
+"""Draw the title-page figure: where every source ends, on a triangle of training atoms.
+
+Figure fig:unrolled of paper_theory, one column wide.
 
     PYTHONPATH=. python scripts/figures/make_theory_hero_figure.py
 

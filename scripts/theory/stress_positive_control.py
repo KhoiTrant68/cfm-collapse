@@ -1,4 +1,6 @@
-"""Positive control for the exact-field stress test (Section sec:intervention-tests).
+"""Positive control for the exact-field stress test.
+
+See Section sec:intervention-tests.
 
     uv run --no-sync python -m scripts.theory.stress_positive_control
     python -m scripts.theory.stress_positive_control --translation 0.25 0

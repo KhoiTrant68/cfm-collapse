@@ -1,4 +1,4 @@
-"""Guided label averaging with the exact field on CIFAR-10 pairs (Theorem thm:composition at d = 3072).
+"""Guided label averaging with the exact field on pairs of CIFAR-10 images (d = 3072).
 
 The instance is the EXP-3 CIFAR-10 problem (N = 2000, seed 0, bottom-half inpainting): atoms x^k
 are training images in R^3072 and labels y^k their visible top halves in R^1536. For a pair (i, j)

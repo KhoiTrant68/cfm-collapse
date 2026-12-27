@@ -1,4 +1,6 @@
-"""Learned guided label averaging on the two atoms of Theorem thm:composition.
+"""Learned guided label averaging on two training atoms on the line.
+
+See Theorem thm:composition.
 
 Trains flow-matching networks on D = {(-1,-ell), (1,ell)} with ell = 1 and Gaussian label
 noise h = 1, then integrates, from one shared set of Gaussian sources, the learned composite

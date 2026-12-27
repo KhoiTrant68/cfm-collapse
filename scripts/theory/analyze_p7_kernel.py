@@ -1,4 +1,4 @@
-"""Re-evaluate existing p7y checkpoints against the exact kernel reference.
+"""Linear-Gaussian problem: sample variance of the networks trained with label noise, against the exact reference.
 
 For every (h, seed) run this loads the final checkpoint, generates samples for a
 fixed set of training conditions, and compares the *measured* trace-covariance to

@@ -1,4 +1,6 @@
-"""Sanity check of Proposition S6 (post-handoff bound) on small synthetic datasets.
+"""Sanity check of the post-handoff error bound on small synthetic datasets.
+
+The bound is Proposition S6 in docs/proofs/paperA_open_items_2026-12-03.md.
 
 A pair a_i = (r,0,..), a_j = -a_i plus off-pair atoms at distance >= rho_min r from z = 0,
 scalar labels y_i = +l, y_j = -l, other labels random; label priors at y_i and y_j with

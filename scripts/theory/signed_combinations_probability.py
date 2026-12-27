@@ -1,4 +1,4 @@
-"""Midpoint probability over the three-prior family at a two-atom tie (data for Figure fig:signed).
+"""Midpoint probability of signed combinations of three exact fields at a tie of two training atoms.
 
     PYTHONPATH=. python scripts/theory/signed_combinations_probability.py [--workers 48]
 

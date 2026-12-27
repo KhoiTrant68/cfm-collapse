@@ -1,4 +1,6 @@
-"""Do copy filters flag typical blends of CIFAR-10 images? (appendix F.2, "Filters")
+"""Do copy filters flag typical blends of CIFAR-10 images?
+
+See Table tab:blend-filters.
 
 Groups of blends of the 2000 training images of seed 0:
   selected   midpoints of the eight selected pairs of appendix F.2;

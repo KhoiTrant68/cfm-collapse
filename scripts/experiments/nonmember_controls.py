@@ -1,4 +1,4 @@
-"""Non-member controls for the CIFAR-10 off-support instruments (panel 2026-12-10, items S22 and S23).
+"""Non-member controls for the CIFAR-10 copy tests: the same tests on the 10000 CIFAR-10 test images.
 
 Generated samples (as in App. F.1): the 768 samples per network at eps = 1e-4 of the second integration
 (results/cifar_offatom_midpoints_20261125), networks h in {4, 6}, seeds 0-2, each trained on its own draw of
@@ -19,8 +19,8 @@ with exactly the same instruments:
 Thresholds c: 0.5 and the 0.95 and 0.99 quantiles of the pooled held-out null of paperA_sscd_threshold.py
 (the largest cosine of a test image to a draw).
 
-S22 asks for the joint share of samples that are off-support AND not SSCD copies, with an interval, and for
-the ratio test on non-members. S23 asks for a non-member baseline of the pair-average statistic.
+Reported: the joint share of samples that are off-support AND not SSCD copies, with an interval; the ratio test
+on non-members; and a non-member baseline of the pair-average statistic.
 
 Intervals: Wilson 95%. Samples: pooled over the three seeds of a bandwidth. The samples of a network share 16
 sources at each of 48 conditions, so the Wilson interval treats clustered samples as independent; the
@@ -31,8 +31,8 @@ Calibration identity: the thresholds q0.95 and q0.99 are quantiles of the larges
 images to these same draws, so the test images' "copy" share (and with it "off_and_not_copy_of_all") at those
 thresholds is 0.05 and 0.01 by construction. They are kept as a consistency check, not as measurements; the
 ratio test, the pair-average statistic and the pixel targets on test images are not fixed by the calibration.
-"pair_average_nofloor" is the same comparison without the cosine floor (cos_mid > max(cos_a, cos_b)), the
-literal form of the reviewer's question 4. The joint statistic factors as "floor_among_off" (cos_mid > c) times
+"pair_average_nofloor" is the same comparison without the cosine floor (cos_mid > max(cos_a, cos_b)).
+The joint statistic factors as "floor_among_off" (cos_mid > c) times
 "nearer_given_floor_among_off" (cos_mid > max(cos_a, cos_b) among those above the floor); comparing the two
 factors between samples and test images says which factor the contrast comes from.
 

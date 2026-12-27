@@ -1,4 +1,6 @@
-"""Figure fig:kernel-tracking of paper_theory: do trained networks follow the label-noise reference?
+"""Draw the sample variance of networks trained with label noise against the exact reference.
+
+Figure fig:kernel-tracking of paper_theory.
 
     python -m scripts.figures.make_theory_kernel_tracking_figure
 

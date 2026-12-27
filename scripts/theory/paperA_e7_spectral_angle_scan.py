@@ -1,6 +1,8 @@
-"""S5 gap: scan the orientation theta of the triangle (vertex angles theta + 120k deg) under the
-Table 7 protocol (spectral_criterion_check.run, seed 11, 2048 sources) and look for the orientation that
-reproduces the archived tri2 rows (results/theory_spectral_20261020/summary.json): frac_bounded and nfev.
+"""Scan the orientation of the triangle for the one that reproduces the archived counts of the spectral check.
+
+The vertex angles are theta + 120k deg; the protocol is that of Table tab:spectral (spectral_criterion_check.run,
+seed 11, 2048 sources). The archived counts are frac_bounded and nfev of the tri2 rows of
+results/theory_spectral_20261020/summary.json.
 
     python -m scripts.theory.paperA_e7_spectral_angle_scan <ratio> <deg_lo> <deg_hi> <step> [workers]
 """

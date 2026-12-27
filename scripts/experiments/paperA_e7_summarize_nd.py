@@ -1,5 +1,7 @@
-"""Summarise the d = 8/32 learned-composition grid (Table tab:learned-composition-nd) from the archived runs
-(results/learned_composition_nd_20261125) and the reruns (results/paperA_e7_20261203/learned_composition_nd).
+"""Summarise the learned guided label averages in d = 8 and d = 32, from the archived runs and the reruns.
+
+See Table tab:learned-composition-nd. Archived runs: results/learned_composition_nd_20261125; reruns:
+results/paperA_e7_20261203/learned_composition_nd.
 
 Per (variant, d, r): seeds finished, midpoint occupancy at eps = 1e-5, delta = 0.05 (max over seeds, as the
 table; mean with a Student-t 95% interval over seeds, df = n_seeds - 1; pooled share with a Wilson 95% interval

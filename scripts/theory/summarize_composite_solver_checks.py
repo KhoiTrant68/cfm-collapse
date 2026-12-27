@@ -1,6 +1,6 @@
-"""Solver checks of the learned composite L3 in every learned-composition run.
+"""Solver checks of the learned guided label averages in every learned-composition run.
 
-For each results directory, variant and B this reports, over seeds and guidance strengths,
+For each results directory, variant and B this reports, for arm L3 over seeds and guidance strengths,
 (a) the largest fraction of sources whose class (delta = 0.1) differs between the ROS2 tolerances
 1e-5 and 1e-7 at the last gap, the largest change of the midpoint occupancy (delta = 0.05) between
 those tolerances, and (b) the largest change of the midpoint occupancy (delta = 0.05)

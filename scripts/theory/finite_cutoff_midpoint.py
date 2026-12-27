@@ -1,4 +1,6 @@
-"""Finite-cutoff mass near the midpoint under label averaging at w = 0 (sec:limitations, apx:finite-cutoff).
+"""Fraction of sources still near the midpoint at a positive cutoff, under label averaging without guidance (w = 0).
+
+See Section sec:limitations and Appendix apx:finite-cutoff.
 
 Setting of Theorem thm:composition with w = 0 and u0 = ell = 1: atoms {-1, +1} in R, the field is
 the average of the two exact conditional fields at the label queries +1 and -1, B = u0*ell/h^2.
