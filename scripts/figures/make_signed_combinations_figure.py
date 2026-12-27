@@ -1,4 +1,6 @@
-"""Figure fig:signed of paper_theory: which sampler recipes can blend two training examples.
+"""Draw which sampler recipes can blend two training examples.
+
+Figure fig:signed of paper_theory.
 
     PYTHONPATH=. python scripts/figures/make_signed_combinations_figure.py
 
@@ -63,8 +65,9 @@ if LAYOUT == "iclr":
     REF = {"thm:endpoint": "A.2", "thm:posmix": "5.1", "thm:twofields": "5.2", "thm:composition": "5.3",
            "prop:twoatom": "5.5"}
 elif LAYOUT == "icml":
-    REF = {"thm:endpoint": "A.2", "thm:posmix": "4.1", "thm:twofields": "4.2", "thm:composition": "4.3",
-           "prop:twoatom": "4.5"}
+    # The submission and its extended version share this copy and number thm:endpoint differently, so the row
+    # "Label noise", one positive prior, cites thm:posmix here.
+    REF = {"thm:posmix": "4.1", "thm:twofields": "4.2", "thm:composition": "4.3", "prop:twoatom": "4.5"}
 
 
 def check_refs() -> None:
@@ -89,7 +92,8 @@ def rows(basins: dict) -> list[dict]:
         return [(Bk, ck) for Bk, ck in zip(r["B"], r["c"])], r["midpoint_probability"]
     out = [
         dict(group="one field, or a positive mixture of any number", name="Label noise",
-             bars=[(2.0, 1.0)], p=None, cite=f"Thm {R('thm:endpoint')}"),
+             bars=[(2.0, 1.0)], p=None,
+             cite=f"Thm {R('thm:endpoint')}" if "thm:endpoint" in REF else f"Thm {R('thm:posmix')}(c)"),
         dict(name="Label averaging", bars=[(2.0, 0.5), (-2.0, 0.5)], p=None,
              cite=f"Thm {R('thm:posmix')}(d)"),
         dict(name=r"Guidance, $w\in[-1,0)$", bars=[(2.0, 0.5), (0.0, 0.5)], p=None,

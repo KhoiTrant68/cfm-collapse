@@ -878,11 +878,13 @@ check("solver: triangle eps change", 0.055, round(max(r["eps_max"] for r in _SC 
 _xs0 = json.loads(pathlib.Path("results/learned_composition_2d_20261021/cfm_x_s_seed0/summary.json").read_text())
 _a5 = [a for a in _xs0["arms"] if a["arm"] == "L3" and a["r"] == 5.0][0]
 _by5 = {round(e["eps"], 12): e for e in _a5["by_eps"]}
-check("solver: triangle seed rising 1e-3", 0.680, round(_by5[1e-3]["occ_0.05"], 3), 1e-9)
-check("solver: triangle seed rising 1e-5", 0.735, round(_by5[1e-5]["occ_0.05"], 3), 1e-9)
+for _e, _k in ((1e-2, 1393), (1e-3, 1393), (1e-4, 1506), (1e-5, 1506)):  # the exact count is 1394
+    check(f"solver: triangle seed 0 at 5w_c, eps={_e:g}: sources at the centre", _k, 2048 * _by5[_e]["occ_0.05"], 1e-6)
+check("solver: triangle seed 1e-3", 0.680, round(_by5[1e-3]["occ_0.05"], 3), 1e-9)
+check("solver: triangle seed 1e-5", 0.735, round(_by5[1e-5]["occ_0.05"], 3), 1e-9)
 for s in (r"at most $1.32\%$ of the sources", r"$0.98\%$ on the triangle", r"$0.005$ and $0.009$",
           r"up to $53\%$", r"below $0.011$", r"at most $0.020$", r"(up to $0.049$)", r"at most $0.055$",
-          r"($0.680$ to $0.735$)"):
+          r"(from $0.680$ to $0.735$, all of it before $\eps=10^{-4}$)"):
     in_tex(s)
 
 print("\nAppendix app:measured-transfer: EXP-B and EXP-C (from the generated SUMMARY.md files)")
@@ -1805,7 +1807,7 @@ for _s in (r"data predictors end within $0.029$ of the exact",
            r"which reproduces every learned entry of",
            r"stays within $59$",
            r"on the triangle within $35$ ($0.018$)",
-           r"($112$ above, and still rising as $\eps$ decreases;",
+           r"($112$ above, one below at $\eps=10^{-3}$;",
            r"At $B=3$ seeds $1$ to $4$ stay within $72$ ($0.036$)",
            r"and seed~$0$ leaves it empty up to $5w_c$"):
     in_tex(_s)
@@ -2275,6 +2277,11 @@ for _w, _v, _e in (("2w_c", 0.23, 0.07), ("5w_c", 0.24, 0.22)):
 _nd8 = [r for r in json.loads(pathlib.Path("results/paperA_e7_20261203/learned_composition_nd_summary.json")
                               .read_text())["rows"]]
 check("d=8, 32 grid: finished runs", 10, sum(len(s) for s in {(r["variant"], r["dim"]): r["seeds"] for r in _nd8}.values()), 0)
+_far = [_f.parent.name for _f in sorted(pathlib.Path("results/learned_composition_nd_20261125").glob("*/summary.json"))
+        if max(_e["max_norm"] for _a in json.loads(_f.read_text(encoding="utf-8"))["arms"] for _e in _a["by_eps"] if _e["eps"] == 1e-5) > 100]
+check("d=8, 32 grid: runs with trajectories far outside the unit ball at eps=1e-5", 5, len(_far), 0)
+check("d=8, 32 grid: of them, velocity runs in d=8 and data-predicting runs in d=8 and d=32", 1.0,
+      float([sum(_n.startswith(_p) for _n in _far) for _p in ("d8_cfm_v", "d8_cfm_x_a", "d32_cfm_x_a")] == [3, 1, 1]), 0)
 check("d=8, 32 grid: largest occupancy from 2w_c", 0.002, round(max(r["occ_max"] for r in _nd8 if r["r"] >= 2), 3), 1e-9)
 check("d=8, 32 grid: least exact fraction from 2w_c", 0.400, round(min(r["exact"] for r in _nd8 if r["r"] >= 2), 3), 1e-9)
 check("d=8, 32 grid: largest exact fraction", 0.997, round(max(r["exact"] for r in _nd8), 3), 1e-9)
@@ -2565,6 +2572,28 @@ for _s in (r"It holds for $494{,}279$ of the $1{,}799{,}514$ pairs from differen
            r"with $s_{\mathrm{neg}}=s$ at $B(p_{\mathrm{pos}}),B(p_{\mathrm{neg}})=3,2$ for $s\in(1.07,5.70)$",
            *((r"of the failures of a second integration at the same step, $0.715$ ($h=4$) and $0.752$",) if CONF else ())):
     in_tex(_s)
+print("\nFigure fig:network-samples: copies by at least one of the two tests, per network of the second integration")
+_nets = {}
+with np.load("results/paperA_e7_20261203/offsupport_sscd/per_sample.npz") as _s:
+    for _h, _seed in ((4, 0), (4, 1), (4, 2), (6, 0), (6, 1), (6, 2)):
+        _off, _cos = _s[f"h{_h}_s{_seed}_off"], _s[f"h{_h}_s{_seed}_nn_sim"]
+        _nets[_h, _seed] = np.stack([~_off & (_cos > 0.5), _off & (_cos > 0.5), _off & (_cos <= 0.5), ~_off & (_cos <= 0.5)])
+_union = {_k: int(_v[:2].sum() + _v[3].sum()) for _k, _v in _nets.items()}
+check("network samples: size of each network's set", 768, len(_nets[4, 0][0]), 0)
+for _what, _k, _v in zip(("both tests", "SSCD only", "neither test", "ratio only"), (649, 91, 28, 0), _nets[4, 0]):
+    check(f"network samples: copies by {_what} (h=4, seed 0)", _k, int(_v.sum()), 0)
+check("network samples: copies by at least one test (h=4, seed 0)", 740, _union[4, 0], 0)
+_rest = sorted(_v / 768 for _k, _v in _union.items() if _k != (4, 0))
+for _what, _want, _got in (("its share", 0.964, 740 / 768), ("smallest of the other five", 0.917, _rest[0]),
+                           ("largest of the other five", 0.953, _rest[-1])):
+    check(f"network samples: {_what}", _want, round(_got, 3), 1e-9)
+with np.load("results/cifar_offatom_midpoints_20261125/exp3_cifar_heff_h4_s0_ckpt_60000.npz") as _s:
+    for _what, _k, _v in zip(("both", "SSCD only", "neither"), (48, 32, 17), _nets[4, 0]):
+        check(f"network samples: conditions with a sample in panel {_what!r}", _k, len(set(_s["rows"][_v].tolist())), 0)
+for _s in (r"$740$ of its $768$ samples ($0.964$)", r"against $0.917$ to $0.953$ for the other five",
+           r"($6$ of $48$, $4$ of $32$ and $4$ of $17$)"):
+    in_tex(_s)
+
 print("\nWording items of the 2026-12-25 review")
 for _h, _n, _pc in (("4", 1678, 84), ("5", 990, 50), ("6", 349, 17)):  # labels whose own record comes back with probability >= 1/2
     _a = _ex["h"][_h]["all_N"]
@@ -2606,6 +2635,10 @@ for _w, _n, _pc in (("0", 1080, 100), ("1", 1011, 94), ("2", 994, 92), ("6.5", 9
     check(f"two classes, w={_w}: same endpoint at relative tolerance 1e-10", 1080, _c["same_endpoint_at_rtol_1e-10"], 0)
     check(f"two classes, w={_w}: a and b among the nearest images of every other endpoint", _c["elsewhere"],
           _c["elsewhere_both_images_among_the_nearest"], 0)
+_c0 = json.loads(pathlib.Path("results/cifar_class_conjunction_20261226/endpoints_w0.json").read_text(encoding="utf-8"))["table"]
+for _p in ([0, 1], [8, 9]):  # the endpoints that fig:composition(c) draws: the first source of the first and of the last pair of classes
+    _row = min((r for r in _c0 if r[1:3] == _p), key=lambda r: r[0])
+    check(f"two classes {_p}, w=0: the drawn source ends at a midpoint with no other image as near", 1.0, float(_row[5] == 1 and _row[-1] > 0), 0)
 check("two classes: least number of midpoints for one pair of classes", 19, min(c["midpoints_per_class_pair"][0] for c in _cw.values()), 0)
 check("two classes: images in the other endpoints", 1.0,
       float({m for c in _cw.values() for m in c["elsewhere_number_of_images"]} == {"3", "4", "5", "6"}), 0)

@@ -1,4 +1,4 @@
-"""Per-record exposure of the exact label-noise field on the CIFAR-10 inpainting problem (App. A.1).
+"""Per-record exposure of the exact label-noise field on the CIFAR-10 inpainting problem (numbers of the Impact Statement).
 
     CUDA_VISIBLE_DEVICES="" PYTHONPATH=. python scripts/theory/paperA_exposure_per_record.py
 

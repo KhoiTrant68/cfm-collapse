@@ -1,4 +1,6 @@
-"""Figure fig:composition of paper_theory: the bifurcation behind Theorem thm:composition, and its size.
+"""Draw the conjunction at two training atoms: equilibria and midpoint probability against w/w_c, and CIFAR-10 blends.
+
+Figure fig:composition of paper_theory.
 
     PYTHONPATH=. python scripts/figures/make_composition_figure.py
 
@@ -21,11 +23,15 @@
     for B = 1, 2, 3. The dashed line y = x is the law; the dotted lines are P_0 = 1. Below the
     threshold P_0 = 0 (Theorem thm:composition(b)).
 (c) ICML layout only (fig_composition_cifar.pdf, drawn at the 6.75 in ICML text width and printed
-    unscaled): four of the eight CIFAR-10 pairs of Appendix app:cifar-composition, the pairs with the
-    lowest, the two middle (ranks 4 and 5) and the highest midpoint fraction at 10 w_c, each with its
-    pixelwise midpoint (framed) and the fractions at 2 w_c and 10 w_c, read from
-    results/cifar_composition_replay/ (summary.json, selected_images.npz; the source of Figure
-    fig:cifar-composition).
+    unscaled): CIFAR-10 blends of Appendix app:cifar-composition, each with its two training images and
+    the pixelwise midpoint (framed). Top: two of the eight pairs under label noise, the one with the
+    lowest midpoint fraction at 10 w_c and the one of Figure fig:flow-cifar, with the fractions at 2 w_c
+    and 10 w_c from results/cifar_composition_replay/ (summary.json, selected_images.npz; the source of
+    Figure fig:cifar-composition). Bottom: class labels without label noise, the endpoint at w = 0 of
+    the first source of the first and of the last pair of classes in
+    results/cifar_class_conjunction_20261226/endpoints_w0.json. No other image is as near to these two midpoints,
+    so Proposition prop:shared-tie gives them positive probability at every w >= 0. Their images are in
+    results/cifar_figure_images_20261226/ (make_network_samples_figure.py --write-images).
 Colours of (a) as in Figures fig:overview and fig:tie-mechanism: the basins of the atoms +1 (blue) and
 -1 (green) and of the midpoint (vermillion).
 
@@ -48,6 +54,9 @@ SCALING = Path("results/composition_threshold_scaling_20261107/summary.json")
 OUT = Path("paper_theory/figures/fig_composition.pdf")
 OUT_CIFAR = Path("paper_theory/figures/fig_composition_cifar.pdf")
 CIFAR = Path("results/cifar_composition_replay")
+CLASSES = Path("results/cifar_class_conjunction_20261226/endpoints_w0.json")
+CLASS_IMAGES = Path("results/cifar_figure_images_20261226/training_images.npz")
+CIFAR_CLASSES = ("airplane", "automobile", "bird", "cat", "deer", "dog", "frog", "horse", "ship", "truck")
 ICML_W = 6.75
 WIDTH = 0.98 * FULL_W
 GREY = "#555555"
@@ -74,31 +83,40 @@ def load_rows():
 
 
 def cifar_panel(fig, W, H, x0, ytop) -> None:
-    """(c): four CIFAR-10 pairs, two by two: a_i | midpoint z | a_j, under them the fractions at 2 w_c, 10 w_c."""
+    """(c): CIFAR-10 blends, two by two: a_i | midpoint z | a_j. Top: two pairs under label noise with the
+    fractions at 2 w_c and 10 w_c. Bottom: two pairs of classes without label noise, at w = 0."""
     curves = json.loads((CIFAR / "summary.json").read_text(encoding="utf-8"))["selected"]
     order = sorted(curves, key=lambda p: curves[p]["10.0"])
-    shown = [order[0], order[3], order[4], order[-1]]      # lowest, the two middle, highest at 10 w_c
     side, gap, col, row_h = 0.40, 0.025, 1.36, 0.625
+    cells = []
     with np.load(CIFAR / "selected_images.npz") as archive:
-        for n, pair in enumerate(shown):
-            x1, y1 = x0 + (n % 2) * col, ytop - side - (n // 2) * row_h
-            first, second = [archive[i].astype(float) / 255 for i in pair.split("/")]
-            for k, im in enumerate((first, (first + second) / 2, second)):
-                ax = fig.add_axes(((x1 + k * (side + gap)) / W, y1 / H, side / W, side / H))
-                ax.imshow(im, interpolation="none")      # native 32 x 32 pixels, no resampling
-                ax.set_xticks([]); ax.set_yticks([])
-                for spine in ax.spines.values():
-                    spine.set_visible(k == 1)
-                    spine.set_color(COLORS["generated"])
-                    spine.set_linewidth(1.2)
-                if n < 2:
-                    fig.text((x1 + k * (side + gap) + side / 2) / W, (ytop + 0.025) / H,
-                             (r"$a_i$", r"$z$", r"$a_j$")[k], fontsize=7.5, ha="center", va="bottom")
+        for pair in (order[0], order[3]):          # the lowest at 10 w_c, and the pair of fig_flow_cifar.pdf
             c = curves[pair]
-            fig.text((x1 + 1.5 * side + gap) / W, (y1 - 0.035) / H,
-                     rf"{100 * c['2.0']:.0f}% at $2w_c$, {100 * c['10.0']:.0f}% at $10w_c$",
-                     fontsize=7, ha="center", va="top")
+            cells.append(([archive[i].astype(float) / 255 for i in pair.split("/")],
+                          rf"{100 * c['2.0']:.0f}% at $2w_c$, {100 * c['10.0']:.0f}% at $10w_c$"))
             print(f"(c) {pair}: 2w_c {c['2.0']:.4f}, 10w_c {c['10.0']:.4f}")
+    table = json.loads(CLASSES.read_text(encoding="utf-8"))["table"]
+    with np.load(CLASS_IMAGES) as archive:
+        for k1, k2 in ((0, 1), (8, 9)):                    # the first and the last pair of classes
+            source = min((r for r in table if r[1:3] == [k1, k2]), key=lambda r: r[0])
+            assert source[5] == 1 and source[10] > 0           # it ends at the midpoint, and no other image is as near
+            cells.append(([archive[str(i)].astype(float) / 255 for i in source[3:5]],
+                          f"{CIFAR_CLASSES[k1]}, {CIFAR_CLASSES[k2]}"))
+            print("(c) classes", CIFAR_CLASSES[k1], CIFAR_CLASSES[k2], "source", source[0], "images", source[3:5])
+    for n, ((first, second), text) in enumerate(cells):
+        x1, y1 = x0 + (n % 2) * col, ytop - side - (n // 2) * row_h
+        for k, im in enumerate((first, (first + second) / 2, second)):
+            ax = fig.add_axes(((x1 + k * (side + gap)) / W, y1 / H, side / W, side / H))
+            ax.imshow(im, interpolation="none")      # native 32 x 32 pixels, no resampling
+            ax.set_xticks([]); ax.set_yticks([])
+            for spine in ax.spines.values():
+                spine.set_visible(k == 1)
+                spine.set_color(COLORS["generated"])
+                spine.set_linewidth(1.2)
+            if n < 2:
+                fig.text((x1 + k * (side + gap) + side / 2) / W, (ytop + 0.025) / H,
+                         (r"$a_i$", r"$z$", r"$a_j$")[k], fontsize=7.5, ha="center", va="bottom")
+        fig.text((x1 + 1.5 * side + gap) / W, (y1 - 0.035) / H, text, fontsize=7, ha="center", va="top")
 
 
 def draw(out: Path, cifar: bool) -> None:
@@ -219,7 +237,7 @@ def draw(out: Path, cifar: bool) -> None:
     if cifar:
         axc = inch(4.10, y0, 2.6, hh)
         axc.set_axis_off()
-        panel_title(axc, "c", "CIFAR-10: sources that end at the midpoint $z$")
+        panel_title(axc, "c", "CIFAR-10: endpoints at a midpoint $z$")
         cifar_panel(fig, W, H, 4.12, y0 + hh - 0.15)
 
     assert_inside_canvas(fig)
