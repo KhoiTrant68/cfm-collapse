@@ -24,6 +24,20 @@ PYTHONPATH=. python -m scripts.mechanism.paperB_swap                     # or as
 Scripts import each other as `scripts.<folder>.<name>` and the shared code as `src.<...>`. Figure
 scripts import `figstyle` as a sibling, so run them as files.
 
+## The first experiments, EXP-1 to EXP-3
+
+```bash
+uv run python -m src.train --config configs/exp1_linear_gaussian.yaml \
+    --set run_name=exp1_cond_seed0 seed=0 model.conditional=true
+uv run python scripts/experiments/analyze_exp1.py --cond "results/exp1/exp1_cond_seed*" \
+    --uncond "results/exp1/exp1_uncond_seed*" --out results/exp1/_analysis
+```
+
+- **EXP-1** (linear-Gaussian, CPU): `scripts/infra/run_exp1.sh` runs all seeds, `scripts/experiments/run_sweeps.py` the sweeps.
+- **EXP-2** (Gaussian mixture) and **EXP-3** (MNIST and CIFAR-10 inpainting): `src/train_exp2.py` and `src/train_exp3.py`, with configurations in `configs/`.
+- **Long runs:** `--max-hours H` and `--resume CKPT`; `scripts/infra/kaggle_run.py` chains sessions.
+- Findings per experiment: [`results/RESULTS.md`](../results/RESULTS.md).
+
 ## Paper figures and their scripts
 
 Each figure the papers include is written by exactly one script (`bash scripts/figures/build_all.sh`

@@ -1,5 +1,5 @@
-/* The project page: the picture at the top, the training slider, the exact-flow explorer, the photo pairs and the
- * charts of the held-out test. The flow itself is solved in flow.js; every other number comes from data.js. */
+/* The project page: the photos during training, the exact-flow explorer, the photo pairs and the charts of the
+ * held-out test. The flow itself is solved in flow.js; every other number comes from data.js. */
 (function () {
   "use strict";
   const $ = (q, el) => (el || document).querySelector(q);
@@ -49,46 +49,6 @@
     ctx.fill();
   }
 
-  // ------------------------------------------------------------------------------------------ the picture at the top
-  (function art() {
-    const canvas = $("#art"), ctx = canvas.getContext("2d"), L = 2.6, last = TIMES.length;
-    const f = E.field("conjunction", 2.32), runs = starts(700).filter(([x, y]) => Math.hypot(x, y) < L).map(([x, y]) => run(f, x, y));
-    let size = 0, drawn = 0;
-    const X = (x) => ((x + L) / (2 * L)) * size, Y = (y) => ((L - y) / (2 * L)) * size;
-    function grow(to) {
-      ctx.lineWidth = 0.0021 * size;
-      ctx.globalAlpha = 0.6;
-      runs.forEach((r) => {
-        ctx.strokeStyle = HEX[r.end];
-        ctx.beginPath();
-        for (let k = drawn; k <= to; k++) { const p = spot(r, k); ctx[k > drawn ? "lineTo" : "moveTo"](X(p[0]), Y(p[1])); }
-        ctx.stroke();
-      });
-      ctx.globalAlpha = 1;
-      drawn = to;
-      if (to === last) E.ENDS.forEach((z, k) => marker(ctx, X(z[0]), Y(z[1]), 0.017 * size, k > 2));
-    }
-    function fit() {
-      const want = Math.round(canvas.clientWidth * devicePixelRatio), to = drawn;
-      if (!want || want === size) return;
-      size = canvas.width = canvas.height = want;
-      drawn = 0;
-      if (to) grow(to);
-    }
-    new ResizeObserver(fit).observe(canvas);
-    fit();
-    if (calm) grow(last);
-    else {
-      let t0 = 0;
-      requestAnimationFrame(function frame(now) {
-        t0 = t0 || now;
-        const to = Math.min(last, Math.floor((now - t0) / 60));
-        if (to > drawn) grow(to);
-        if (drawn < last) requestAnimationFrame(frame);
-      });
-    }
-  })();
-
   // ------------------------------------------------------------------------------------- photos cut from one picture
   function tile(parent, picture, cols, rows, c, r, cls) {
     const el = add(parent, "div", "tile " + (cls || ""));
@@ -99,7 +59,7 @@
   }
 
   (function training() {
-    const box = $("#photos"), slider = $("#train"), button = $("#train-play"), steps = DATA.training, rows = 3;
+    const box = $("#photos"), slider = $("#train"), button = $("#train-play"), steps = DATA.training, last = steps.length - 1, rows = 3;
     add(box, "div", "head", "given");
     add(box, "div", "head six", "six completions");
     add(box, "div", "head", "training photo");
@@ -108,29 +68,30 @@
       for (let c = 0; c < 8; c++) tiles.push([tile(box, "training.png", 8, rows * steps.length, c, r, c === 7 ? "train" : ""), r]);
     }
     function show() {
-      const k = +slider.value, now = steps[k];
+      const k = +slider.value, now = steps[k].toLocaleString("en-US");
       tiles.forEach(([el, r]) => { el.style.backgroundPositionY = (100 * (k * rows + r)) / (rows * steps.length - 1) + "%"; });
-      $("#train-iter").textContent = now.iter.toLocaleString("en-US");
-      $("#train-spread").textContent = now.spread >= 100 ? now.spread.toFixed(0) : now.spread.toFixed(2);
-      slider.setAttribute("aria-valuetext", now.iter + " iterations");
+      $("#train-iter").textContent = now;
+      slider.setAttribute("aria-valuetext", now);
     }
+    // Step through training over and over, resting at its end.
     let timer = 0;
-    const stop = () => { clearInterval(timer); timer = 0; button.textContent = "Play training"; };
-    function start() {
-      stop();
-      slider.value = 0;
-      show();
-      button.textContent = "Stop";
-      timer = setInterval(() => {
-        slider.value = +slider.value + 1;
+    function set(playing) {
+      clearInterval(timer);
+      let rest = 0;
+      timer = playing && setInterval(() => {
+        const k = +slider.value;
+        if (k === last && ++rest < 4) return;
+        rest = 0;
+        slider.value = k === last ? 0 : k + 1;
         show();
-        if (+slider.value === steps.length - 1) stop();
       }, 900);
+      button.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="' + (playing ? "M4 3h3v10H4zM9 3h3v10H9z" : "M5 3v10l8-5z") + '"/></svg>';
+      button.setAttribute("aria-label", playing ? "Pause" : "Play");
     }
-    slider.addEventListener("input", () => { stop(); show(); });
-    button.addEventListener("click", () => (timer ? stop() : start()));
+    slider.addEventListener("input", () => { set(false); show(); });
+    button.addEventListener("click", () => set(!timer));
     show();
-    whenSeen(box, start);
+    set(!calm);
   })();
 
   (function pairs() {
@@ -232,7 +193,7 @@
       $("#w-out").textContent = w.toFixed(2);
       $("#strength").classList.toggle("off", kind === "one");
       slider.disabled = kind === "one";
-      $(".marks").style.visibility = kind === "conjunction" ? "visible" : "hidden";
+      $("#mark").style.visibility = kind === "conjunction" ? "visible" : "hidden";
       stop();
       const rough = await grid(id, 152, await grid(id, 76)), good = await grid(id, 304, rough);
       follow();
@@ -265,9 +226,6 @@
       ctx.strokeStyle = dim < 0.6 ? getComputedStyle(document.body).color : "#1a1a1a";
       ctx.lineWidth = 0.0022 * size;
       ctx.globalAlpha = 0.5;
-      ctx.setLineDash([0.012 * size, 0.009 * size]);
-      [1, 2].forEach((r) => { ctx.beginPath(); ctx.arc(X(0), Y(0), (r * size) / (2 * L), 0, 2 * Math.PI); ctx.stroke(); });
-      ctx.setLineDash([]);
       ctx.beginPath();
       E.ATOMS.forEach((a, k) => ctx[k ? "lineTo" : "moveTo"](X(a[0]), Y(a[1])));
       ctx.closePath();
@@ -306,7 +264,7 @@
     /** Solve again from the chosen start, say where it ends, and draw. */
     function follow() {
       if (start) start = run(field, start.path[0], start.path[1]);
-      says.textContent = !start ? "Point at the map to follow one starting point."
+      says.textContent = !start ? "Point at the map to follow one start."
         : start.end < 3 ? "This start ends on a training point."
         : start.end === 3 ? "This start ends on a blend: the average of all three training points."
         : "This start ends on a blend: halfway between two training points.";
@@ -321,7 +279,7 @@
       moveTo(((ev.clientX - r.left) / r.width) * 2 * L - L, L - ((ev.clientY - r.top) / r.height) * 2 * L);
     }
 
-    function stop() { film = null; playButton.textContent = "Play the flow"; }
+    function stop() { film = null; playButton.textContent = "Play"; }
     function play() {
       if (film) { stop(); draw(); return; }
       start = null;
@@ -352,9 +310,7 @@
       draw();
     }
     // A slider's thumb, 16 px wide, stops half its width short of either end.
-    [["#mark-centre", E.W_CENTRE], ["#mark-edge", E.W_EDGE]].forEach(([q, w]) => {
-      $(q).style.left = "calc(8px + " + w / slider.max + " * (100% - 16px))";
-    });
+    $("#mark").style.marginLeft = "calc(8px + " + E.W_CENTRE / slider.max + " * (100% - 16px))";
     $("#kinds").addEventListener("change", update);
     slider.addEventListener("input", update);
     playButton.addEventListener("click", play);
@@ -387,7 +343,7 @@
       + signed(m.diff[k]) + " [" + signed(m.lo[k]) + ", " + signed(m.hi[k]) + "]";
     const key = (line, dot, text) => '<span><svg viewBox="0 0 34 12"><path class="' + line + '" d="M0 6H34"/><circle class="' + dot
       + '" cx="17" cy="6" r="4"/></svg>' + text + "</span>";
-    add(box, "div", "legend chart").innerHTML = key("seen", "a", "seen: its training images") + key("unseen", "b", "unseen: as many other images");
+    add(box, "div", "legend chart").innerHTML = key("seen", "a", "seen images") + key("unseen", "b", "unseen images");
 
     const charts = DATA.test.map((m, nr) => {
       const div = add(box, "div", "chart"), s = m.s, gap = Math.max(...m.diff.map(Math.abs));

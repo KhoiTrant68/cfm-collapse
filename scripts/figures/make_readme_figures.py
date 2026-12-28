@@ -20,7 +20,6 @@ data     website/data.js: the numbers behind the page's chart, its slider and it
 from __future__ import annotations
 
 import argparse
-import csv
 import io
 import json
 import sys
@@ -305,14 +304,11 @@ def data() -> None:
     models = [{"title": title, "s": raw[key]["s"],
                **{a: [round(v, 4) for v in raw[key]["land"][a]] for a in ("seen", "unseen", "diff", "lo", "hi")}}
               for key, title in MODELS]
-    with open(TRAIN / "raw" / "metrics.csv", encoding="utf-8") as fh:
-        spread = {int(float(r["iter"])): float(r["trace_cov_mean"]) for r in csv.DictReader(fh)}
-    obj = {"test": models, "training": [{"iter": i, "spread": round(spread[i], 3)} for i in ITERS],
-           "blends": [round(p, 4) for p in blend_shares()[1]]}
+    obj = {"test": models, "training": ITERS, "blends": [round(p, 4) for p in blend_shares()[1]]}
     text = ("// Written by scripts/figures/make_readme_figures.py from results/ and paper_mechanism/figures/.\n"
             "window.PAGE_DATA = " + json.dumps(obj, separators=(",", ":")) + ";\n")
     (SITE.parent / "data.js").write_text(text, encoding="utf-8", newline="\n")
-    print(f"  data.js: {len(text) / 1e3:.1f} kB, blends {obj['blends']}, training {obj['training']}")
+    print(f"  data.js: {len(text) / 1e3:.1f} kB, blends {obj['blends']}")
 
 
 def main() -> None:

@@ -3,11 +3,22 @@
 Which sampling tricks move the exact flow of conditional flow matching off its training set? If every condition
 leaves every training example some probability, label noise, positive averages, guidance and any other fixed pair of
 fields do not: almost every starting point ends on a training example. Three or more fields, some of them subtracted,
-can end on a blend of training examples. For two prompts at once, the guidance strength at which this starts is given
-in closed form.
+can end on a blend of training examples. The exact flow can be tried on the
+[project page](https://khoitrant68.github.io/cfm-collapse/#demo).
 
-A summary with figures is in the [main README](../README.md#a-where-the-exact-flow-ends). The exact flow can be tried
-on the [project page](https://khoitrant68.github.io/cfm-collapse/#demo).
+| Trick | Fields | Where the exact flow ends |
+|:--|:-:|:--|
+| Label noise | 1 | on a training image |
+| Average over labels, positive weights | any number | on a training image |
+| Guidance, negative prompt, any fixed pair | 2 | on a training image |
+| Several prompts at once (conjunction) | 3 or more, one subtracted | on a training image or, above a threshold, **on a blend** |
+| The same with plain class labels | 3 or more, one subtracted | **on a blend** at any strength |
+
+In the first four rows, every condition leaves every training image some probability. The threshold is exact: take two
+prompts that tell two training images apart by log-odds $\pm 2B$, and no third image as near to the midpoint of the two.
+The flow for both prompts ends on that midpoint with positive probability exactly when the guidance strength is
+$w > 1/\sinh^2 B$. With plain class labels there is no threshold: in our runs on 2,000 CIFAR-10 images, at four
+strengths, at least 92% of 1,080 starting points ended halfway between one image of each class.
 
 | File | Content |
 |:--|:--|

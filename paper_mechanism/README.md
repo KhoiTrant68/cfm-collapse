@@ -6,8 +6,19 @@ with the exact field of the network's training images and once with that of as m
 difference is specific to the training set. On CIFAR-10 it is large for models trained on 500 or 2,000 images, and a
 few percentage points at most for the public model trained on 50,000.
 
-A summary with figures is in the [main README](../README.md#b-what-a-real-network-owes-to-its-training-images). The
-curves can be read off on the [project page](https://khoitrant68.github.io/cfm-collapse/#networks).
+| Trained on | New samples | Seen images: half end there from | Unseen images: half end there from |
+|:--|:-:|:-:|:-:|
+| 500 images | 4% | every level | 0.15 |
+| 500 images, second run | 4% | every level | 0.14 |
+| 1,000 images, stopped early | 100% | 1.33 | 0.39 |
+| 2,000 images | 47% | every level | 0.23 |
+| 2,000 images, second run | 47% | every level | 0.22 |
+| 50,000 images, same recipe | 100% | 0.53 | 0.54 |
+| 50,000 images, public model | 100% | 0.56 | 0.56 |
+
+"New" means not a near-exact copy: not three times closer to one training image than to the next. The last two columns
+give the noise level from which at least half of the samples end on a reference image; we tried levels from 5 down to
+0.02. The curves can be read off on the [project page](https://khoitrant68.github.io/cfm-collapse/#networks).
 
 | File | Content |
 |:--|:--|
