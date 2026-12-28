@@ -1,120 +1,105 @@
 <div align="center">
 
-# Conditional Flows Copy Their Training Set<br>When Do They Stop, and What Stops Them?
+# Conditional flows copy their training set
 
-**An exact conditional flow returns its training images almost surely. A real network avoids this only through its errors, and it decides late.**
+### When do they stop, and what stops them?
 
-**Khoi Tran** &middot; **Khang Tran** &middot; Research project, 2026
+**Khoi Tran** &middot; **Khang Tran**
+
+[**Project page**](https://khoitrant68.github.io/cfm-collapse/) &nbsp;&middot;&nbsp; [**Try the exact flow**](https://khoitrant68.github.io/cfm-collapse/#demo) &nbsp;&middot;&nbsp; [**Reproduce**](#reproduce) &nbsp;&middot;&nbsp; [**Cite**](#citation)
 
 [![Python](https://img.shields.io/badge/Python-3.10--3.12-3776AB.svg)](https://www.python.org)
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.2+-EE4C2C.svg)](https://pytorch.org)
 [![License](https://img.shields.io/badge/License-Apache_2.0-555555.svg)](LICENSE)
 
-<img src="docs/figures/anim_cifar_training.gif" width="80%" alt="Six completions of one masked CIFAR-10 image during training. They start different and end identical to one training image."/>
+<img src="docs/figures/anim_exact_flow.gif" width="100%" alt="The same random starting points under three exact flows. With one field and with guidance they all end on one of three training points. With four combined fields, 54% end on blends between the training points."/>
 
 </div>
 
-**Figure 1.** Six completions of the same masked CIFAR-10 image, at growing training iterations. They start different and end identical to one training image (last column). The variance falls from 179.1 to 0.431.
+The same starting points under three exact flows. One field and guidance take them all to a training point (triangles). Four combined fields take 54% of them to a blend (orange).
 
-## Overview
+## In short
 
-- **Problem.** Diffusion and flow models can reproduce a training image. This matters for private or protected images.
-- **Goal.** Say where a sampler ends on a finite training set, and what a trained network changes.
-- **Why it is hard.** The exact answer holds only for the optimal field. A small loss does not tell how large the error is along the sampler's path.
-- **Idea.** Paper A applies the usual tricks (label noise, guidance, composition) to the exact field. Paper B swaps the network and the exact field at one noise level, to see when the sampler picks its image and when it reaches it.
-- **Result.** With strictly positive priors on the same finite training set, any fixed affine combination of two exact fields ends on a training image for almost every source. A three-field conjunction can give a blend positive probability. In EDM models on CIFAR-10, the image is chosen early (at least **88%** of samples, by noise level 1) and reached late (the public model lands **4%** of samples from level 1, half from level 0.5).
-- **Limit.** CIFAR-10 and a few small models. The theory does not predict the network error.
+Train a flow or diffusion model on a finite set of images, and the network that fits them perfectly is known exactly: it hands the training images back. Real networks do not always do so. This repository holds the code and the results behind two papers in preparation.
 
-<div align="center">
-<img src="docs/figures/readme-paperA-endpoints.png" width="100%" alt="Where each source ends on a triangle of training points, for label noise, guidance and a conjunction of three conditions, and a CIFAR-10 blend."/>
-</div>
+| | Question | Answer |
+|:-:|:--|:--|
+| [**A**](#a-where-the-exact-flow-ends) | Which sampling tricks move the exact flow off its training set? | Label noise, guidance and any other fixed pair of fields do not. Three or more fields, some of them subtracted, can: the flow then ends on a **blend** of training images. |
+| [**B**](#b-what-a-real-network-owes-to-its-training-images) | How much of what a real network does is specific to the images it was trained on? | A lot with 500 or 2,000 training images. **A few percentage points at most** for the public CIFAR-10 model, trained on 50,000. |
 
-**Figure 2.** Paper A. Each pixel is a starting point, coloured by its endpoint. With one field (a) or two (b), almost every source ends on a training point. With three fields combined (c), 13% end at the centre and 41% at the edge midpoints. Panel (d) shows a blend of two CIFAR-10 images.
+## A. Where the exact flow ends
 
-<div align="center">
-<img src="docs/figures/readme-paperB-choice-landing.png" width="100%" alt="One latent through the public EDM model and a 500-image model, and the share of samples that chose and landed at each swap level."/>
-</div>
+If the condition singles out one training image $x_i$, the velocity field that minimises the training loss is
 
-**Figure 3.** Paper B. One latent through the public model (top) and a 500-image model (middle). The exact prediction settles on a training image early in both. The public network never reaches it, so its output is new. Bottom: the share of samples that chose their image and the share that land, for each swap level.
+$$v(x,t)=\frac{x_i-x}{1-t},$$
 
-## Contributions
+and its flow takes every starting point to $x_i$. Samplers rarely use this field as it is: they combine several. What counts is how many, and with which signs.
 
-1. **Endpoints of exact field combinations** (A). On a common finite support with positive priors, positive field mixtures preserve atomic endpoints almost surely. A signed three-field conjunction can create an attracting midpoint.
-2. **A landing condition for learned fields** (B). A trajectory reaches a training image if the network error stays a fixed fraction below the distance to it.
-3. **A swap protocol** (B). It separates choosing (medium noise) from landing (low noise) on real EDM models.
+| Trick | Fields | Where the exact flow ends |
+|:--|:-:|:--|
+| Label noise | 1 | on a training image |
+| Average over labels, positive weights | any number | on a training image |
+| Guidance, negative prompt, any fixed pair | 2 | on a training image |
+| Several prompts at once (conjunction) | 3 or more, one subtracted | on a training image or, above a threshold, **on a blend** |
+| The same with plain class labels | 3 or more, one subtracted | **on a blend** at any strength |
 
-## Method
+In the first four rows, every condition leaves every training image some probability, and "on a training image" means from almost every starting point.
 
-The exact field for a hard label identifying one training image is
+The threshold is exact. Take two prompts that tell two training images apart by log-odds $\pm 2B$, and no third image as near to the midpoint of the two. The flow for both prompts ends on that midpoint with positive probability exactly when the guidance strength is $w > 1/\sinh^2 B$. It happens with real images:
 
-```
-v*(x, t, y^i) = (x^i - x) / (1 - t)          (*)
-```
+<img src="docs/figures/readme_blends.png" width="100%" alt="Eight pairs of CIFAR-10 training images with their blend between them, and the share of starting points that end on the blend: 18, 32, 33, 54, 85, 95, 95 and 97%."/>
 
-It sends every source to the training image `x^i`.
+Eight pairs of CIFAR-10 training images, their blends, and the share of 512 starting points that end there. This is the exact flow for both prompts over 2,000 training images, at ten times the threshold.
 
-- **Paper A.** We study mixtures over labels, guidance `(1+w) v_cond - w v_uncond`, schedules and signed sums. In the symmetric two-atom conjunction with confidence `B`, the midpoint attracts positive mass exactly when `w > 1 / sinh^2(B)`.
-- **Paper B.** Let `n` be the distance to the nearest training image and `e` the network error. Landing depends on the ratio `e / n`. A swap at level `s` runs the network above `s` and the exact field below it (net to exact), or the reverse (exact to net). The first shows which image the network chose. The second shows whether it can land.
+With plain class labels there is no threshold. In our runs on 2,000 CIFAR-10 images, at four strengths, at least 92% of 1,080 starting points ended halfway between one image of each class, and none on a training image.
 
-## Results
+## B. What a real network owes to its training images
 
-| Trick | Fields | Endpoints of the exact field |
-|:---|:---:|:---|
-| Label noise | 1 | training images |
-| Label averaging, positive weights | many | training images |
-| Guidance, fixed or bounded nonnegative weight of bounded variation near the endpoint | 2 | training images |
-| Any mix of two fields (incl. negative prompt by substitution) | 2 | training images |
-| Conjunction of conditions | 3+, one subtracted | blends, with positive probability |
+A real network only approximates the exact field, and only its errors can make an image new. A sample that ends on a training image can be a sign of memory. It can also mean less: close to many images, any denoiser drifts to the nearest one. We add a control that tells the two apart. The exact field steers the first part of sampling, then the network takes over. We do this once with the exact field of the network's training images, and once with the exact field of as many images it never saw.
 
-**Table 1.** The fields use strictly positive priors on the same finite training set. Atomicity holds for every absolutely continuous source law. The conclusion concerns returning some training image. The choice of intervention can change an individual image's probability.
+<img src="docs/figures/readme_held_out_test.png" width="100%" alt="The held-out test and its result. Models trained on 500 or 2,000 images end on their training images from every takeover level, but on unseen images only when little noise is left. For the public model the two curves agree within 4 points."/>
 
-| Swap level s | 5 | 2 | 1 | 0.5 | 0.2 |
-|:---|:---:|:---:|:---:|:---:|:---:|
-| Public model: image chosen | 30.6% | 56.0% | 89.6% | 95.6% | 98.6% |
-| Public model: lands | 0.0% | 0.0% | 4.4% | 50.8% | 93.0% |
-| 500-image model: image chosen | 92.8% | 98.2% | 99.6% | 99.8% | 100% |
-| 500-image model: lands | 100% | 100% | 100% | 100% | 100% |
+Class-conditional EDM models of CIFAR-10, 500 samples per point. Only the orange gap between seen and unseen images is specific to the training set.
 
-**Table 2.** Paper B, 500 latents. Sampling runs from large `s` (early) to small `s` (late).
+| Trained on | New samples | Seen images: half end there from | Unseen images: half end there from |
+|:--|:-:|:-:|:-:|
+| 500 images | 4% | every level | 0.15 |
+| 500 images, second run | 4% | every level | 0.14 |
+| 1,000 images, stopped early | 100% | 1.33 | 0.39 |
+| 2,000 images | 47% | every level | 0.23 |
+| 2,000 images, second run | 47% | every level | 0.22 |
+| 50,000 images, same recipe | 100% | 0.53 | 0.54 |
+| 50,000 images, public model | 100% | 0.56 | 0.56 |
 
-1. **A blended endpoint.** For exact fields with positive priors on a common finite support, a blend of positive probability needs at least three fields in an affine combination.
-2. **Networks choose early.** At `s = 1`, 89.6% of public-model samples already end on the network's image.
-3. **Networks land late.** For the public model `e / n` is 0.93 at noise 0.14 and 0.997 at 0.023: the pull to the image is gone. For copying samples it is about 0.19.
-4. **A small loss is not enough.** On a test problem the error along the path is 127 times the loss error.
-
-`scripts/checks/verify_paper_numbers.py` rechecks the printed numbers against `results/`.
-The [Paper A reproduction instructions](paper_theory/README.md#replay-the-cifar-10-midpoint-figure) rebuild the CIFAR-10 panel from archived per-source handoffs on a CPU.
-
-<div align="center">
-<img src="docs/figures/anim_collapse.gif" width="80%" alt="Three exact flows from the same sources: hard conditioning, label smoothing and endpoint smoothing."/>
-</div>
-
-**Figure 4.** Three exact flows, same sources. Left: hard conditioning, all end on one image. Middle: label smoothing with the right variance, endpoints still training images. Right: endpoint smoothing, the only one that leaves the training set. More animations are in `docs/figures/`.
-
-## Limitations
-
-- Paper A is about the exact field. A trained network can differ.
-- CIFAR-10 only, with models trained on 500 to 2000 images and the public EDM model.
-- Swaps use 500 latents per model. The 2000-image model has no swap.
-- "Off the training set" means nearer to one image than to the second-nearest by a ratio of 1/3, not an exact match.
-
-## Next steps
-
-1. Window swaps on the 500- and 2000-image models.
-2. Record the hand-over distance in the swaps.
-3. Move paper B to the NeurIPS 2027 style and cut it to 9 pages.
+The last two columns give the noise level from which at least half of the samples end on a reference image; we tried levels from 5 down to 0.02. "New" means not a near-exact copy: not three times closer to one training image than to the next. For the public model, a larger run with margins fixed in advance puts the gap at 6 points or less.
 
 ## Quick start
 
 ```bash
-git clone https://github.com/KhoiTrant68/cfm-collapse.git && cd cfm-collapse
-uv sync                                       # CPU torch wheels
-uv run python -m src.train --config configs/exp1_linear_gaussian.yaml --smoke-test   # under 2 min
+git clone https://github.com/KhoiTrant68/cfm-collapse.git
+cd cfm-collapse
+uv sync          # CPU build of PyTorch
+uv run python -m src.train --config configs/exp1_linear_gaussian.yaml --smoke-test
 ```
 
-On Windows, if `import torch` fails with `c10.dll`, run `uv pip install msvc-runtime`.
+The last command trains a small conditional flow and takes under two minutes on a CPU. On Windows, if `import torch` fails with `c10.dll`, run `uv pip install msvc-runtime`.
 
-## Experiments
+## Reproduce
+
+The saved outputs are in `results/`, so most checks need no training. Run everything from the repository root.
+
+| Goal | How | Needs |
+|:--|:--|:--|
+| Check the numbers printed in both papers against the saved outputs | `PYTHONPATH=. uv run python scripts/checks/verify_paper_numbers.py` | CPU |
+| Redraw the figures of the papers | `uv run bash scripts/figures/build_all.sh` ([which script draws which](scripts/README.md#paper-figures-and-their-scripts)) | CPU, a few minutes |
+| Recompute the CIFAR-10 blends from saved states | [three commands](paper_theory/README.md#replay-the-cifar-10-midpoint-figure) | CPU, SciPy, a few minutes |
+| Run the held-out test | [`scripts/mechanism/n3_swap.py`](scripts/mechanism/n3_swap.py) ([steps](paper_mechanism/README.md#run-the-held-out-test)) | GPU, EDM code, CIFAR-10 |
+| Build the PDFs and supplements | `uv run python submit/build.py` ([targets](submit/README.md)) | LaTeX |
+
+One figure of paper B, `fig_test_idea.pdf`, needs samples that are too large for git; [`scripts/README.md`](scripts/README.md#paper-figures-and-their-scripts) says how to make them.
+
+<details>
+<summary>The first experiments, EXP-1 to EXP-3</summary>
 
 ```bash
 uv run python -m src.train --config configs/exp1_linear_gaussian.yaml \
@@ -123,49 +108,55 @@ uv run python scripts/experiments/analyze_exp1.py --cond "results/exp1/exp1_cond
     --uncond "results/exp1/exp1_uncond_seed*" --out results/exp1/_analysis
 ```
 
-- **EXP-1** (linear-Gaussian, CPU): `scripts/infra/run_exp1.sh` runs all seeds. Sweeps: `scripts/experiments/run_sweeps.py`.
-- **EXP-2** (Gaussian mixture) and **EXP-3** (MNIST and CIFAR-10 inpainting): `src/train_exp2.py`, `src/train_exp3.py`, configs in `configs/`.
-- **Long runs:** `--max-hours H` and `--resume CKPT` (`scripts/infra/kaggle_run.py` chains sessions).
-- **Animations:** `uv run python -m scripts.figures.make_project_animations --only NAME`.
-- Findings per experiment: `results/RESULTS.md`. Full proofs: `docs/THEORY.md`.
+- **EXP-1** (linear-Gaussian, CPU): `scripts/infra/run_exp1.sh` runs all seeds, `scripts/experiments/run_sweeps.py` the sweeps.
+- **EXP-2** (Gaussian mixture) and **EXP-3** (MNIST and CIFAR-10 inpainting): `src/train_exp2.py` and `src/train_exp3.py`, with configurations in `configs/`.
+- **Long runs:** `--max-hours H` and `--resume CKPT`; `scripts/infra/kaggle_run.py` chains sessions.
+- Findings per experiment: [`results/RESULTS.md`](results/RESULTS.md).
 
-## Papers and submission
+</details>
 
-| Paper | Question | Folder |
-|---|---|---|
-| A | Which tricks keep the exact flow on its training set? | `paper_theory/` (ICML 2027) |
-| B | How do trained samplers choose and land? | `paper_mechanism/` (NeurIPS 2027) |
+<details>
+<summary>Animations</summary>
 
-`python submit/build.py` builds every package (pass target names to build some):
+<img src="docs/figures/anim_cifar_training.gif" width="80%" alt="Six completions of one half-hidden CIFAR-10 photo during training. They start different and end identical to one training photo."/>
 
-| Target | What it is | Upload |
-|---|---|---|
-| `A_icml_conf` | paper A, the ICML submission (`paper_theory/main_conf.tex`), anonymous | `submit/pdf/A_icml_conf.pdf` |
-| `A_icml` | paper A's extended version (`paper_theory/main.tex`), anonymous | `submit/pdf/A_icml.pdf`, shipped in `supp_A.zip` |
-| `B_neurips` | paper B, anonymous, NeurIPS 2026 layout (9-page main text + checklist) | `submit/pdf/B_neurips.pdf` |
-| `supp_A`, `supp_B` | anonymised code and the results it reads | `submit/supp_*.zip` |
+Six completions of the same half-hidden CIFAR-10 photo at growing training iterations. They start different and end identical to one training photo (last column).
 
-Each package has comments stripped, a clean build, and a scan for names, lab paths and `TODO` notes. The scan fails the target on a leak or on a supplement over 95 MB. `A_icml_conf` also fails when its main body, figures and tables included, runs past page 8. Open notes are listed in `submit/stripped_notes.txt`: resolve them before submitting. Before a submission, also run `PYTHONPATH=. python scripts/checks/verify_paper_numbers.py` (needs torch), and for the conference version of paper A the same command with `PAPER_A_TEX=paper_theory/main_conf.tex`. Review notes of the current revision are in `docs/review/paper{A,B}_panel_2026-11-30/`.
+<img src="docs/figures/anim_collapse.gif" width="80%" alt="Three exact flows from the same sources: exact labels, noisy labels and noisy endpoints."/>
 
-## Layout
+Three exact flows from the same sources. Left: exact labels, all end on one image. Middle: noisy labels, the ends are still training images. Right: noise on the endpoint, the only one of the three that leaves the training set.
 
-```
-src/            problems, models, flows (interpolant, CFM loss, ODE solver), metrics, train.py
-configs/        YAML configs (override with --set a.b=c)
-scripts/        by role: figures/ theory/ mechanism/ experiments/ checks/ infra/ (scripts/README.md)
-results/        saved outputs; INDEX.md maps each folder to its paper and scripts
-paper_theory/   paper A      paper_mechanism/   paper B
-submit/         build.py for the submission packages
-docs/           THEORY.md, notation, revision rules, current reviews, README figures
-```
+They are drawn by [`make_project_animations.py`](scripts/figures/make_project_animations.py) and [`make_collapse_animation.py`](scripts/figures/make_collapse_animation.py); more are in [`docs/figures/`](docs/figures/).
+
+</details>
+
+## Repository
+
+| Folder | Content |
+|:--|:--|
+| [`src/`](src/) | problems, models, flows (interpolant, loss, ODE solver), metrics and `train.py` |
+| [`configs/`](configs/) | YAML configurations; `--set a.b=c` overrides a value |
+| [`scripts/`](scripts/README.md) | experiments, analyses, figures and checks, by role |
+| [`results/`](results/INDEX.md) | saved outputs, with an index of folders and scripts |
+| [`paper_theory/`](paper_theory/README.md) | sources of paper A |
+| [`paper_mechanism/`](paper_mechanism/README.md) | sources of paper B |
+| [`docs/`](docs/) | [theory notes](docs/THEORY.md), notation, plans and pictures |
+| [`submit/`](submit/README.md) | builds the PDFs and their supplements |
+| [`website/`](website/) | the project page |
+
+## Scope and limits
+
+- Part A is about the exact field. Our standard networks in one and two dimensions, trained with label noise, did not reproduce the threshold. Whether deployed samplers that combine prompts reach blends is open.
+- Part B uses one dataset, CIFAR-10, and one deterministic sampler, with no training-set sizes between 2,000 and 50,000.
+- Part B counts near-exact copies, pixel by pixel. Read with a network made to detect copies, the public model keeps a small gap: 10 points when it takes over at level 1, against 93 for the 2,000-image model.
 
 ## Related work
 
-We build on Wan et al. (ICML 2025), Baptista et al. and Azangulov et al. (AISTATS 2026) for memorisation, on the hybrid samplers of Bertrand et al. and Liu et al., and on Biroli et al. for collapse times. The sampler is EDM (Karras et al., 2022). The exact differences are in the two papers.
+That the exact flow returns its training set is known; see [Gu et al. (2025)](https://arxiv.org/abs/2310.02664), [Bertrand et al. (2025)](https://arxiv.org/abs/2506.03719) and [Wan et al. (2025)](https://arxiv.org/abs/2412.18730). Asking for several prompts at once by adding guidance terms is due to [Liu et al. (2022)](https://arxiv.org/abs/2206.01714). Running the exact field first and the network afterwards follows the hybrid samplers of Bertrand et al. (2025) and [Liu et al. (2026)](https://arxiv.org/abs/2512.02826). The image models use [EDM](https://github.com/NVlabs/edm) (Karras et al., 2022).
 
 ## Citation
 
-The papers are in preparation. Please cite the repository:
+The two papers are in preparation. Until then, please cite the repository:
 
 ```bibtex
 @misc{tran2026cfmcollapse,
@@ -176,4 +167,6 @@ The papers are in preparation. Please cite the repository:
 }
 ```
 
-Apache License 2.0 (`LICENSE`).
+## License
+
+[Apache License 2.0](LICENSE). The photos are from [CIFAR-10](https://www.cs.toronto.edu/~kriz/cifar.html).

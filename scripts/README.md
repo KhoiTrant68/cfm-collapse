@@ -50,11 +50,17 @@ tight bounding box, so they print at the size they are drawn.
 | A | `fig_intervention_validation.pdf` | `make_intervention_validation_figure.py` |
 | A | `fig_cifar_composition.pdf` | `make_theory_cifar_composition_figure.py` (`make_cifar_composition_figure.py` first rebuilds its data from the full instance) |
 | B | `fig_teaser.pdf`, `fig_mechanism.pdf`, `fig_landing.pdf`, `fig_collapse.pdf`, `fig_collapse_details.pdf` | `make_paperB_figures_v2.py` |
+| B | `fig_test_idea.pdf` | `make_test_idea_figure.py` |
+| B | `fig_seen_unseen.pdf`, `fig_seen_unseen_all.pdf` | `make_seen_unseen_figure.py` |
+| B | `fig_handover.pdf` | `make_handover_figure.py` |
 | B | `fig_swap.pdf` | `make_swap_figure.py` |
 | B | `fig_posterior_choice.pdf` | `make_collapse_choice_figure.py` |
 | B | `fig_heun.pdf`, `fig_image_training.pdf`, `fig_image_class.pdf` | `make_paperB_figures.py` |
 
+`fig_test_idea.pdf` needs the samples of four runs in `results/paperB_20261203/` (`endpoints.npz`, 39 MB each), which are
+not in git; `mechanism/n3_swap.py --save-endpoints` writes them. `build_all.sh` draws this figure last.
+
 The TikZ schematics live as `.tex` files in `<paper>/figures/tikz/`; paper A keeps `hero_interventions.tex` and
 `tie_mechanism.tex` there, but prints `fig_flow_line.pdf` and `fig_tie_potential.pdf` instead since 2026-12-24. The other scripts in
-`figures/` draw the README animations (`make_project_animations.py`, `make_collapse_animation.py`)
-and pictures of single runs (`visualize_gmm_2d.py`).
+`figures/` draw the pictures and data of the main README and of the project page (`make_readme_figures.py`), its older
+animations (`make_project_animations.py`, `make_collapse_animation.py`) and pictures of single runs (`visualize_gmm_2d.py`).

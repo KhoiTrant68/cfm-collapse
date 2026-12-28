@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conditional flows copy their training set</title>
+<meta name="description" content="Where does a flow or diffusion model end when it is trained on a finite set of images? An interactive look at the exact flow, and a held-out test of real networks.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Conditional flows copy their training set">
+<meta property="og:description" content="When do they stop, and what stops them? An interactive look at the exact flow, and a held-out test of real networks.">
+<meta property="og:url" content="https://khoitrant68.github.io/cfm-collapse/">
+<meta property="og:image" content="https://khoitrant68.github.io/cfm-collapse/assets/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 4 29 27H3Z' fill='%234d9cc9'/%3E%3Cpath d='m16 14 5 5-5 5-5-5Z' fill='%23d55e00'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="top">
+  <a class="home" href="#start">cfm-collapse</a>
+  <nav aria-label="Sections">
+    <a href="#demo">Demo</a>
+    <a href="#networks">Networks</a>
+    <a href="#reproduce">Reproduce</a>
+    <a href="https://github.com/KhoiTrant68/cfm-collapse">GitHub</a>
+  </nav>
+</header>
+
+<main>
+
+<section class="hero" id="start">
+  <div>
+  <h1>Conditional flows copy their training&nbsp;set</h1>
+  <p class="sub">When do they stop, and what stops them?</p>
+  <p class="authors">Khoi Tran &middot; Khang Tran</p>
+  <p class="lead">Train a flow or diffusion model on a finite set of images, and the network that fits them perfectly is known exactly: it hands the training images back. We ask which sampling tricks change where that exact network ends, and how much of what a real network does is specific to the images it was trained on.</p>
+  <p class="buttons">
+    <a class="button main" href="#demo">Try the exact flow</a>
+    <a class="button" href="https://github.com/KhoiTrant68/cfm-collapse">Code and results</a>
+    <a class="button" href="#cite">Cite</a>
+  </p>
+  </div>
+  <figure>
+    <canvas id="art" role="img" aria-label="Paths of an exact flow from random starts. Blue, green and violet ones end on one of three training points, orange ones on blends between them."></canvas>
+    <figcaption>Random starts under an exact flow. The orange ones end between the training points.</figcaption>
+  </figure>
+</section>
+
+<section class="answers" aria-label="The two answers in short">
+  <div>
+    <h2>The exact flow</h2>
+    <p>If every condition leaves every training image some probability, then one field, any positive average of fields and any fixed combination of two end on a training image from almost every start. With <b>three or more fields, some of them subtracted</b>, the flow can end on a blend.</p>
+  </div>
+  <div>
+    <h2>Real networks</h2>
+    <p>Networks trained on 500 or 2,000 images return to their own training images where they miss unseen ones. For a public model trained on <b>50,000 images the difference is a few points at most</b>.</p>
+  </div>
+</section>
+
+<section id="copying">
+  <div class="text">
+    <h2>Watch a network start to copy</h2>
+    <p>This network fills in the lower half of a photo. Each row is one photo, completed from six different random starts. Drag through training: six different answers become one, and that one is a training photo.</p>
+  </div>
+  <figure class="wide">
+    <div class="photos" id="photos" role="img" aria-label="Three half-hidden photos, six completions of each, and the training photo. After 8,000 iterations all six completions equal the training photo."></div>
+    <div class="dial">
+      <button class="button" id="train-play" type="button">Play training</button>
+      <label for="train">Training iteration <output id="train-iter">500</output></label>
+      <input id="train" type="range" min="0" max="5" step="1" value="0">
+      <span>Variance of the completions <output id="train-spread">179</output></span>
+    </div>
+    <figcaption>A U-Net trained on 2,000 CIFAR-10 images, shown on three of them. The variance is the average over 8 photos with 16 starts each.</figcaption>
+  </figure>
+</section>
+
+<section id="demo">
+  <div class="text">
+    <h2>Where does the exact flow end?</h2>
+    <p>On a finite training set, the velocity field that minimises the training loss can be written down. We call it the exact field. If the condition singles out one image <var>x<sub>i</sub></var>, it points straight at it from everywhere:</p>
+    <p class="formula"><var>v</var>(<var>x</var>, <var>t</var>) = (<var>x<sub>i</sub></var> &minus; <var>x</var>) / (1 &minus; <var>t</var>)</p>
+    <p>Samplers rarely use this field as it is. They blur the label, guide towards a prompt, push away from another, or ask for several prompts at once. Each trick is a combination of exact fields. Below are three training points and every starting point around them, coloured by where the exact flow takes it.</p>
+  </div>
+
+  <figure class="wide explorer">
+    <div class="stage">
+      <canvas id="map" tabindex="0" role="img" aria-describedby="map-says" aria-label="Map of starting points, coloured by where the exact flow ends. Arrow keys move one starting point."></canvas>
+      <p class="key"><span><i class="tri"></i>training point</span><span><i class="dia"></i>blend</span><span><i class="ring"></i>1 and 2 standard deviations of the starts</span></p>
+    </div>
+    <div class="panel">
+      <fieldset id="kinds">
+        <legend>Combine the fields</legend>
+        <label><input type="radio" name="kind" value="one"><span><b>Blurred label</b><i><var>v</var><sub>1</sub></i></span><em>1 field</em></label>
+        <label><input type="radio" name="kind" value="guidance"><span><b>Guidance</b><i>(1+<var>w</var>)&thinsp;<var>v</var><sub>1</sub> &minus; <var>w</var>&thinsp;<var>v</var><sub>unc</sub></i></span><em>2 fields</em></label>
+        <label><input type="radio" name="kind" value="negative"><span><b>Negative prompt</b><i>(1+<var>w</var>)&thinsp;<var>v</var><sub>1</sub> &minus; <var>w</var>&thinsp;<var>v</var><sub>2</sub></i></span><em>2 fields</em></label>
+        <label><input type="radio" name="kind" value="conjunction" checked><span><b>Three prompts at once</b><i>(1+<var>w</var>)&thinsp;(<var>v</var><sub>1</sub>+<var>v</var><sub>2</sub>+<var>v</var><sub>3</sub>)/3 &minus; <var>w</var>&thinsp;<var>v</var><sub>unc</sub></i></span><em>4 fields</em></label>
+      </fieldset>
+      <div class="strength" id="strength">
+        <label for="w">Strength <var>w</var> = <output id="w-out">2.32</output></label>
+        <input id="w" type="range" min="0" max="6" step="0.02" value="2.32">
+        <div class="marks" aria-hidden="true"><span id="mark-centre">1.16 centre</span><span id="mark-edge">1.59 edge midpoints</span></div>
+      </div>
+      <div class="result" aria-live="polite">
+        <p class="big" id="share">54% end on a blend</p>
+        <div class="bar" id="bar" aria-hidden="true"></div>
+        <p id="map-says">Point at the map to follow one starting point.</p>
+      </div>
+      <button class="button main" id="play" type="button">Play the flow</button>
+    </div>
+    <figcaption>Solved in your browser with the fields of our experiments: <var>v<sub>k</sub></var> is the exact field of a condition that favours training point <var>k</var> by a factor of e&sup2;, and <var>v</var><sub>unc</sub> the one without a condition. Shares are for Gaussian starts. The striped regions end on the midpoint of an edge, the plain orange one at the centre.</figcaption>
+  </figure>
+
+  <div class="text">
+    <h3>One or two fields: always a training point</h3>
+    <p>Whatever the strength, the first three choices never turn orange. We prove this in general: if every condition leaves every training image some probability, then one exact field, any positive average, any fixed combination of two, and guidance with a well-behaved schedule all end on a training image from almost every start. The trick only changes which one.</p>
+    <h3>Three or more: blends become possible</h3>
+    <p>Asking for several prompts at once averages their fields and subtracts the unconditional one. Turn up <var>w</var> and an orange region opens. Take two prompts that tell two training images apart by log-odds &plusmn;2<var>B</var>, and no third image as near to the midpoint of the two. That midpoint is reached with positive probability exactly when</p>
+    <p class="formula"><var>w</var> &gt; 1 / sinh<sup>2</sup> <var>B</var>.</p>
+    <p>The same happens with real images:</p>
+  </div>
+  <figure class="wide">
+    <div class="photos pairs" id="pairs" role="img" aria-label="Eight pairs of CIFAR-10 training images with their average between them, and the share of starting points that end on the average, from 18% to 97%."></div>
+    <figcaption>Eight pairs of CIFAR-10 training images. The exact flow for both prompts at once, at ten times the threshold strength and with 2,000 training images, ends on the framed blend from this share of 512 starting points.</figcaption>
+  </figure>
+  <div class="text">
+    <p>With plain class labels, each prompt gives the images of the other class no probability at all, and the threshold is gone: the flow can end halfway between one image of each class at every strength, even <var>w</var> = 0. In our runs on 2,000 CIFAR-10 images, at four strengths, at least 92% of 1,080 starts did so and none ended on a training image.</p>
+  </div>
+</section>
+
+<section id="networks">
+  <div class="text">
+    <h2>What does a real network owe to its training images?</h2>
+    <p>A real network only approximates the exact field, and only its errors can make an image new. Trained on 500 CIFAR-10 images, a diffusion model returned a training image for 96% of its samples. With 2,000 images it was about half, and for the public model trained on all 50,000 it was none.</p>
+    <p>A sample that ends on a training image can be a sign of memory. It can also mean less: close to many images, any denoiser drifts to the nearest one. A control tells the two apart. The exact field steers the first part of sampling, then the network takes over. We do this twice, with the exact field built from the network&rsquo;s training images, and from as many images it never saw.</p>
+  </div>
+
+  <figure class="wide">
+    <div class="runs">
+      <div class="axis" aria-hidden="true"><span>noise level 80</span><span>the network takes over</span><span>0</span></div>
+      <div class="run"><b>seen</b><span class="exact">exact field of its training images</span><span class="net">network</span><span class="ask">ends on one of them?</span></div>
+      <div class="run"><b>unseen</b><span class="exact dashed">exact field of images it never saw</span><span class="net">network</span><span class="ask">ends on one of them?</span></div>
+    </div>
+    <div class="charts" id="charts"></div>
+    <figcaption>Share of 500 samples that end on one of the images behind the exact field, by the noise level at which the network takes over. Sampling runs from left to right. The orange gap is what is specific to the training set. Point at a chart to read it.</figcaption>
+    <details><summary>Numbers behind the charts</summary><div class="scroll" id="chart-table"></div></details>
+  </figure>
+
+  <div class="text">
+    <p>Networks trained on 500 or 2,000 images go back to their training images from every takeover level. On unseen images they do so only when little noise is left. For the public model the two curves agree within 4 points, and a larger run, with margins fixed in advance, puts the gap at 6 points or less. For that model, what looks like a pull towards the training images happens near unseen images just as well.</p>
+  </div>
+  <div class="scroll text">
+    <table>
+      <caption>Noise level from which at least half of the samples end on a reference image</caption>
+      <thead><tr><th scope="col">Trained on</th><th scope="col">New samples</th><th scope="col">Seen images</th><th scope="col">Unseen images</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">500 images</th><td>4%</td><td>every level</td><td>0.15</td></tr>
+        <tr><th scope="row">500 images, second run</th><td>4%</td><td>every level</td><td>0.14</td></tr>
+        <tr><th scope="row">1,000 images, stopped early</th><td>100%</td><td>1.33</td><td>0.39</td></tr>
+        <tr><th scope="row">2,000 images</th><td>47%</td><td>every level</td><td>0.23</td></tr>
+        <tr><th scope="row">2,000 images, second run</th><td>47%</td><td>every level</td><td>0.22</td></tr>
+        <tr><th scope="row">50,000 images, same recipe</th><td>100%</td><td>0.53</td><td>0.54</td></tr>
+        <tr><th scope="row">50,000 images, public model</th><td>100%</td><td>0.56</td><td>0.56</td></tr>
+      </tbody>
+    </table>
+    <p class="note">New: not a near-exact copy, that is, not three times closer to one training image than to the next. The model with the same recipe as the small ones shows no gap either, so here the gap follows the number of images, not the training length or the augmentation.</p>
+  </div>
+</section>
+
+<section id="limits" class="text">
+  <h2>What this does not show</h2>
+  <ul>
+    <li>The first part is about the exact field. Our standard networks in one and two dimensions, trained with label noise, did not reproduce the threshold. Whether deployed samplers that combine prompts reach blends is open.</li>
+    <li>The second part uses one dataset, CIFAR-10, and one deterministic sampler. We have no training-set sizes between 2,000 and 50,000.</li>
+    <li>It counts near-exact copies, pixel by pixel. Read with a network made to detect copies, the public model keeps a small gap: 10 points when it takes over at level 1, against 93 for the 2,000-image model.</li>
+  </ul>
+</section>
+
+<section id="reproduce" class="text">
+  <h2>Reproduce it</h2>
+  <p>The repository holds the code, the configurations and the saved outputs. A script runs over 2,300 checks of the numbers printed in the two papers against these outputs.</p>
+  <pre><code>git clone https://github.com/KhoiTrant68/cfm-collapse.git
+cd cfm-collapse
+uv sync
+uv run python -m src.train --config configs/exp1_linear_gaussian.yaml --smoke-test</code></pre>
+  <p><a href="https://github.com/KhoiTrant68/cfm-collapse#readme">Read me</a> &middot; <a href="https://github.com/KhoiTrant68/cfm-collapse/blob/main/results/INDEX.md">Index of the results</a> &middot; <a href="https://github.com/KhoiTrant68/cfm-collapse/blob/main/scripts/README.md">Which script draws which figure</a></p>
+</section>
+
+<section id="cite" class="text">
+  <h2>Cite</h2>
+  <p>The two papers are in preparation. Until then, please cite the repository.</p>
+  <div class="bib">
+    <button class="button" id="copy" type="button">Copy</button>
+    <pre><code id="bibtex">@misc{tran2026cfmcollapse,
+  title  = {Conditional Flows Copy Their Training Set: When Do They Stop, and What Stops Them?},
+  author = {Tran, Khoi and Tran, Khang},
+  year   = {2026},
+  howpublished = {\url{https://github.com/KhoiTrant68/cfm-collapse}}
+}</code></pre>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <p>Apache License 2.0. Photos from CIFAR-10. This page loads nothing from other sites.</p>
+</footer>
+
+<script src="data.js"></script>
+<script src="flow.js"></script>
+<script src="main.js"></script>
+</body>
+</html>
