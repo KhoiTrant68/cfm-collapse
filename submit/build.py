@@ -895,7 +895,8 @@ def build_supp(name, notes):
         raise BuildError(f"{name}: scripts named in {paper}/main.tex not found: {missing}")
     # The whole src/ package: scripts import it as "src.<sub>.<mod>", so ship all of it.
     files |= {p for p in (ROOT / "src").rglob("*.py") if "__pycache__" not in p.parts}
-    for extra in ["pyproject.toml", "uv.lock", "LICENSE"]:
+    # ICML 2027 asks authors to remove names and licences from submitted code, so supp_A has no LICENSE.
+    for extra in ["pyproject.toml", "uv.lock"] + ([] if name == "supp_A" else ["LICENSE"]):
         if (ROOT / extra).exists():
             files.add(ROOT / extra)
     if (ROOT / "configs").exists():
