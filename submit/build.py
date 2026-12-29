@@ -6,6 +6,8 @@ Targets (each written to submit/<name>/, PDF copied to submit/pdf/<name>.pdf):
              body, shortened appendix); the submission. A longer body fails the build (check_body)
   A_icml     paper A's extended version in the same layout, built from main.tex; it is the
              supplementary material that A_icml_conf cites
+  A_preprint  the arXiv version of the extended paper: named authors (authors.tex), icml2027 [preprint];
+             the only target that is not anonymous. Upload submit/pdf/A_preprint_source.zip to arXiv
   B_neurips  paper B, anonymous, NeurIPS 2026 layout (neurips_2026.sty, 9-page main text, paper
              checklist); replace the .sty with neurips_2027.sty when it is released
   supp_A, supp_B  anonymised code supplements (zip): the scripts each paper names, the
@@ -147,9 +149,16 @@ def edit_icml(text):
     return "\\def\\icmlversion{}\n" + text
 
 
+def edit_preprint(text):
+    # The ICML layout with names: main.tex reads authors.tex and loads icml2027 with [preprint].
+    return "\\def\\icmlversion{}\n\\def\\preprintversion{}\n" + text
+
+
 TARGETS = {
     "B_neurips": {"src": "paper_mechanism", "main": "main.tex", "edit": edit_neurips, "layout": NEURIPS_FILES},
     "A_icml": {"src": "paper_theory", "main": "main.tex", "edit": edit_icml, "layout": ICML_FILES},
+    "A_preprint": {"src": "paper_theory", "main": "main.tex", "edit": edit_preprint,
+                   "layout": ICML_FILES + ["authors.tex"], "named": True},
     # Conference version of A with a shortened appendix (main_conf.tex, built as main.tex);
     # main.tex stays the full source of the extended version A_icml.
     "A_icml_conf": {"src": "paper_theory", "main": "main_conf.tex", "edit": edit_icml, "layout": ICML_FILES,
@@ -221,7 +230,8 @@ def build_paper(name, notes):
     # tmlr.sty prints \openreview only with [accepted]; the placeholder id is dead weight.
     main = re.sub(r"\\newcommand\{\\openreview\}\{[^\n]*\}\n", "", main)
     (dst / "main.tex").write_text(cfg["edit"](main), encoding="utf-8")
-    for tex in [dst / "main.tex", dst / "math_commands.tex"] + sorted(dst.glob("figures/**/*.tex")):
+    for tex in [dst / "main.tex", dst / "math_commands.tex"] + sorted(dst.glob("authors.tex")) \
+            + sorted(dst.glob("figures/**/*.tex")):
         rel = f"{name}/{tex.relative_to(dst).as_posix()}"
         tex.write_text(strip_comments(tex.read_text(encoding="utf-8"), rel),
                        encoding="utf-8")
@@ -264,11 +274,14 @@ def build_paper(name, notes):
             f.rmdir()
 
     pdf, paper = dst / "main.pdf", name[0]
-    leaks = scan_dir(dst, paper)
+    named = cfg.get("named", False)
+    leaks = scan_dir(dst, paper, named)
     leaks += [h for f in source_files(dst) for h in
-              scan_text(f.relative_to(dst).as_posix(), f"{name} (file name)", paper)]
-    leaks += scan_pdf(pdf, paper, where=f"{name}.pdf")
-    leaks += scan_bytes([pdf])
+              scan_text(f.relative_to(dst).as_posix(), f"{name} (file name)", paper, named=named)]
+    leaks += scan_pdf(pdf, paper, where=f"{name}.pdf", named=named)
+    # LEAK_ID holds the repository owner's account, which the named build links to on purpose.
+    if not named:
+        leaks += scan_bytes([pdf])
     if leaks:
         raise BuildError(f"{name}: leak scan failed:\n  " + "\n  ".join(leaks[:30]))
 
@@ -281,12 +294,15 @@ def build_paper(name, notes):
     record = {"pdf_sha256": file_sha256(PDF_DIR / f"{name}.pdf"), "sources": digest}
     (OUT / "aux" / f"{name}.sources.json").write_text(json.dumps(record, indent=1, sort_keys=True) + "\n",
                                                       encoding="utf-8")
+    if named:
+        # arXiv compiles from source: the stripped sources and the .bbl, without the built PDF.
+        make_zip(dst, PDF_DIR / f"{name}_source.zip", source_files(dst))
     return f"{pages.group(1) if pages else '?'} pages, {len(source_files(dst))} source files"
 
 
 # Build outputs that a latexmk run can leave beside the sources (the latexmk shim lists every file
 # of the folder as read), and the .bib, which main.bbl replaces: none of them counts as a source file.
-NOT_SOURCE = (".aux", ".out", ".toc", ".log", ".blg", ".bib", ".fls", ".fdb_latexmk", ".synctex.gz",
+NOT_SOURCE = (".aux", ".out", ".toc", ".ptc", ".log", ".blg", ".bib", ".fls", ".fdb_latexmk", ".synctex.gz",
               ".xdv")
 
 
@@ -296,18 +312,24 @@ def source_files(d):
 
 
 # --- leak scan ------------------------------------------------------------------------
-def patterns(paper, supp=False):
+def patterns(paper, supp=False, named=False):
     """The leak patterns of a package of paper "A" or "B"; with supp, of a supplement: no note markers,
     plus the names, addresses, accounts and letters of LEAK_SUPP."""
-    pats = LEAK_ALWAYS + LEAK_ANON + (LEAK_A if paper == "A" else LEAK_B)
+    # A named package (the arXiv build) may carry names and the repository link; paths and notes may not.
+    if named:
+        anon_only = {r"(?i)KhoiTrant"}
+        pats = [p for p in LEAK_ALWAYS if p not in anon_only]
+    else:
+        pats = LEAK_ALWAYS + LEAK_ANON
+    pats = pats + (LEAK_A if paper == "A" else LEAK_B)
     if supp:
         pats = [p for p in pats if p not in NOTE_MARKERS] + LEAK_SUPP
     return pats
 
 
-def scan_text(text, where, paper, supp=False):
+def scan_text(text, where, paper, supp=False, named=False):
     hits = []
-    for pat in patterns(paper, supp):
+    for pat in patterns(paper, supp, named):
         for m in re.finditer(pat, text):
             line = text.count("\n", 0, m.start()) + 1
             hits.append(f"{where}:{line}: {pat} -> {text[max(0, m.start()-30):m.end()+30]!r}")
@@ -381,7 +403,7 @@ def text_of(data, texty=False):
     return None if codec is None else data[len(codec[1]):].decode(codec[0])
 
 
-def scan_dir(d, paper):
+def scan_dir(d, paper, named=False):
     """Text scan of the files of a paper package with a SCAN_SUFFIX suffix (its .bib and .sty files name
     other people)."""
     hits = []
@@ -389,7 +411,7 @@ def scan_dir(d, paper):
         if f.is_file() and f.suffix in SCAN_SUFFIX:
             text = text_of(f.read_bytes(), texty=True)
             if text is not None:
-                hits += scan_text(text, f.relative_to(OUT).as_posix(), paper)
+                hits += scan_text(text, f.relative_to(OUT).as_posix(), paper, named=named)
     return hits
 
 
@@ -560,15 +582,15 @@ def pdf_text(pdf):
 PDF_TZ = re.compile(r"(?m)^(CreationDate|ModDate):\s*\S*?([+-]\d\d(?::?\d\d)?)\s*$")
 
 
-def scan_pdf(pdf, paper, where=None, supp=False):
+def scan_pdf(pdf, paper, where=None, supp=False, named=False):
     """The text and the metadata (Info and XMP) of a PDF; its dates must be in UTC."""
     where = where or pdf.name
-    hits = scan_text(pdf_text(pdf), where, paper, supp)
+    hits = scan_text(pdf_text(pdf), where, paper, supp, named)
     if shutil.which("pdfinfo"):
         for args in (["-isodates"], ["-meta"]):
             info = subprocess.run(["pdfinfo", *args, str(pdf)], stdout=subprocess.PIPE, text=True,
                                   errors="replace").stdout
-            hits += scan_text(info, where + " (metadata)", paper, supp)
+            hits += scan_text(info, where + " (metadata)", paper, supp, named)
             hits += [f"{where} (metadata): {m.group(1)} in the time zone {m.group(2)}; dates must be in UTC"
                      for m in PDF_TZ.finditer(info) if m.group(2).strip("+-:0")]
     return hits
@@ -1261,7 +1283,7 @@ def open_notes():
 
 
 # Every target, ordered so that supp_A finds the pair it checks (A_icml_conf/A_icml) already built.
-ALL_TARGETS = ["A_icml_conf", "A_icml", "B_neurips", "supp_A", "supp_B"]
+ALL_TARGETS = ["A_icml_conf", "A_icml", "A_preprint", "B_neurips", "supp_A", "supp_B"]
 assert set(ALL_TARGETS) == set(TARGETS) | {"supp_A", "supp_B"}, "ALL_TARGETS is out of date"
 
 
