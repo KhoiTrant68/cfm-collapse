@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Conditional flows copy their training set</title>
-<meta name="description" content="When do conditional flow models copy their training set, and what stops them? An interactive look at the exact flow, and a held-out test of real networks.">
+<meta name="description" content="What makes a flow model stop copying its training images, and do real networks copy them? An interactive exact flow and a held-out test.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Conditional flows copy their training set">
-<meta property="og:description" content="When do they stop, and what stops them? An interactive look at the exact flow, and a held-out test of real networks.">
+<meta property="og:description" content="What makes a flow model stop copying its training images, and do real networks copy them?">
 <meta property="og:url" content="https://khoitrant68.github.io/cfm-collapse/">
 <meta property="og:image" content="https://khoitrant68.github.io/cfm-collapse/assets/card.png">
 <meta name="twitter:card" content="summary_large_image">
@@ -19,8 +19,9 @@
 
 <section class="hero" id="start">
   <h1>Conditional flows copy their training&nbsp;set</h1>
-  <p class="sub">When do they stop, and what stops them?</p>
-  <p class="authors">Khoi Tran &middot; Khang Tran</p>
+  <p class="sub">What makes a flow model stop copying its training images, and do real networks copy them?</p>
+  <p class="authors">Khoi Tran<sup>1*</sup> &middot; Minh-Khang Tran<sup>2*</sup> &middot; Minh-Hieu Duong<sup>3</sup></p>
+  <p class="affil"><sup>1</sup>FPT Smart Cloud &ensp; <sup>2</sup>NTNU, Gj&oslash;vik &ensp; <sup>3</sup>Viettel Networks &ensp; <sup>*</sup>Equal contribution</p>
   <p class="buttons">
     <a class="pill" href="https://github.com/KhoiTrant68/cfm-collapse"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 4 1.5 8 5 12M11 4l3.5 4-3.5 4"/></svg>Code</a>
     <a class="pill" href="#demo"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="full" d="M4.5 2.5v11l9-5.5z"/></svg>Demo</a>
@@ -33,18 +34,33 @@
       <input id="train" type="range" min="0" max="5" step="1" value="0" aria-label="Training iteration">
       <span>iteration <output id="train-iter">500</output></span>
     </div>
-    <figcaption>A network trained on 2,000 photos fills in the lower half, six tries each. After 8,000 iterations, all six are the training photo.</figcaption>
+    <figcaption>A network trained on 2,000 photos fills in the hidden lower half, six tries each. Drag the slider: early on the six tries differ, and after 8,000 iterations all six are the training photo.</figcaption>
   </figure>
 </section>
 
+<nav class="toc" aria-label="Sections">
+  <a href="#abstract">In short</a><a href="#demo">How it works</a><a href="#results">Results</a><a href="#limits">Limitations</a><a href="#next">Next</a><a href="#cite">BibTeX</a>
+</nav>
+
 <section class="text" id="abstract">
-  <h2>Abstract</h2>
-  <p>It is known that a flow or diffusion model that fits a finite set of images perfectly hands those images back. <b>Which sampling tricks change that?</b> If no condition rules an image out, label noise, guidance and negative prompts only change which training image this exact flow ends on. Three or more fields, some of them subtracted, can send it to a blend instead. <b>Do real networks copy too?</b> Trained on 500 or 2,000 images, they return to their own images where they miss unseen ones. For a public model trained on 50,000 images, seen and unseen images differ by 6 percentage points at most.</p>
+  <h2>In short</h2>
+  <ul class="strip">
+    <li><b>54%</b><span>of starting points end on a blend with three prompts at once (exact flow, three training points, twice the threshold)</span></li>
+    <li><b>100% vs 0.2%</b><span>end on a reference image, seen vs unseen (2,000-image model, network takes over at noise level 1)</span></li>
+    <li><b>&le; 6 points</b><span>between seen and unseen for a public model trained on 50,000 images</span></li>
+  </ul>
+  <dl class="facts">
+    <dt>Problem</dt><dd>A flow or diffusion model that fits a finite set of images perfectly hands those images back.</dd>
+    <dt>Goal</dt><dd>Find which sampling tricks change that, and tell what a network remembers from what any denoiser would do.</dd>
+    <dt>Idea</dt><dd>Prove it on the perfect field first, then test real networks against images they have never seen.</dd>
+    <dt>Result</dt><dd>If every condition leaves every training image some probability, it takes three or more fields, some subtracted, to reach a blend. Networks trained on 500 or 2,000 images return to their own images.</dd>
+  </dl>
+  <p class="why">Why it matters: deployed image models have been caught repeating training pictures (<a href="https://arxiv.org/abs/2301.13188">Carlini et al., 2023</a>). Label noise, guidance and negative prompts are tempting knobs against that, so it helps to know which of them can move the endpoint at all.</p>
 </section>
 
 <section class="band" id="demo">
-  <h2>Where does the exact flow end?</h2>
-  <p class="line">One or two fields lead to a training point.<br>Three or more, some of them subtracted, can lead to a blend.</p>
+  <h2>How it works</h2>
+  <p class="line">A flow model starts from random noise and follows a velocity field until the noise is an image. For a finite training set the perfect field can be written down, so where it ends can be proved.</p>
   <figure class="explorer">
     <div>
       <canvas id="map" tabindex="0" role="img" aria-describedby="map-says" aria-label="Map of starting points, coloured by where the exact flow ends. Arrow keys move one starting point."></canvas>
@@ -69,30 +85,73 @@
       </div>
       <button class="pill" id="play" type="button">Play</button>
     </div>
-    <figcaption>Every start is coloured by where the exact flow takes it, solved live in your browser.</figcaption>
+    <figcaption><b>Figure 1.</b> Where the exact flow ends, with three training points (triangles). Each starting point is coloured by its endpoint, solved in your browser. Pick a combination of fields, then move the strength.</figcaption>
   </figure>
 </section>
 
-<section id="blends">
-  <h2>Blends of real photos</h2>
-  <figure>
-    <div class="photos pairs" id="pairs" role="img" aria-label="Eight pairs of CIFAR-10 training images with their average between them, and the share of starting points that end on the average, from 18% to 97%."></div>
-    <figcaption>Two prompts at once: the share of random starts that the exact flow takes to the framed blend. 2,000 CIFAR-10 images, ten times the threshold. Whether trained networks do this too is open.</figcaption>
-  </figure>
-</section>
-
-<section id="networks">
-  <h2>Do real networks copy too?</h2>
-  <p class="line">The exact field steers first, towards seen or unseen images. Then the network finishes.<br>Only the gap between the two is specific to its training set.</p>
+<section id="test">
+  <h3>Testing real networks</h3>
+  <p class="line">The exact field steers first, towards a set of reference images, and then the network finishes. Running this twice, with seen and with unseen images, shows what is specific to the training set.</p>
   <figure>
     <div class="runs">
       <b>seen</b><span class="exact">exact field of its training images</span><span class="net">network</span>
       <b>unseen</b><span class="exact dashed">exact field of images it never saw</span><span class="net">network</span>
     </div>
+    <figcaption><b>Figure 2.</b> The held-out test. Only the difference between the top and the bottom row can be blamed on memory.</figcaption>
+  </figure>
+</section>
+
+<section class="band" id="results">
+  <h2>Results</h2>
+  <div class="scroll narrow">
+    <table>
+      <caption><b>Table 1.</b> Where the exact flow ends. In the first four rows every condition leaves every training image some probability.</caption>
+      <thead><tr><th scope="col">Sampling trick</th><th scope="col">Fields</th><th scope="col">Endpoint</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Label noise</th><td>1</td><td>a training image</td></tr>
+        <tr><th scope="row">Average over labels, positive weights</th><td>any</td><td>a training image</td></tr>
+        <tr><th scope="row">Guidance, negative prompt, any fixed pair</th><td>2</td><td>a training image</td></tr>
+        <tr><th scope="row">Several prompts at once</th><td>3+, one subtracted</td><td>a training image, or a <b>blend</b> above a threshold</td></tr>
+        <tr><th scope="row">The same with plain class labels</th><td>3+, one subtracted</td><td>a <b>blend</b> at any strength</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <ol class="takeaways">
+    <li>One or two fields only change <em>which</em> training image comes back.</li>
+    <li>For two prompts that each favour one image, with no third image as near to the midpoint, the blend appears exactly above a strength threshold. With plain class labels there is none: at four strengths on 2,000 CIFAR-10 images, at least 92% of 1,080 starts ended halfway between one image of each class.</li>
+  </ol>
+</section>
+
+<section id="blends">
+  <h3>Blends of real photos</h3>
+  <figure>
+    <div class="photos pairs" id="pairs" role="img" aria-label="Eight pairs of CIFAR-10 training images with their average between them, and the share of starting points that end on the average, from 18% to 97%."></div>
+    <figcaption><b>Figure 3.</b> Two CIFAR-10 photos, their average in the frame, and the share of random starts that the exact flow takes there (2,000 images, ten times the threshold). Whether trained networks do this too is open.</figcaption>
+  </figure>
+</section>
+
+<section class="band" id="networks">
+  <h3>Do real networks copy too?</h3>
+  <p class="line">Trained on 500 or 2,000 images, they return to their own images where they miss unseen ones. The public model trained on 50,000 treats both almost alike.</p>
+  <figure>
     <div class="charts" id="charts"></div>
-    <figcaption>Samples that end on one of those images, by the noise level at which the network takes over. EDM models of CIFAR-10, 500 samples per point. A larger run, with margins fixed in advance, bounds the last gap by 6 points.</figcaption>
+    <figcaption><b>Figure 4.</b> Share of samples that end on a reference image, by the noise level at which the network takes over. The shaded gap is what is specific to the training set. EDM models of CIFAR-10, 500 samples per point. A larger run, with margins fixed in advance, bounds the public model's gap by 6 points.</figcaption>
     <details><summary>Numbers</summary><div class="scroll" id="chart-table"></div></details>
   </figure>
+</section>
+
+<section class="text" id="limits">
+  <h2>Limitations</h2>
+  <ul class="limits">
+    <li>The proofs are about the exact field, not a trained model. Our networks in one and two dimensions, trained with label noise, did not reproduce the threshold.</li>
+    <li>The network test uses one dataset and one deterministic sampler, and counts near-exact copies pixel by pixel. Read with a network made to detect copies, the public model keeps a gap of 10 points when it takes over at level 1, against 93 for the 2,000-image model.</li>
+    <li>Both papers are in preparation and have not been peer reviewed.</li>
+  </ul>
+</section>
+
+<section class="text" id="next">
+  <h2>Next</h2>
+  <p>Two questions are still open. Do trained networks, and deployed samplers that combine prompts, actually reach these blends? And can guidance towards a single class reach one?</p>
 </section>
 
 <section id="cite">
@@ -101,7 +160,7 @@
     <button class="pill" id="copy" type="button">Copy</button>
     <pre><code id="bibtex">@misc{tran2026cfmcollapse,
   title  = {Conditional Flows Copy Their Training Set: When Do They Stop, and What Stops Them?},
-  author = {Tran, Khoi and Tran, Khang},
+  author = {Tran, Khoi and Tran, Minh-Khang and Duong, Minh-Hieu},
   year   = {2026},
   howpublished = {\url{https://github.com/KhoiTrant68/cfm-collapse}}
 }</code></pre>
@@ -110,7 +169,7 @@
 
 </main>
 <footer>
-  <p>Two papers are in preparation. <a href="https://github.com/KhoiTrant68/cfm-collapse#scope-and-limits">Scope and limits</a> &middot; <a href="https://github.com/KhoiTrant68/cfm-collapse#related-work">Related work</a> &middot; Photos from CIFAR-10</p>
+  <p>Two papers are in preparation. <a href="https://github.com/KhoiTrant68/cfm-collapse#limitations">Limitations</a> &middot; <a href="https://github.com/KhoiTrant68/cfm-collapse#related-work">Related work</a> &middot; Photos from CIFAR-10</p>
 </footer>
 
 <script src="data.js"></script>
