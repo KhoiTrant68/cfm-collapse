@@ -96,7 +96,11 @@
 
   (function pairs() {
     const box = $("#pairs");
-    for (let r = 0; r < 3; r++) for (let c = 0; c < 8; c++) tile(box, "blends.png", 8, 3, c, r, r === 1 ? "mix" : "");
+    for (let r = 0; r < 3; r++) {
+      add(box, "div", "row-label" + (r === 1 ? " blend-label" : ""), r === 1 ? "blend" : "training image");
+      for (let c = 0; c < 8; c++) tile(box, "blends.png", 8, 3, c, r, r === 1 ? "mix" : "");
+    }
+    add(box, "div", "row-label", "end on the blend");
     DATA.blends.forEach((p) => add(box, "div", "head", Math.round(100 * p) + "%"));
   })();
 
@@ -347,11 +351,11 @@
 
     const charts = DATA.test.map((m, nr) => {
       const div = add(box, "div", "chart"), s = m.s, gap = Math.max(...m.diff.map(Math.abs));
-      add(div, "h3", "", m.title);
+      add(div, "h4", "", m.title);
       const note = add(div, "p"), rest = "Largest gap: " + Math.round(100 * gap) + " points";
       note.textContent = rest;
       let svg = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + m.title
-        + ': share of samples that end on a seen and on an unseen image, by takeover level">';
+        + ': share of samples that end on a seen and on an unseen image, by noise level at which the network takes over">';
       [0, 0.5, 1].forEach((p) => {
         svg += '<path class="grid" d="M' + left + " " + y(p) + "H" + (W - right) + '"/><text x="' + (left - 7) + '" y="' + (y(p) + 4)
           + '" text-anchor="end">' + 100 * p + "%</text>";
@@ -367,6 +371,7 @@
           + '<text class="hot" x="' + x(1) + '" y="' + (y(0.5) + 12) + '" text-anchor="middle">training set</text>';
       }
       add(div, "div").innerHTML = svg + "</svg>";
+      add(div, "p", "axis-title", "noise level at which the network takes over");
       return { m, note, rest, svg: $("svg", div), cross: $(".cross", div) };
     });
     function show(k) {

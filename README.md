@@ -24,9 +24,9 @@
 | | |
 |:--|:--|
 | **Problem** | A flow or diffusion model that fits a finite set of images perfectly hands those images back. |
-| **Goal** | Find which sampling tricks change that, and tell what a network remembers from what any denoiser would do. |
-| **Idea** | Prove it on the perfect field first, then test real networks against images they have never seen. |
-| **Result** | If every condition leaves every training image some probability, a blend needs three or more fields, some subtracted. Networks trained on 500 or 2,000 images return to their own images. |
+| **Goal** | Find which sampling tricks change that, and separate what a network remembers from what any denoiser would do. |
+| **Idea** | Prove it for the perfect (exact) field first, then test real networks against images they have never seen. |
+| **Result** | If every condition assigns positive probability to every training image, a blend needs three or more fields, some subtracted. Networks trained on 500 or 2,000 images return to their own images. |
 
 ## How it works
 
@@ -38,7 +38,7 @@ This repository holds the code and results of two papers. [Paper A](paper_theory
 
 ## Results
 
-**Table 1.** Where the exact flow ends. In the first four rows every condition leaves every training image some probability.
+**Table 1.** Where the exact flow ends. In the first four rows every condition assigns positive probability to every training image.
 
 | Sampling trick | Fields | Endpoint |
 |:--|:-:|:--|
