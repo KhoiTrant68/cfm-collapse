@@ -19,10 +19,11 @@
 
 <section class="hero" id="start">
   <h1>Conditional flows copy their training&nbsp;set</h1>
-  <p class="sub">What makes a flow model stop copying its training images, and do real networks copy them?</p>
-  <p class="authors">Khoi Tran<sup>1*</sup> &middot; Minh-Khang Tran<sup>2*</sup> &middot; Minh-Hieu Duong<sup>3</sup></p>
-  <p class="affil"><sup>1</sup>FPT Smart Cloud &ensp; <sup>2</sup>NTNU, Gj&oslash;vik &ensp; <sup>3</sup>Viettel Networks &ensp; <sup>*</sup>Equal contribution</p>
+  <p class="lede">What makes a flow model stop copying its training images, and do real networks copy them?</p>
+  <p class="authors"><span>Khoi Tran<sup>1*</sup></span> &middot; <span>Minh-Khang Tran<sup>2*</sup></span> &middot; <span>Minh-Hieu Duong<sup>3</sup></span></p>
+  <p class="affil"><span><sup>1</sup>FPT Smart Cloud</span> &ensp; <span><sup>2</sup>NTNU, Gj&oslash;vik</span> &ensp; <span><sup>3</sup>Viettel Networks</span> &ensp; <span><sup>*</sup>Equal contribution</span></p>
   <p class="buttons">
+    <a class="pill primary" href="https://arxiv.org/abs/2612.47173"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 1.5h5.5L13 5v9.5H4zM9.5 1.5V5H13M6.3 8h4.4M6.3 11h4.4"/></svg>Paper</a>
     <a class="pill" href="https://github.com/KhoiTrant68/cfm-collapse"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 4 1.5 8 5 12M11 4l3.5 4-3.5 4"/></svg>Code</a>
     <a class="pill" href="#demo"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="full" d="M4.5 2.5v11l9-5.5z"/></svg>Demo</a>
     <a class="pill" href="#cite"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2h8v12l-4-3-4 3z"/></svg>BibTeX</a>
@@ -51,16 +52,16 @@
   </ul>
   <dl class="facts">
     <dt>Problem</dt><dd>A flow or diffusion model that fits a finite set of images perfectly hands those images back.</dd>
-    <dt>Goal</dt><dd>Find which sampling tricks change that, and tell what a network remembers from what any denoiser would do.</dd>
-    <dt>Idea</dt><dd>Prove it on the perfect field first, then test real networks against images they have never seen.</dd>
-    <dt>Result</dt><dd>If every condition leaves every training image some probability, it takes three or more fields, some subtracted, to reach a blend. Networks trained on 500 or 2,000 images return to their own images.</dd>
+    <dt>Goal</dt><dd>Find which sampling tricks change that, and separate what a network remembers from what any denoiser would do.</dd>
+    <dt>Idea</dt><dd>Prove it for the perfect (exact) field first, then test real networks against images they have never seen.</dd>
+    <dt>Result</dt><dd>If every condition assigns positive probability to every training image, it takes three or more fields, some subtracted, to reach a blend. Networks trained on 500 or 2,000 images return to their own images.</dd>
   </dl>
   <p class="why">Why it matters: deployed image models have been caught repeating training pictures (<a href="https://arxiv.org/abs/2301.13188">Carlini et al., 2023</a>). Label noise, guidance and negative prompts are tempting knobs against that, so it helps to know which of them can move the endpoint at all.</p>
 </section>
 
 <section class="band" id="demo">
   <h2>How it works</h2>
-  <p class="line">A flow model starts from random noise and follows a velocity field until the noise is an image. For a finite training set the perfect field can be written down, so where it ends can be proved.</p>
+  <p class="line">A flow model starts from random noise and follows a velocity field until the noise is an image. For a finite training set the perfect (exact) field can be written down, so where it ends can be proved.</p>
   <figure class="explorer">
     <div>
       <canvas id="map" tabindex="0" role="img" aria-describedby="map-says" aria-label="Map of starting points, coloured by where the exact flow ends. Arrow keys move one starting point."></canvas>
@@ -87,25 +88,36 @@
     </div>
     <figcaption><b>Figure 1.</b> Where the exact flow ends, with three training points (triangles). Each starting point is coloured by its endpoint, solved in your browser. Pick a combination of fields, then move the strength.</figcaption>
   </figure>
-</section>
-
-<section id="test">
+<section class="subsection" id="test">
   <h3>Testing real networks</h3>
   <p class="line">The exact field steers first, towards a set of reference images, and then the network finishes. Running this twice, with seen and with unseen images, shows what is specific to the training set.</p>
   <figure>
     <div class="runs">
-      <b>seen</b><span class="exact">exact field of its training images</span><span class="net">network</span>
-      <b>unseen</b><span class="exact dashed">exact field of images it never saw</span><span class="net">network</span>
+      <div class="noise-axis">
+        <div class="noise-scale"><span>noise level 80</span><span>0</span></div>
+        <span class="handoff-label">network takes over</span>
+      </div>
+      <div class="run-row">
+        <b>seen</b>
+        <div class="run-track"><span class="exact">exact field of its training images</span><span class="net">network</span></div>
+        <span class="end-question">ends on one of them?</span>
+      </div>
+      <div class="run-row">
+        <b>unseen</b>
+        <div class="run-track"><span class="exact dashed">exact field of as many images it never saw</span><span class="net">network</span></div>
+        <span class="end-question">ends on one of them?</span>
+      </div>
     </div>
     <figcaption><b>Figure 2.</b> The held-out test. Only the difference between the top and the bottom row can be blamed on memory.</figcaption>
   </figure>
 </section>
+</section>
 
-<section class="band" id="results">
+<section id="results">
   <h2>Results</h2>
   <div class="scroll narrow">
     <table>
-      <caption><b>Table 1.</b> Where the exact flow ends. In the first four rows every condition leaves every training image some probability.</caption>
+      <caption><b>Table 1.</b> Where the exact flow ends. In the first four rows every condition assigns positive probability to every training image.</caption>
       <thead><tr><th scope="col">Sampling trick</th><th scope="col">Fields</th><th scope="col">Endpoint</th></tr></thead>
       <tbody>
         <tr><th scope="row">Label noise</th><td>1</td><td>a training image</td></tr>
@@ -120,17 +132,15 @@
     <li>One or two fields only change <em>which</em> training image comes back.</li>
     <li>For two prompts that each favour one image, with no third image as near to the midpoint, the blend appears exactly above a strength threshold. With plain class labels there is none: at four strengths on 2,000 CIFAR-10 images, at least 92% of 1,080 starts ended halfway between one image of each class.</li>
   </ol>
-</section>
-
-<section id="blends">
+<section class="subsection" id="blends">
   <h3>Blends of real photos</h3>
   <figure>
-    <div class="photos pairs" id="pairs" role="img" aria-label="Eight pairs of CIFAR-10 training images with their average between them, and the share of starting points that end on the average, from 18% to 97%."></div>
+    <div class="photos pairs" id="pairs" role="img" aria-label="Eight pairs of CIFAR-10 images. Top and bottom rows: training images. Middle row: their blend (average). Percentages: the share of starting points that end on the blend, from 18% to 97%."></div>
     <figcaption><b>Figure 3.</b> Two CIFAR-10 photos, their average in the frame, and the share of random starts that the exact flow takes there (2,000 images, ten times the threshold). Whether trained networks do this too is open.</figcaption>
   </figure>
 </section>
 
-<section class="band" id="networks">
+<section class="subsection" id="networks">
   <h3>Do real networks copy too?</h3>
   <p class="line">Trained on 500 or 2,000 images, they return to their own images where they miss unseen ones. The public model trained on 50,000 treats both almost alike.</p>
   <figure>
@@ -139,13 +149,14 @@
     <details><summary>Numbers</summary><div class="scroll" id="chart-table"></div></details>
   </figure>
 </section>
+</section>
 
-<section class="text" id="limits">
+<section class="text band" id="limits">
   <h2>Limitations</h2>
   <ul class="limits">
     <li>The proofs are about the exact field, not a trained model. Our networks in one and two dimensions, trained with label noise, did not reproduce the threshold.</li>
     <li>The network test uses one dataset and one deterministic sampler, and counts near-exact copies pixel by pixel. Read with a network made to detect copies, the public model keeps a gap of 10 points when it takes over at level 1, against 93 for the 2,000-image model.</li>
-    <li>Both papers are in preparation and have not been peer reviewed.</li>
+    <li>The results on the exact field are in an <a href="https://arxiv.org/abs/2612.47173">arXiv preprint</a>. The paper on trained networks, with the held-out test, is in preparation. Neither has been peer reviewed.</li>
   </ul>
 </section>
 
@@ -158,18 +169,21 @@
   <h2>BibTeX</h2>
   <div class="bib">
     <button class="pill" id="copy" type="button">Copy</button>
-    <pre><code id="bibtex">@misc{tran2026cfmcollapse,
-  title  = {Conditional Flows Copy Their Training Set: When Do They Stop, and What Stops Them?},
-  author = {Tran, Khoi and Tran, Minh-Khang and Duong, Minh-Hieu},
-  year   = {2026},
-  howpublished = {\url{https://github.com/KhoiTrant68/cfm-collapse}}
+    <pre><code id="bibtex">@misc{tran2026interventions,
+  title         = {Which Interventions Leave the Training Set? Guidance and Composition in Exact Conditional Flow Matching},
+  author        = {Tran, Khoi and Tran, Minh-Khang and Duong, Minh-Hieu},
+  year          = {2026},
+  eprint        = {2612.47173},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.LG},
+  url           = {https://arxiv.org/abs/2612.47173}
 }</code></pre>
   </div>
 </section>
 
 </main>
 <footer>
-  <p>Two papers are in preparation. <a href="https://github.com/KhoiTrant68/cfm-collapse#limitations">Limitations</a> &middot; <a href="https://github.com/KhoiTrant68/cfm-collapse#related-work">Related work</a> &middot; Photos from CIFAR-10</p>
+  <p>Exact field: <a href="https://arxiv.org/abs/2612.47173">arXiv 2612.47173</a> &middot; Trained networks: in preparation &middot; <a href="https://github.com/KhoiTrant68/cfm-collapse#limitations">Limitations</a> &middot; <a href="https://github.com/KhoiTrant68/cfm-collapse#related-work">Related work</a> &middot; Photos from CIFAR-10</p>
 </footer>
 
 <script src="data.js"></script>
