@@ -1,5 +1,7 @@
 # Paper A: where the exact flow ends
 
+The extended version is on arXiv: [2612.47173](https://arxiv.org/abs/2612.47173).
+
 Which sampling tricks move the exact flow of conditional flow matching off its training set? If every condition
 leaves every training example some probability, label noise, positive averages, guidance and any other fixed pair of
 fields do not: almost every starting point ends on a training example. Three or more fields, some of them subtracted,

@@ -8,6 +8,7 @@
 
 <sup>1</sup>FPT Smart Cloud &ensp; <sup>2</sup>NTNU, Gj&oslash;vik &ensp; <sup>3</sup>Viettel Networks &ensp; <sup>*</sup>Equal contribution
 
+[![Paper](https://img.shields.io/badge/Paper-arXiv_2612.47173-A34730.svg)](https://arxiv.org/abs/2612.47173)
 [![Project page](https://img.shields.io/badge/Project-page-292724.svg)](https://khoitrant68.github.io/cfm-collapse/)
 [![Demo](https://img.shields.io/badge/Demo-exact_flow-A34730.svg)](https://khoitrant68.github.io/cfm-collapse/#demo)
 [![License](https://img.shields.io/badge/License-Apache_2.0-625C56.svg)](LICENSE)
@@ -33,7 +34,7 @@ A flow model starts from random noise and follows a velocity field until the noi
 
 For real networks we let the exact field of a set of reference images steer first and the network finish. We run this with seen and with unseen images; only the difference is specific to the training set.
 
-This repository holds the code and results of two papers in preparation: [A, on the exact field](paper_theory/README.md), and [B, on trained networks](paper_mechanism/README.md).
+This repository holds the code and results of two papers. [Paper A](paper_theory/README.md), on the exact field, is on [arXiv](https://arxiv.org/abs/2612.47173). [Paper B](paper_mechanism/README.md), on trained networks, is in preparation; the held-out test comes from it. Neither has been peer reviewed.
 
 ## Results
 
@@ -108,10 +109,13 @@ That the exact flow returns its training set is known from [Gu et al. (2025)](ht
 ## Citation
 
 ```bibtex
-@misc{tran2026cfmcollapse,
-  title  = {Conditional Flows Copy Their Training Set: When Do They Stop, and What Stops Them?},
-  author = {Tran, Khoi and Tran, Minh-Khang and Duong, Minh-Hieu},
-  year   = {2026},
-  howpublished = {\url{https://github.com/KhoiTrant68/cfm-collapse}}
+@misc{tran2026interventions,
+  title         = {Which Interventions Leave the Training Set? Guidance and Composition in Exact Conditional Flow Matching},
+  author        = {Tran, Khoi and Tran, Minh-Khang and Duong, Minh-Hieu},
+  year          = {2026},
+  eprint        = {2612.47173},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.LG},
+  url           = {https://arxiv.org/abs/2612.47173}
 }
 ```
